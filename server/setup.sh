@@ -5,9 +5,11 @@
 # (репозиторий → Settings → Deploy keys, без права записи), затем продолжает сам.
 # Повторный запуск ничего не ломает: можно запускать сколько угодно раз.
 set -e
+trap 'echo; echo "ОШИБКА на строке $LINENO: $BASH_COMMAND"; echo "Пришлите этот экран."' ERR
 DOMAIN="${DOMAIN:-z53716.adman.cloud}"
 SUPA="okgzagezzeeglkyrwbzv.supabase.co"
-REPO="git@github.com:Glebink/Sklad2.git"
+# GitHub по SSH через порт 443 (ssh.github.com): порт 22 у хостингов бывает закрыт
+REPO="ssh://git@ssh.github.com:443/Glebink/Sklad2.git"
 DIR=/var/www/sklad2
 KEY=/root/.ssh/sklad2_deploy
 
@@ -19,8 +21,11 @@ apt-get install -y -qq nginx certbot python3-certbot-nginx git >/dev/null
 echo "== 2/5 Ключ доступа к репозиторию"
 mkdir -p /root/.ssh && chmod 700 /root/.ssh
 [ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -C "sklad2-server" -f "$KEY"
-ssh-keyscan -q github.com >> /root/.ssh/known_hosts 2>/dev/null
+ssh-keyscan -q -p 443 ssh.github.com >> /root/.ssh/known_hosts 2>/dev/null || true
 sort -u -o /root/.ssh/known_hosts /root/.ssh/known_hosts
+if ! grep -q "ssh.github.com" /root/.ssh/known_hosts; then
+  echo "Сервер не может связаться с GitHub (ssh.github.com:443). Пришлите этот экран."; exit 1
+fi
 export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes"
 if ! git ls-remote "$REPO" >/dev/null 2>&1; then
   echo
