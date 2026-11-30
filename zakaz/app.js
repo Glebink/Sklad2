@@ -111,8 +111,7 @@ function renderView() {
   // у черновика в заголовке статус не пишем (в списке — «Черновик»)
   $("zkStatus").innerHTML = st === STATUS.draft ? "" : (st.icon ? st.icon + " " : "") + esc(st.text)
     + (o.cell ? `<span class="zk-cell">Ячейка <b>${esc(o.cell)}</b></span>` : "");   // коробка, где лежит заказ
-  $("zkAddPanel").hidden = !can;
-  $("zkModel").hidden = !can;
+  $("zkAddBlock").hidden = !can;
   document.body.classList.toggle("zk-done", done);
   document.body.classList.toggle("zk-editable", can);
   $("zkBody").innerHTML = o.items.length ? o.items.map((it, i) => {

@@ -6,11 +6,7 @@
 .zk-head-title { font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 .zk-view { min-width: 0; max-width: 900px; }
-.zk-view .add-panel.one-row { margin: 10px 0 0; }
-.zk-models { margin: 8px 0 0; max-width: 360px; }
 .zk-models .ms-opt { flex: 1 1 0; }
-/* подсказки открываются под фильтром — модель можно переключить, не закрывая их */
-#zkAddPanel .suggest-box { top: calc(100% + 50px); }
 .zk-view-head { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px; flex-wrap: wrap; }
 .zk-view-head .section-title { margin: 0; }
 
@@ -113,3 +109,8 @@ button.iconbtn.profile-btn:has(#profileAvatar:not([hidden])) { padding: 0; overf
 .zk-cam-gap { flex: 1 1 auto; }   /* фото запрещены — «отправить» остаётся справа */
 .zk-round svg { display: block; flex: none; }   /* значки строго по центру круга, без сдвига строки */
 .zk-table thead th { text-align: center; }   /* заголовки столбцов — по центру */
+/* строка добавления + фильтр модели — одним блоком, одной ширины; подсказки открываются под фильтром */
+.zk-add-block { margin: 10px 0 0; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.zk-add-block .add-panel.one-row { margin: 0; padding: 0; border: 0; background: transparent; }
+.zk-add-block .zk-models { width: 100%; margin-top: 8px; }
+.zk-add-block .add-panel.one-row #addSuggestBox { left: 0; right: 0; top: calc(100% + 52px); }
