@@ -130,17 +130,19 @@ function renderView() {
 // Сколько выдано: hleb ставит число у детали; не поставил — выдано всё (при отмене — ничего)
 function issuedOf(o, it) { return it.issued != null ? it.issued : o.status === "cancel" ? 0 : it.qty; }
 const CAM_BTN = `<button class="zk-round zk-cam" id="zkCamBtn" title="Сфотографировать деталь" aria-label="Сфотографировать деталь"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>`;
+// фото деталей можно, пока hleb не запретил («Фото» в «Аккаунтах»; сервер проверяет то же)
+function canPhoto() { try { return me.photos !== false; } catch (e) { return true; } }
 function renderFoot(o) {
   const foot = $("zkFoot");
   if (o.status === "new" && !o.sent_at) {
     // круглые: корзина слева, фото детали по центру, «отправить» (самолётик) справа
     foot.innerHTML = `<button class="zk-round zk-drop" id="zkDropBtn" title="Удалить черновик" aria-label="Удалить черновик"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>`
-      + CAM_BTN
+      + (canPhoto() ? CAM_BTN : `<span class="zk-cam-gap"></span>`)
       + `<button class="zk-round zk-send" id="zkSendBtn" title="Отправить" aria-label="Отправить"${o.items.length ? "" : " disabled"}><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2.6 10.6 20.3 3.3c.9-.4 1.8.4 1.5 1.4l-4.2 15.6c-.3 1-1.4 1.4-2.2.8l-4.6-3.4-2.4 2.3c-.4.4-1.1.2-1.2-.4l-.6-4.3 9.7-8.6c.2-.2-.1-.5-.3-.3L5.9 13.1l-3.2-1.1c-.8-.3-.8-1.1-.1-1.4z"/></svg></button>`;
   } else if (o.status === "new") {
-    foot.innerHTML = `<div class="zk-cam-row">${CAM_BTN}</div><p class="zk-note">Отправлена ${fmtWhen(o.sent_at)}. Пока заявку не начали собирать, её можно дописать или поправить.</p>`;
+    foot.innerHTML = `${canPhoto() ? `<div class="zk-cam-row">${CAM_BTN}</div>` : ""}<p class="zk-note">Отправлена ${fmtWhen(o.sent_at)}. Пока заявку не начали собирать, её можно дописать или поправить.</p>`;
   } else if (o.status === "picking") {
-    foot.innerHTML = `<div class="zk-cam-row">${CAM_BTN}</div><p class="zk-note${waitsApproval(o) ? " zk-wait" : ""}">${waitsApproval(o)
+    foot.innerHTML = `${canPhoto() ? `<div class="zk-cam-row">${CAM_BTN}</div>` : ""}<p class="zk-note${waitsApproval(o) ? " zk-wait" : ""}">${waitsApproval(o)
       ? "Изменения отправлены — ждут подтверждения кладовщика. Если он откажет, список вернётся к прежнему."
       : "Заявку собирают. Поправить ещё можно — изменения подтвердит кладовщик."}</p>`;
   } else {
@@ -410,13 +412,15 @@ function renderMe() {
 }
 async function loadMe() {
   const [p, a] = await Promise.all([
-    Auth.withTimeout(sb().from("profiles").select("name").eq("login", LOGIN).maybeSingle(), 15000),
+    Auth.withTimeout(sb().from("profiles").select("name, photos").eq("login", LOGIN).maybeSingle(), 15000),
     Auth.withTimeout(sb().from("user_avatars").select("data").eq("login", LOGIN).maybeSingle(), 15000)
   ]);
   if (p.error || a.error) return;
-  me = { name: (p.data && p.data.name) || "", avatar: (a.data && a.data.data) || "" };
+  const photosWas = me.photos !== false;
+  me = { name: (p.data && p.data.name) || "", avatar: (a.data && a.data.data) || "", photos: !(p.data && p.data.photos === false) };
   saveLocal(ME_KEY + "_" + LOGIN, me);
   renderMe();
+  if (photosWas !== me.photos) render();   // hleb разрешил / запретил фото — кнопка камеры появляется / пропадает
 }
 // Фото: обрезка по центру в квадрат 256 px, JPEG — около 20–40 КБ
 function shrinkImage(file) {

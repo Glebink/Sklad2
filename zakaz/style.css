@@ -109,3 +109,4 @@ button.iconbtn.profile-btn:has(#profileAvatar:not([hidden])) { padding: 0; overf
 .zk-photo img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--accent-soft); }
 .photo-view { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.92); }
 .photo-view img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.zk-cam-gap { flex: 1 1 auto; }   /* фото запрещены — «отправить» остаётся справа */

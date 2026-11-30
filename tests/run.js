@@ -98,6 +98,7 @@ function makeServer() {
     if (!p) return { error: { message: "Нет аккаунта ремонтника" } };
     if (fn === "account_set_password") passwords[p.login] = args.p_password.toLowerCase();
     if (fn === "account_set_name") p.name = args.p_name;
+    if (fn === "account_set_photos") p.photos = args.p_on;
     if (fn === "account_set_disabled") { if (args.p_disabled) disabled.add(p.login); else disabled.delete(p.login); }
     return { data: null };
   }
@@ -105,7 +106,8 @@ function makeServer() {
     if (op === "rpc") return rpc(args, login);
     if (op === "query") return query(args, login);
     if (op === "upload") {
-      const ok = args.bucket === "order_photos" ? roleOf(login) === "repair" && args.path.split("/")[0] === login : login === "hleb";
+      const me = db.profiles.find((x) => x.login === login) || {};
+      const ok = args.bucket === "order_photos" ? roleOf(login) === "repair" && args.path.split("/")[0] === login && me.photos !== false : login === "hleb";
       if (!ok) return { error: { message: "denied" } };
       db.files[args.path] = args.data; return { data: {} };
     }
@@ -409,6 +411,15 @@ const tests = {
     p.once("dialog", (dl) => dl.accept()); await p.tap(row + ' [data-act="toggle"]'); await p.waitForTimeout(200);
     eq([await p.textContent(row + " b"), await p.textContent(row + " .acc-cred"), await p.textContent(row + " .acc-role")], ["Лев Толстой", "lev / новый1", "отключён"], "имя, пароль, отключение");
     eq(await p.$$eval('#accList .acc-row[data-login="hleb"] [data-act]', (a) => a.length), 0, "свой и не ремонтников аккаунт не меняется");
+    // «Фото»: запрет — у ремонтника пропадает камера
+    await p.tap('#accList .acc-row[data-login="ivan"] .acc-switch'); await p.waitForTimeout(200);
+    eq(s.db.profiles.find((x) => x.login === "ivan").photos, false, "фото запрещены");
+    eq(await p.$eval('#accList .acc-row[data-login="ivan"] [data-photos]', (c) => c.checked), false, "переключатель выключен");
+    const rv = await device(s, { login: "ivan", role: "repair" }), z = await rv.open("/zakaz/"); await z.waitForTimeout(300);
+    await z.click("#zkNewBtn"); await z.waitForTimeout(300);
+    eq(await z.$$eval("#zkCamBtn", (a) => a.length), 0, "у ремонтника нет кнопки фото");
+    eq(await z.isVisible("#zkSendBtn"), true, "«отправить» на месте");
+    await rv.close();
     const b = await device(s, { login: "boss", role: "boss" }), q = await b.open("/uchet/"); await q.click("#profileBtn");
     eq(await q.isVisible("#accountsOpenBtn"), false, "у других нет «Аккаунтов»");
     eq(d.errors.concat(b.errors), [], "ошибки страницы"); await d.close(); await b.close();
