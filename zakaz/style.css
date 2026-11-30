@@ -39,12 +39,13 @@
 .zk-table td.code { font-weight: 700; font-size: 13px; overflow-wrap: anywhere; }
 .zk-table td.name { overflow-wrap: anywhere; }
 .zk-table .zk-num { width: 64px; text-align: center; font-weight: 700; }
-.zk-table .zk-del-col { width: 40px; text-align: center; }
 .zk-qty { width: 100%; box-sizing: border-box; text-align: center; font: inherit; font-weight: 700; font-size: 16px; padding: 6px 2px;
   border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--fg); }
-.zk-del { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--bad); font-size: 13px; cursor: pointer; }
+.zk-name-row { display: flex; align-items: center; gap: 8px; }
+.zk-name-row > span { flex: 1 1 auto; min-width: 0; }
+.zk-del { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: auto; padding: 0;
+  border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--bad); font-size: 12px; cursor: pointer; }
 body:not(.zk-done) .zk-issued-col { display: none; }
-body:not(.zk-editable) .zk-del-col { display: none; }
 .zk-table tr.zk-short td { background: var(--s-rejected-bg); }   /* не выдано */
 .zk-table tr.zk-part td { background: var(--s-accepted-bg); }     /* выдано частично */
 

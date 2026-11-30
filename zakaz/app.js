@@ -119,11 +119,12 @@ function renderView() {
     const issued = issuedOf(o, it), cls = !done || issued >= it.qty ? "" : issued <= 0 ? "zk-short" : "zk-part";
     return `<tr data-i="${i}"${cls ? ` class="${cls}"` : ""}><td class="zk-n">${i + 1}</td>`
       + `<td class="code">${it.code ? esc(it.code) : "—"}</td>`
-      + `<td class="name">${it.photo ? `<button class="zk-photo" data-photo="${esc(it.photo)}" aria-label="Фото детали"><img alt=""><span>Фото</span></button>` : esc(it.name)}</td>`
+      // ✕ «убрать» — в конце ячейки названия, без своего столбца
+      + `<td class="name"><div class="zk-name-row">${it.photo ? `<button class="zk-photo" data-photo="${esc(it.photo)}" aria-label="Фото детали"><img alt=""><span>Фото</span></button>` : `<span>${esc(it.name)}</span>`}`
+      + `${can ? `<button class="zk-del" title="Убрать из заявки" aria-label="Убрать">✕</button>` : ""}</div></td>`
       + `<td class="zk-num">${can ? `<input type="text" class="zk-qty" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${it.qty}" aria-label="Количество">` : it.qty}</td>`
-      + `<td class="zk-num zk-issued-col">${done ? issued : ""}</td>`
-      + `<td class="zk-del-col">${can ? `<button class="iconbtn zk-del" title="Убрать из заявки" aria-label="Убрать">✕</button>` : ""}</td></tr>`;
-  }).join("") : `<tr><td colspan="6" class="wh-empty">${can ? "Добавьте детали строкой сверху." : "Позиций нет."}</td></tr>`;
+      + `<td class="zk-num zk-issued-col">${done ? issued : ""}</td></tr>`;
+  }).join("") : `<tr><td colspan="5" class="wh-empty">${can ? "Добавьте детали строкой сверху." : "Позиций нет."}</td></tr>`;
   renderFoot(o);
   loadPhotoThumbs();
 }
