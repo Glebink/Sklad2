@@ -24,8 +24,8 @@
     return api;
   }
   const toDataUrl = (blob) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
-  const storage = { from() { return {
-    async upload(path, file) { return srv("upload", { path, data: await toDataUrl(file) }); },
+  const storage = { from(bucket) { return {
+    async upload(path, file) { return srv("upload", { bucket, path, data: await toDataUrl(file) }); },
     async download(path) { const r = await srv("download", { path }); return r.error ? r : { data: await (await fetch(r.data)).blob() }; },
     async createSignedUrl(path) { const r = await srv("download", { path }); return r.error ? r : { data: { signedUrl: URL.createObjectURL(await (await fetch(r.data)).blob()) } }; },
     async remove(paths) { return srv("remove", { paths }); }

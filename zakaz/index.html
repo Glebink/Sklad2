@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2611301244">
-<link rel="stylesheet" href="style.css?v=2611301244">
-<link rel="stylesheet" href="../auth.css?v=2611301244">
+<link rel="stylesheet" href="../uchet/style.css?v=2611301411">
+<link rel="stylesheet" href="style.css?v=2611301411">
+<link rel="stylesheet" href="../auth.css?v=2611301411">
 </head>
 <body class="has-list no-ticket">
 
@@ -114,10 +114,14 @@
   </div>
 </div>
 
+<!-- фото детали: камера телефона; просмотр на весь экран -->
+<input type="file" id="zkPhotoFile" accept="image/*" capture="environment" hidden>
+<div class="photo-view" id="photoView" hidden><img alt=""></div>
+
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2611301244"></script>
-<script src="../uchet/js/search.js?v=2611301244"></script>
-<script src="app.js?v=2611301244"></script>
+<script src="../auth.js?v=2611301411"></script>
+<script src="../uchet/js/search.js?v=2611301411"></script>
+<script src="app.js?v=2611301411"></script>
 
 </body>
 </html>

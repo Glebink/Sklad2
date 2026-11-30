@@ -100,3 +100,12 @@ button.iconbtn.profile-btn:has(#profileAvatar:not([hidden])) { padding: 0; overf
   color: var(--fg); font-size: 14px; font-weight: 700; }
 .zk-tab b { font-size: 19px; font-weight: 800; color: var(--accent); }
 .t-card.sel .zk-tab { border: 2px solid var(--accent); border-bottom: 0; left: -2px; bottom: calc(100% - 2px); height: 32px; }
+/* фото детали: кнопка-фотоаппарат по центру, миниатюра в строке, просмотр на весь экран */
+.zk-round.zk-cam { width: 58px; height: 58px; margin: 0 auto; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); }
+.zk-round.zk-cam:disabled { opacity: .5; }
+.zk-foot .zk-round.zk-send { margin-left: 0; }
+.zk-cam-row { display: flex; justify-content: center; width: 100%; }
+.zk-photo { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+.zk-photo img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--accent-soft); }
+.photo-view { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.92); }
+.photo-view img { max-width: 100%; max-height: 100%; object-fit: contain; }

@@ -26,8 +26,9 @@ const ORD_STATUS = {
 function ordIssued(o, it) { return it.issued != null ? it.issued : o.status === "cancel" ? 0 : it.qty; }
 // Список, который видит и собирает hleb: при сборке — своя копия, иначе — список заказа
 function ordItems(o) { return o.status === "picking" && Array.isArray(o.hleb_items) ? o.hleb_items : o.items; }
-const ordKey = (it) => (it.code || "") + "\u0001" + it.name;
-const ordBare = (list) => (list || []).map((it) => ({ code: it.code || "", name: it.name, qty: it.qty }));
+// позиция-фото (ремонтник сфотографировал деталь): photo — путь в бакете order_photos
+const ordKey = (it) => (it.code || "") + "\u0001" + it.name + "\u0001" + (it.photo || "");
+const ordBare = (list) => (list || []).map((it) => ({ code: it.code || "", name: it.name, qty: it.qty, ...(it.photo ? { photo: it.photo } : {}) }));
 // Ремонтник поменял список во время сборки, а hleb ещё не принял и не отказал
 function ordPending(o) { return o.status === "picking" && JSON.stringify(ordBare(o.items)) !== JSON.stringify(ordBare(o.base_items)); }
 function ordDiff(o) {
@@ -152,7 +153,9 @@ function renderOrderView() {
     return `<tr data-i="${i}"${iss <= 0 ? ` class="ord-short"` : iss < it.qty ? ` class="ord-part"` : ""}>`
       + `<td class="code">${it.code ? `<span class="code-text" data-code="${escapeHtml(it.code)}">${formatCodeDisplay(it.code)}</span>` : "—"}</td>`
       // ✓ «собрано» — в конце ячейки названия (без своего столбца)
-      + `<td class="name"><div class="ord-name-row"><div class="main-name">${escapeHtml(it.name)}</div>${ordModelTags(it)}`
+      + `<td class="name"><div class="ord-name-row">${it.photo
+          ? `<button class="util ord-photo-btn" data-photo="${escapeHtml(it.photo)}">Изображение</button><span class="main-name"></span>`
+          : `<div class="main-name">${escapeHtml(it.name)}</div>${ordModelTags(it)}`}`
       + `<button class="chk-toggle ord-chk${it.done ? " on" : ""}" title="Собрано"${locked ? " disabled" : ""}>${it.done ? "✓" : ""}</button></div></td>`
       // «Шт» — сколько выдаём: сначала сколько просили, нет столько — вписываем, сколько есть (в углу — сколько просили)
       + `<td class="ord-num ord-iss"><input type="text" class="ord-iss-input${iss !== it.qty ? " has-ask" : ""}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${iss}"${locked ? " disabled" : ""} aria-label="Шт, выдаём">`
@@ -263,9 +266,12 @@ function todayTicketKey() {
 document.getElementById("ordToTicketBtn").addEventListener("click", async () => {
   const o = ordSelected();
   if (!o || o.accounted_at) return;
-  const lines = o.items.map((it) => ({ it, qty: ordIssued(o, it) })).filter((l) => l.qty > 0);
-  if (!lines.length) return;
-  if (!confirm("Перенести в учёт за сегодня: " + pluralRu(lines.length, "позицию", "позиции", "позиций") + " из заказа " + ordAuthor(o) + "?")) return;
+  // позиции-фото в учёт не идут: детали по фото нет ни на «Складе», ни в 1С
+  const lines = o.items.filter((it) => !it.photo).map((it) => ({ it, qty: ordIssued(o, it) })).filter((l) => l.qty > 0);
+  const photos = o.items.filter((it) => it.photo).length;
+  if (!lines.length) { if (photos) alert("В заказе только фото — в учёт переносить нечего."); return; }
+  if (!confirm("Перенести в учёт за сегодня: " + pluralRu(lines.length, "позицию", "позиции", "позиций") + " из заказа " + ordAuthor(o) + "?"
+    + (photos ? "\nПозиции-фото (" + photos + ") в учёт не переносятся." : ""))) return;
   // сначала отметка на сервере — без связи перенос не выполняется, иначе можно перенести дважды
   if (!(await ordSave(o, { accounted_at: new Date().toISOString(), items: o.items })) || !o.accounted_at) return;
   rebuildCrossIndexes();
@@ -332,11 +338,32 @@ async function ordDelete(id) {
   try {
     const r = await Auth.withTimeout(Auth.sb.from("parts_orders").delete().eq("id", id), 15000);
     if (r.error) throw r.error;
+    const paths = [...new Set([...(o.items || []), ...(o.hleb_items || []), ...(o.base_items || [])].map((it) => it.photo).filter(Boolean))];
+    if (paths.length) Auth.sb.storage.from(ORD_PHOTOS).remove(paths).catch(() => {});   // фото заказа — тоже
     orders = orders.filter((x) => x.id !== id);
     if (ordCurrent === id) selectOrder(null); else ordRender();
     renderOrdersBadge();
   } catch (e) { alert("Не удалось удалить (нет связи?): " + ((e && e.message) || e)); }
 }
+
+/* ---------- фото детали от ремонтника: «Изображение» → на весь экран ---------- */
+const ORD_PHOTOS = "order_photos";
+const ordPhotoUrls = {};
+document.getElementById("ordBody").addEventListener("click", async (e) => {
+  const b = e.target.closest(".ord-photo-btn");
+  if (!b) return;
+  const v = document.getElementById("photoView"), img = v.querySelector("img"), path = b.dataset.photo;
+  v.hidden = false; img.removeAttribute("src");
+  try {
+    if (!ordPhotoUrls[path]) {
+      const r = await Auth.sb.storage.from(ORD_PHOTOS).createSignedUrl(path, 3600);
+      if (r.error) throw r.error;
+      ordPhotoUrls[path] = r.data.signedUrl;
+    }
+    img.src = ordPhotoUrls[path];
+  } catch (err) { v.hidden = true; alert("Фото не загрузилось (нет связи?): " + ((err && err.message) || err)); }
+});
+document.getElementById("photoView").addEventListener("click", () => { document.getElementById("photoView").hidden = true; });
 
 /* ---------- список, назад ---------- */
 document.getElementById("ordCards").addEventListener("click", (e) => {

@@ -104,7 +104,11 @@ function makeServer() {
   function handle({ op, login, args }) {
     if (op === "rpc") return rpc(args, login);
     if (op === "query") return query(args, login);
-    if (op === "upload") { if (login !== "hleb") return { error: { message: "denied" } }; db.files[args.path] = args.data; return { data: {} }; }
+    if (op === "upload") {
+      const ok = args.bucket === "order_photos" ? roleOf(login) === "repair" && args.path.split("/")[0] === login : login === "hleb";
+      if (!ok) return { error: { message: "denied" } };
+      db.files[args.path] = args.data; return { data: {} };
+    }
     if (op === "download") return db.files[args.path] ? { data: db.files[args.path] } : { error: { message: "not found" } };
     if (op === "remove") { args.paths.forEach((p) => delete db.files[p]); return { data: [] }; }
     return { error: { message: "неизвестная операция " + op } };
@@ -531,6 +535,35 @@ const tests = {
     await q.click('#ordCards .t-card[data-id="ord2"] .ord-del'); await q.waitForTimeout(150);
     eq(s.db.parts_orders.map((o) => o.id).includes("ord2"), false, "корзина удаляет заказ");
     eq(await q.$$eval("#ordCards .t-card", (a) => a.length), 1, "и из списка");
+    eq(r.errors.concat(h.errors), [], "ошибки страницы"); await r.close(); await h.close();
+  },
+
+  async "заказы: фото детали — камера у ремонтника, «Изображение» у hleb"() {
+    const s = seededServer();
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, ocqty: x.qty })), consumables: [] });
+    const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true }), p = await r.open("/zakaz/");
+    await p.tap("#zkNewBtn"); await p.waitForTimeout(200);
+    await addItem(p, "Болт М6", 2);
+    eq(await p.isVisible("#zkCamBtn"), true, "кнопка фото у черновика");
+    await p.setInputFiles("#zkPhotoFile", { name: "деталь.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-512.png")) });
+    await p.waitForTimeout(500);
+    const ph = await p.evaluate(() => orders[0].items.find((it) => it.photo));
+    assert(ph && /^ivan\/.+\.jpg$/.test(ph.photo) && ph.name === "Фото" && ph.qty === 1, "строка «Фото»: " + JSON.stringify(ph));
+    assert(/^data:image\/jpeg/.test(s.db.files[ph.photo] || ""), "фото (JPEG) в хранилище");
+    await p.waitForTimeout(300);
+    eq(await p.$eval("#zkBody .zk-photo img", (i) => !!i.src), true, "миниатюра");
+    await p.tap("#zkBody .zk-photo"); await p.waitForTimeout(200);
+    eq(await p.isVisible("#photoView img"), true, "фото на весь экран"); await p.tap("#photoView");
+    await p.waitForTimeout(700); await p.tap("#zkSendBtn"); await p.waitForTimeout(200);
+    eq(s.db.parts_orders[0].items.length, 2, "заказ с фото отправлен");
+    const h = await device(s), q = await h.open("/uchet/"); await sync(q);
+    await q.click("#tabOrdersBtn"); await q.click("#ordCards .t-card"); await q.waitForTimeout(200);
+    eq(await q.textContent("#ordBody .ord-photo-btn"), "Изображение", "у hleb — кнопка «Изображение»");
+    await q.click("#ordBody .ord-photo-btn"); await q.waitForTimeout(300);
+    eq(await q.isVisible("#photoView img"), true, "у hleb фото раскрывается"); await q.click("#photoView");
+    await q.click('#ordStatusBtns [data-st="ready"]'); await q.waitForTimeout(150);
+    await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);
+    eq(await q.evaluate(() => dataByDate[ticketKeys().pop()].counts), { "code::111": 2 }, "фото в учёт не переносится");
     eq(r.errors.concat(h.errors), [], "ошибки страницы"); await r.close(); await h.close();
   },
 

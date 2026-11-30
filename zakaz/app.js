@@ -118,25 +118,29 @@ function renderView() {
   $("zkBody").innerHTML = o.items.length ? o.items.map((it, i) => {
     const issued = issuedOf(o, it), cls = !done || issued >= it.qty ? "" : issued <= 0 ? "zk-short" : "zk-part";
     return `<tr data-i="${i}"${cls ? ` class="${cls}"` : ""}><td class="zk-n">${i + 1}</td>`
-      + `<td class="code">${it.code ? esc(it.code) : "—"}</td><td class="name">${esc(it.name)}</td>`
+      + `<td class="code">${it.code ? esc(it.code) : "—"}</td>`
+      + `<td class="name">${it.photo ? `<button class="zk-photo" data-photo="${esc(it.photo)}" aria-label="Фото детали"><img alt=""><span>Фото</span></button>` : esc(it.name)}</td>`
       + `<td class="zk-num">${can ? `<input type="text" class="zk-qty" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${it.qty}" aria-label="Количество">` : it.qty}</td>`
       + `<td class="zk-num zk-issued-col">${done ? issued : ""}</td>`
       + `<td class="zk-del-col">${can ? `<button class="iconbtn zk-del" title="Убрать из заявки" aria-label="Убрать">✕</button>` : ""}</td></tr>`;
   }).join("") : `<tr><td colspan="6" class="wh-empty">${can ? "Добавьте детали строкой сверху." : "Позиций нет."}</td></tr>`;
   renderFoot(o);
+  loadPhotoThumbs();
 }
 // Сколько выдано: hleb ставит число у детали; не поставил — выдано всё (при отмене — ничего)
 function issuedOf(o, it) { return it.issued != null ? it.issued : o.status === "cancel" ? 0 : it.qty; }
+const CAM_BTN = `<button class="zk-round zk-cam" id="zkCamBtn" title="Сфотографировать деталь" aria-label="Сфотографировать деталь"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>`;
 function renderFoot(o) {
   const foot = $("zkFoot");
   if (o.status === "new" && !o.sent_at) {
-    // круглые: корзина слева, «отправить» (самолётик) справа
+    // круглые: корзина слева, фото детали по центру, «отправить» (самолётик) справа
     foot.innerHTML = `<button class="zk-round zk-drop" id="zkDropBtn" title="Удалить черновик" aria-label="Удалить черновик"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>`
+      + CAM_BTN
       + `<button class="zk-round zk-send" id="zkSendBtn" title="Отправить" aria-label="Отправить"${o.items.length ? "" : " disabled"}><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2.6 10.6 20.3 3.3c.9-.4 1.8.4 1.5 1.4l-4.2 15.6c-.3 1-1.4 1.4-2.2.8l-4.6-3.4-2.4 2.3c-.4.4-1.1.2-1.2-.4l-.6-4.3 9.7-8.6c.2-.2-.1-.5-.3-.3L5.9 13.1l-3.2-1.1c-.8-.3-.8-1.1-.1-1.4z"/></svg></button>`;
   } else if (o.status === "new") {
-    foot.innerHTML = `<p class="zk-note">Отправлена ${fmtWhen(o.sent_at)}. Пока заявку не начали собирать, её можно дописать или поправить.</p>`;
+    foot.innerHTML = `<div class="zk-cam-row">${CAM_BTN}</div><p class="zk-note">Отправлена ${fmtWhen(o.sent_at)}. Пока заявку не начали собирать, её можно дописать или поправить.</p>`;
   } else if (o.status === "picking") {
-    foot.innerHTML = `<p class="zk-note${waitsApproval(o) ? " zk-wait" : ""}">${waitsApproval(o)
+    foot.innerHTML = `<div class="zk-cam-row">${CAM_BTN}</div><p class="zk-note${waitsApproval(o) ? " zk-wait" : ""}">${waitsApproval(o)
       ? "Изменения отправлены — ждут подтверждения кладовщика. Если он откажет, список вернётся к прежнему."
       : "Заявку собирают. Поправить ещё можно — изменения подтвердит кладовщик."}</p>`;
   } else {
@@ -241,7 +245,7 @@ function addItem() {
   if (!editable(o) || !name) return;
   const it = picked && picked.name === name ? picked : { code: "", name };
   const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
-  const same = o.items.find((x) => x.code === it.code && x.name === it.name);   // та же деталь — количество прибавляется
+  const same = o.items.find((x) => !x.photo && x.code === it.code && x.name === it.name);   // та же деталь — количество прибавляется
   if (same) same.qty += qty; else o.items.push({ code: it.code, name: it.name, qty });
   nameInput.value = ""; qtyInput.value = ""; picked = null; closeSuggest();
   $("newItemClear").classList.remove("show");
@@ -266,15 +270,19 @@ $("zkBody").addEventListener("input", (e) => {
   if (inp) { const d = inp.value.replace(/\D+/g, ""); if (d !== inp.value) inp.value = d; }
 });
 $("zkBody").addEventListener("click", (e) => {
+  const ph = e.target.closest(".zk-photo");
+  if (ph) { openPhoto(ph.dataset.photo); return; }
   const del = e.target.closest(".zk-del"), o = current();
   if (!del || !editable(o)) return;
-  o.items.splice(+del.closest("tr").dataset.i, 1);
+  const gone = o.items.splice(+del.closest("tr").dataset.i, 1)[0];
+  if (gone && gone.photo) sb().storage.from(PHOTO_BUCKET).remove([gone.photo]).catch(() => {});
   scheduleSave(o);
   render();
 });
 $("zkFoot").addEventListener("click", async (e) => {
   const o = current();
   if (!o) return;
+  if (e.target.closest("#zkCamBtn")) { if (editable(o)) $("zkPhotoFile").click(); return; }
   if (e.target.closest("#zkSendBtn")) {
     if (!o.items.length) return;
     clearTimeout(saveTimers[o.id]);
@@ -298,6 +306,61 @@ $("zkFoot").addEventListener("click", async (e) => {
     } catch (err) { alert("Не удалось удалить: " + errText(err)); }
   }
 });
+
+/* ---------- фото детали: камера → сжатие (до 1600 px) → закрытое хранилище → строка «Фото» ---------- */
+const PHOTO_BUCKET = "order_photos";   // папка = логин ремонтника; видят он и hleb (правила на сервере)
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error("не удалось сжать фото"))), "image/jpeg", 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("не удалось прочитать фото")); };
+    img.src = url;
+  });
+}
+$("zkPhotoFile").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0], o = current();
+  e.target.value = "";
+  if (!f || !editable(o)) return;
+  const btn = $("zkCamBtn");
+  if (btn) btn.disabled = true;
+  setDot("busy", "Загружаю фото…");
+  try {
+    const blob = await shrinkPhoto(f);
+    const path = LOGIN + "/" + o.id + "/" + Date.now() + ".jpg";
+    const r = await Auth.withTimeout(sb().storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false }), 60000);
+    if (r.error) throw r.error;
+    o.items.push({ code: "", name: "Фото", qty: 1, photo: path });
+    scheduleSave(o);
+    render();
+  } catch (err) {
+    setDot("err");
+    alert("Не удалось загрузить фото (нет связи?): " + errText(err));
+  } finally { if ($("zkCamBtn")) $("zkCamBtn").disabled = false; }
+});
+const photoUrls = {};   // путь → временная ссылка (на час)
+async function photoUrl(path) {
+  if (photoUrls[path]) return photoUrls[path];
+  const r = await sb().storage.from(PHOTO_BUCKET).createSignedUrl(path, 3600);
+  if (r.error) throw r.error;
+  return (photoUrls[path] = r.data.signedUrl);
+}
+function loadPhotoThumbs() {
+  document.querySelectorAll("#zkBody .zk-photo img:not([src])").forEach((img) => {
+    photoUrl(img.closest(".zk-photo").dataset.photo).then((u) => { img.src = u; }).catch(() => {});
+  });
+}
+async function openPhoto(path) {
+  const v = $("photoView");
+  v.hidden = false; v.querySelector("img").removeAttribute("src");
+  try { v.querySelector("img").src = await photoUrl(path); } catch (e) { v.hidden = true; alert("Фото не загрузилось: " + errText(e)); }
+}
+$("photoView").addEventListener("click", () => { $("photoView").hidden = true; });
 
 /* ---------- загрузка с сервера ---------- */
 function normalize(o) { return { ...o, items: Array.isArray(o.items) ? o.items : [] }; }

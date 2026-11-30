@@ -1646,3 +1646,8 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
   transform: translate(-50%, 20px); opacity: 0; pointer-events: none; padding: 10px 16px; border-radius: 12px;
   background: var(--fg); color: var(--bg, #fff); font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; }
 .ticket-toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* фото детали в заказе: кнопка «Изображение», просмотр на весь экран */
+.ord-photo-btn { min-height: 34px; padding: 0 14px; font-weight: 700; color: var(--accent); }
+.photo-view { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.92); cursor: zoom-out; }
+.photo-view[hidden] { display: none; }
+.photo-view img { max-width: 100%; max-height: 100%; object-fit: contain; }
