@@ -118,5 +118,5 @@ button.iconbtn.profile-btn:has(#profileAvatar:not([hidden])) { padding: 0; overf
 .zk-add-block .add-panel.one-row #newItemQty { border-left: 0; }
 .zk-add-block .add-panel.one-row button.util { border-radius: 0 10px 0 0; height: 44px; }
 .zk-add-block .add-panel.one-row .add-name-wrap input, .zk-add-block .add-panel.one-row #newItemQty { height: 44px; box-sizing: border-box; }
-.zk-add-block .zk-models { width: 100%; margin-top: -1px; border-radius: 0 0 10px 10px; }
-.zk-add-block .add-panel.one-row #addSuggestBox { left: 0; right: 0; top: calc(100% + 44px); }
+.zk-add-block .zk-models { width: 100%; height: 44px; margin-top: -1px; border-radius: 0 0 10px 10px; }   /* высота — как у строки ввода */
+.zk-add-block .add-panel.one-row #addSuggestBox { left: 0; right: 0; top: calc(100% + 46px); }
