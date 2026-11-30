@@ -42,7 +42,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   // Supabase (данные, фото, вход) не кэшируем
-  if (url.hostname.endsWith("supabase.co")) return;
+  if (url.hostname.endsWith("supabase.co") || url.pathname.includes("/sb/")) return;   // /sb/ — посредник к Supabase на своём сервере
   // Чужие адреса — как обычно, через браузер
   if (url.origin !== self.location.origin) return;
   // Файлы приложения: сначала сеть (чтобы обновления доходили), без сети — из кэша

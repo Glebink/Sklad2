@@ -4,7 +4,11 @@
    Подключается после библиотеки supabase-js и до кода модуля (uchet/js/*, baza/*.js). */
 (function () {
   if (!window.supabase) return;   // библиотека не загрузилась: приложение работает локально
-  var SUPABASE_URL = 'https://okgzagezzeeglkyrwbzv.supabase.co';
+  // На своём сервере в России (не github.io / pages.dev) — через посредника /sb/ на том же сервере
+  // (nginx пересылает в Supabase: из России напрямую он без VPN не открывается). См. server/setup.sh.
+  var SUPABASE_DIRECT = 'https://okgzagezzeeglkyrwbzv.supabase.co';
+  var VIA_PROXY = location.protocol === 'https:' && !/(^|\.)(github\.io|pages\.dev)$/.test(location.hostname);
+  var SUPABASE_URL = VIA_PROXY ? location.origin + '/sb' : SUPABASE_DIRECT;
   // Публичный (anon) ключ: его безопасно хранить в коде, доступ ограничивают правила RLS на сервере.
   var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rZ3phZ2V6emVlZ2xreXJ3Ynp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE3MzkyNjksImV4cCI6MjEwNzMxNTI2OX0.aVPwcJI4dtXEDhfy9pLXKH_nVVcsNgg69vC9mRqrPGU';
   var LOGIN_DOMAIN = 'zayavki.app';   // домен почты аккаунтов (исторический, от убранных «Заявок на закупку») — не менять

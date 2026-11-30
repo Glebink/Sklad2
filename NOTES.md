@@ -10,6 +10,14 @@
 
 Версия **v2.0 до релиза** (не поднимать). Меняется в четырёх местах: `APP_VERSION` в `uchet/js/core.js`, `baza/app.js`, `zakaz/app.js`, `CACHE_NAME` в `sw.js`.
 
+## Свой сервер в России (без VPN)
+Supabase из России без VPN не открывается, поэтому приложение работает и через свой сервер:
+- VPS ADMAN (тариф step2+, 2 ядра / 4 ГБ / 40 ГБ, Ubuntu 24), IP `82.147.88.247`, домен `z53716.adman.cloud` (бесплатный от хостинга). Пароль root — только у пользователя.
+- Настройка — `server/setup.sh` (nginx + HTTPS Let's Encrypt + автообновление из GitHub раз в 2 минуты по ключу развёртывания). Запуск от root: `curl -sSL https://raw.githubusercontent.com/Glebink/Sklad2/main/server/setup.sh | bash` (повторный запуск безопасен; после перевода репозитория в приватный — скопировать файл вручную).
+- `/sb/` на сервере — посредник к Supabase (данные, вход, файлы, websocket). `auth.js` сам ходит через `/sb`, если сайт открыт не с github.io / pages.dev. Данные по-прежнему в Supabase.
+- Служебное (`NOTES.md`, `tests/`, `server/`, `.git`) сервер не отдаёт.
+- Запасной вариант, если посредник перестанет работать, — свой Supabase на этом же сервере (4 ГБ хватает).
+
 ## Ссылки
 - Репозиторий: https://github.com/Glebink/Sklad2 (ветка `main`)
 - Приложение (GitHub Pages): https://glebink.github.io/Sklad2/ — учёт `/uchet/`, база знаний `/baza/`
@@ -54,6 +62,7 @@ baza/               index.html, app.js, style.css — список; view.html, v
                     (стили поверх ../uchet/style.css — оформление как в учёте)
 zakaz/              index.html, app.js, style.css — приложение ремонтника (стили поверх ../uchet/style.css,
                     поиск — ../uchet/js/search.js)
+server/             setup.sh — настройка своего сервера (nginx, посредник к Supabase, HTTPS)
 ```
 Внешних запросов нет, кроме Supabase. Публичный (anon) ключ в `auth.js` хранить можно — доступ закрывают RLS и права на сервере.
 
