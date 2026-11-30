@@ -1,52 +1,30 @@
 #!/bin/bash
 # Настройка своего сервера (Ubuntu 22/24) для «Склада»: сайт + посредник к Supabase (/sb/), HTTPS, автообновление.
-# Запуск (от root):  curl -sSL https://raw.githubusercontent.com/Glebink/Sklad2/main/server/setup.sh | bash
-# Создаёт ключ доступа к репозиторию, печатает его и ждёт (до 30 минут), пока ключ добавят в GitHub
-# (репозиторий → Settings → Deploy keys, без права записи), затем продолжает сам.
+# Запуск (от root):  curl -sSL https://sklad2.pages.dev/server/setup.sh | bash
+# Файлы сайта сервер забирает с Cloudflare Pages (sklad2.pages.dev, собирается из GitHub) по списку
+# site-files.txt — GitHub с сервера не нужен (SSH до него у хостинга закрыт).
 # Повторный запуск ничего не ломает: можно запускать сколько угодно раз.
 set -e
 trap 'echo; echo "ОШИБКА на строке $LINENO: $BASH_COMMAND"; echo "Пришлите этот экран."' ERR
 DOMAIN="${DOMAIN:-z53716.adman.cloud}"
 SUPA="okgzagezzeeglkyrwbzv.supabase.co"
-# GitHub по SSH через порт 443 (ssh.github.com): порт 22 у хостингов бывает закрыт
-REPO="ssh://git@ssh.github.com:443/Glebink/Sklad2.git"
 DIR=/var/www/sklad2
-KEY=/root/.ssh/sklad2_deploy
 
 echo "== 1/5 Пакеты"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq nginx certbot python3-certbot-nginx git >/dev/null
+apt-get install -y -qq nginx certbot python3-certbot-nginx >/dev/null
 
-echo "== 2/5 Ключ доступа к репозиторию"
-mkdir -p /root/.ssh && chmod 700 /root/.ssh
-[ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -C "sklad2-server" -f "$KEY"
-ssh-keyscan -q -p 443 ssh.github.com >> /root/.ssh/known_hosts 2>/dev/null || true
-sort -u -o /root/.ssh/known_hosts /root/.ssh/known_hosts
-if ! grep -q "ssh.github.com" /root/.ssh/known_hosts; then
-  echo "Сервер не может связаться с GitHub (ssh.github.com:443). Пришлите этот экран."; exit 1
-fi
-export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes"
-if ! git ls-remote "$REPO" >/dev/null 2>&1; then
-  echo
-  echo "Ключ сервера (его надо добавить в GitHub: Sklad2 → Settings → Deploy keys, без права записи):"
-  echo
-  cat "$KEY.pub"
-  echo
-  echo "Жду, пока ключ добавят (до 30 минут)..."
-  for i in $(seq 1 180); do
-    sleep 10
-    if git ls-remote "$REPO" >/dev/null 2>&1; then echo "Ключ принят."; break; fi
-    [ "$i" = 180 ] && { echo "Ключ так и не добавлен — запустите команду ещё раз."; exit 1; }
-  done
-fi
+echo "== 2/5 Обновление сайта с sklad2.pages.dev"
+curl -fsSL "https://sklad2.pages.dev/server/sync.sh?t=$(date +%s)" -o /usr/local/bin/sklad2-sync
+chmod 755 /usr/local/bin/sklad2-sync
+# автообновление раз в 2 минуты
+echo "*/2 * * * * root /usr/local/bin/sklad2-sync >/dev/null 2>&1" > /etc/cron.d/sklad2-sync
+rm -f /etc/cron.d/sklad2-pull
 
 echo "== 3/5 Файлы сайта"
-if [ -d "$DIR/.git" ]; then git -C "$DIR" pull -q --ff-only; else git clone -q "$REPO" "$DIR"; fi
-# автообновление раз в 2 минуты
-cat > /etc/cron.d/sklad2-pull <<CRON
-*/2 * * * * root cd $DIR && GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes" git pull -q --ff-only >/dev/null 2>&1
-CRON
+/usr/local/bin/sklad2-sync
+[ -f "$DIR/index.html" ] || { echo "Файлы сайта не скачались. Пришлите этот экран."; exit 1; }
 
 echo "== 4/5 nginx"
 cat > /etc/nginx/sites-available/sklad2 <<NGINX
@@ -57,7 +35,7 @@ server {
   root $DIR;
   index index.html;
   # служебное не отдаём
-  location ~ ^/(\.git|tests|server|NOTES\.md|stamp\.sh) { return 404; }
+  location ~ ^/(\.git|tests|server|NOTES\.md|stamp\.sh|site-files\.txt) { return 404; }
   # посредник к Supabase: данные, вход, файлы, мгновенные обновления (websocket)
   location ^~ /sb/ {
     proxy_pass https://$SUPA/;
