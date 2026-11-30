@@ -13,8 +13,16 @@ DIR=/var/www/sklad2
 
 echo "== 1/5 Пакеты"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq nginx certbot python3-certbot-nginx git >/dev/null
+if ! dpkg -s nginx certbot python3-certbot-nginx git >/dev/null 2>&1; then
+  # Ubuntu может в это время сама ставить обновления — ждём, пока освободит установщик (до 15 минут)
+  for i in $(seq 1 180); do
+    fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock >/dev/null 2>&1 || break
+    [ "$i" = 1 ] && echo "Система ставит обновления — жду, пока закончит..."
+    sleep 5
+  done
+  apt-get -o DPkg::Lock::Timeout=300 update -qq
+  apt-get -o DPkg::Lock::Timeout=300 install -y -qq nginx certbot python3-certbot-nginx git >/dev/null
+fi
 
 echo "== 2/5 Доступ к GitHub"
 # команда смены ключа: спрашивает ключ (ввод не виден), проверяет и сохраняет
