@@ -280,7 +280,7 @@ function invAddStore() {
   if (!inv) return { parts: [] };
   return { parts: inv.items.map((it, i) => {
     const shown = invShownNames[i] || invNameOf(it);
-    return { idx: i, code: it.code, name: shown, alt: shown === it.name ? "" : it.name, model: it.model, model2: it.model2 };
+    return { idx: i, code: it.code, name: shown, alt: shown === it.name ? "" : it.name, model: it.model, model2: it.model2, ocqty: it.qty || 0 };
   }) };
 }
 function invAddReset() {
@@ -295,7 +295,7 @@ invAddName.addEventListener("input", () => {
     invAddPicked = r;
     invAddName.value = r.name;
     invAddQty.focus();
-  }, invAddStore(), "В этой инвентаризации такой позиции нет.");
+  }, invAddStore(), "В этой инвентаризации такой позиции нет.", { ocQty: true });   // в конце строки — остаток 1С из инвентаризации
 });
 registerSuggestZone(invAddBox, [invAddName]);
 invAddClear.addEventListener("click", () => { invAddReset(); invAddName.blur(); });   // без фокуса — без клавиатуры

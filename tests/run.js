@@ -274,7 +274,9 @@ const tests = {
     eq((await shown())[0], "Куртка рабочая", "сортировка по «Склад» по убыванию");
     await fact(2, 12);
     eq(await p.evaluate(() => invSelected().fact), { 0: 2, 1: 40, 2: 12 }, "ввод при сортировке попал в свою позицию");
-    await p.fill("#invAddName", "Болт М6"); await p.fill("#invAddQty", "1"); await p.click("#invAddBtn"); await p.waitForTimeout(150);
+    await p.fill("#invAddName", "Болт М6"); await p.waitForTimeout(100);
+    eq(await p.$eval("#invAddSuggestBox .suggest-oc-qty", (e) => e.textContent), "5", "в подсказке — остаток 1С");
+    await p.fill("#invAddQty", "1"); await p.click("#invAddBtn"); await p.waitForTimeout(150);
     eq(await p.evaluate(() => invSelected().fact[0]), 3, "найденное прибавляется");
     await p.click("#invTotalBtn"); await p.click("#invToTicketBtn"); await p.waitForTimeout(200);
     const t = await p.evaluate(() => { const k = ticketKeys().pop(), e = dataByDate[k]; return { note: e.note, counts: e.counts }; });

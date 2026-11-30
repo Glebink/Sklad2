@@ -335,7 +335,8 @@ function renderSuggestionsFrom(box, query, onPick, store, emptyText, opts) {
     // получают — там пусто, а не ноль: это разные вещи.
     let ocQty = "";
     if (withOcQty && r.code) {
-      const q = isShift() ? shiftOcQty(r) : (oneCInfoFor(r.code, r) || {}).qty;
+      // свой остаток у позиции (каталог сменщика, снимок инвентаризации) — он; иначе из «1С»
+      const q = r.ocqty !== undefined ? r.ocqty : isShift() ? shiftOcQty(r) : (oneCInfoFor(r.code, r) || {}).qty;
       if (q !== undefined && q !== null) ocQty = `<span class="suggest-oc-qty">${q}</span>`;
     }
     // Остаток стоит ПЕРВЫМ в разметке: он прижат к правому краю через float,
