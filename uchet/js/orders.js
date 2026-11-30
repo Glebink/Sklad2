@@ -127,6 +127,12 @@ function renderOrdersList() {
       + `</div></button>`;
   }).join("") : `<div class="t-empty">Заказов от ремонтников пока нет.</div>`;
 }
+// Модель детали (со «Склада», по коду): 4.0 / 5.0 / 9Bot — пометкой перед ✓
+function ordModelTags(it) {
+  const w = it.code ? warehouseInfoFor(it.code, it.name) : null;
+  const ms = w ? [w.model, w.model2].filter(Boolean) : [];
+  return ms.length ? `<span class="ord-models">${ms.map((m) => escapeHtml(m.replace(/^YGW\s*/i, ""))).join(" ")}</span>` : "";
+}
 const ORD_TRASH = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>`;
 function renderOrderView() {
   const o = ordSelected();
@@ -143,7 +149,7 @@ function renderOrderView() {
     return `<tr data-i="${i}"${iss <= 0 ? ` class="ord-short"` : iss < it.qty ? ` class="ord-part"` : ""}>`
       + `<td class="code">${it.code ? `<span class="code-text" data-code="${escapeHtml(it.code)}">${formatCodeDisplay(it.code)}</span>` : "—"}</td>`
       // ✓ «собрано» — в конце ячейки названия (без своего столбца)
-      + `<td class="name"><div class="ord-name-row"><div class="main-name">${escapeHtml(it.name)}</div>`
+      + `<td class="name"><div class="ord-name-row"><div class="main-name">${escapeHtml(it.name)}</div>${ordModelTags(it)}`
       + `<button class="chk-toggle ord-chk${it.done ? " on" : ""}" title="Собрано"${locked ? " disabled" : ""}>${it.done ? "✓" : ""}</button></div></td>`
       // «Шт» — сколько выдаём: сначала сколько просили, нет столько — вписываем, сколько есть (в углу — сколько просили)
       + `<td class="ord-num ord-iss"><input type="text" class="ord-iss-input${iss !== it.qty ? " has-ask" : ""}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${iss}"${locked ? " disabled" : ""} aria-label="Шт, выдаём">`

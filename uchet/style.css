@@ -1562,6 +1562,8 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .ord-name-row { display: flex; align-items: center; gap: 8px; }
 .ord-name-row .main-name { flex: 1 1 auto; min-width: 0; }
 .ord-name-row .ord-chk { flex: none; margin-left: auto; }
+.ord-models { flex: none; margin-left: auto; font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.ord-models + .ord-chk { margin-left: 0; }
 @media (min-width: 900px) { .ord-table td.code, .ord-table td.code .code-text { font-size: 15px; color: var(--fg); letter-spacing: .02em; } }   /* на ПК код крупнее и ярче */
 .ord-table .ord-num { width: 96px; }
 .ord-table tr.ord-short td { background: var(--s-rejected-bg); }   /* не выдано */
@@ -1621,7 +1623,7 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 /* телефон: строки заказа у hleb в 1,5 раза выше (~44 px), шрифты крупнее */
 @media (max-width: 899px) {
   .ord-table tbody td { height: 44px; padding-top: 6px; padding-bottom: 6px; }
-  .ord-table tbody td.name { font-size: 15.5px; line-height: 1.25; }
+  .ord-table tbody td.name { font-size: 13.5px; line-height: 1.25; }
   .ord-table tbody td.code, .ord-table tbody td.code .code-text { font-size: 13px; }
   .ord-table .ord-iss-input { font-size: 21px; }
   .ord-iss-input.has-ask { padding-bottom: 15px; }
