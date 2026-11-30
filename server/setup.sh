@@ -4,9 +4,14 @@
 # хранится на сервере в /root/.git-credentials; SSH до GitHub у хостинга закрыт).
 # Первый запуск — спросит ключ. Повторный запуск безопасен:  bash /var/www/sklad2/server/setup.sh
 # Сменить ключ (истёк срок):  sklad2-token
+# Свой домен (запись A → IP сервера уже сделана):  bash /var/www/sklad2/server/setup.sh новый-домен.ru z53716.adman.cloud
+#   (первый — основной, остальные тоже работают; список запоминается в /etc/sklad2-domains)
 set -e
 trap 'echo; echo "ОШИБКА на строке $LINENO: $BASH_COMMAND"; echo "Пришлите этот экран."' ERR
-DOMAIN="${DOMAIN:-z53716.adman.cloud}"
+# домены: из аргументов (и запомнить), иначе — запомненные, иначе — бесплатный от хостинга
+if [ "$#" -gt 0 ]; then echo "$*" > /etc/sklad2-domains; fi
+DOMAINS=$(cat /etc/sklad2-domains 2>/dev/null || echo "z53716.adman.cloud")
+DOMAIN=${DOMAINS%% *}
 SUPA="okgzagezzeeglkyrwbzv.supabase.co"
 REPO="https://github.com/Glebink/Sklad2.git"
 DIR=/var/www/sklad2
@@ -63,7 +68,7 @@ cat > /etc/nginx/sites-available/sklad2 <<NGINX
 map \$http_upgrade \$sklad2_conn { default upgrade; '' close; }
 server {
   listen 80;
-  server_name $DOMAIN;
+  server_name $DOMAINS;
   root $DIR;
   index index.html;
   # служебное не отдаём
@@ -95,7 +100,19 @@ systemctl reload nginx || systemctl restart nginx
 
 echo "== 5/5 HTTPS"
 # каждый запуск: сертификат есть — только вписывается в настройки nginx (их переписал шаг 4)
-certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect --keep-until-expiring -q
+# каждый домен должен уже указывать на этот сервер (запись A), иначе сертификат не выдадут
+# внешний IP сервера — по бесплатному домену хостинга (сервер может быть за NAT), иначе — адрес сетевой карты
+MYIP=$(getent ahostsv4 z53716.adman.cloud | awk 'NR==1{print $1}')
+[ -n "$MYIP" ] || MYIP=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}')
+for d in $DOMAINS; do
+  IP=$(getent ahostsv4 "$d" | awk 'NR==1{print $1}')
+  if [ "$IP" != "$MYIP" ]; then
+    echo "Домен $d указывает на «${IP:-никуда}», а сервер — $MYIP. Пропишите у регистратора запись A: $d → $MYIP,"
+    echo "подождите 15–60 минут и запустите команду ещё раз."; exit 1
+  fi
+done
+CERTD=""; for d in $DOMAINS; do CERTD="$CERTD -d $d"; done
+certbot --nginx --cert-name sklad2 --expand $CERTD --non-interactive --agree-tos --register-unsafely-without-email --redirect --keep-until-expiring -q
 systemctl reload nginx
 
 echo

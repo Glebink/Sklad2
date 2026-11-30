@@ -15,6 +15,7 @@ Supabase из России без VPN не открывается, поэтом�
 - VPS ADMAN (тариф step2+, 2 ядра / 4 ГБ / 40 ГБ, Ubuntu 24), IP `82.147.88.247`, домен `z53716.adman.cloud` (бесплатный от хостинга). Пароль root — только у пользователя.
 - Схема: я → GitHub (приватный) → сервер забирает `git pull` по HTTPS раз в 2 минуты (cron `/etc/cron.d/sklad2-pull`) → телефоны ходят только на сервер; `/sb/` → Supabase.
 - Настройка — `server/setup.sh` (nginx + HTTPS Let's Encrypt + автообновление), повторный запуск безопасен: `bash /var/www/sklad2/server/setup.sh`.
+- Свой домен: у регистратора запись A → `82.147.88.247`, затем `bash /var/www/sklad2/server/setup.sh новый.ru z53716.adman.cloud` (первый — основной, все перечисленные работают; список в `/etc/sklad2-domains`). Вход на новом адресе — заново, значок на телефоне — заново.
 - Доступ сервера к GitHub — ключ (fine-grained token, только Sklad2, Contents: Read-only) в `/root/.git-credentials`. Истёк — новый ключ на github.com/settings/personal-access-tokens, затем на сервере `sklad2-token`. SSH до GitHub у хостинга закрыт, поэтому HTTPS.
 - Репозиторий приватный (с 30.11): `glebink.github.io` больше не работает. Cloudflare Pages убран.
 - `/sb/` на сервере — посредник к Supabase (данные, вход, файлы, websocket). `auth.js` сам ходит через `/sb`, если сайт открыт не с github.io / pages.dev. Данные по-прежнему в Supabase.
