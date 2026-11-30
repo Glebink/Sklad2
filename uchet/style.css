@@ -258,7 +258,7 @@
   .code-split .code-line + .code-line { border-top:1px solid var(--line-strong); margin-top: 2px; padding-top: 2px; }
 
   .code-text { cursor: pointer; border-radius:3px; padding: 1px 2px; }
-  .code-text.code-copied { background:var(--s-ordered-bg); }
+  .code-text.code-copied { background: var(--ok) !important; color: #fff !important; box-shadow: 0 0 0 2px var(--ok); }   /* скопирован — до нажатия в другом месте */
   td.name { width: auto; min-width: 198px; cursor: pointer; user-select: text; -webkit-user-select: text; touch-action: manipulation; position: relative; }
   .oc-addwh-badge {
     position: absolute;

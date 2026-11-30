@@ -135,10 +135,7 @@ function copyCodeText(span) {
   if (!span) return;
   const text = span.getAttribute("data-code") || span.textContent || "";
   if (!text) return;
-  const done = () => {
-    span.classList.add("code-copied");
-    setTimeout(() => span.classList.remove("code-copied"), 450);
-  };
+  const done = () => markCopiedCode(text);
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(() => {
       fallbackCopy(text);
@@ -159,10 +156,23 @@ function fallbackCopy(text) {
   try { document.execCommand("copy"); } catch (e) {}
   document.body.removeChild(ta);
 }
+// Скопированный код остаётся подсвеченным до нажатия вне его ячейки или до копирования другого кода
+// (и после перерисовки таблицы — подсветка ставится заново по data-code).
+let copiedCode = "";
+function applyCopiedMark() {
+  document.querySelectorAll(".code-text.code-copied").forEach((el) => { if (el.getAttribute("data-code") !== copiedCode) el.classList.remove("code-copied"); });
+  if (!copiedCode) return;
+  document.querySelectorAll(".code-text[data-code]").forEach((el) => { if (el.getAttribute("data-code") === copiedCode) el.classList.add("code-copied"); });
+}
+function markCopiedCode(code) { copiedCode = code; applyCopiedMark(); }
+new MutationObserver(() => { if (copiedCode) applyCopiedMark(); }).observe(document.body, { childList: true, subtree: true });
 document.addEventListener("click", (e) => {
   const span = e.target.closest(".code-text");
-  if (!span) return;
-  copyCodeText(span);
+  if (span) { copyCodeText(span); return; }
+  if (!copiedCode) return;
+  const td = e.target.closest("td");
+  if (td && td.querySelector(".code-text.code-copied")) return;   // нажатие в той же ячейке — подсветка остаётся
+  markCopiedCode("");
 });
 
 /* ==================== PWA: регистрация service worker ====================

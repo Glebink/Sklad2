@@ -223,6 +223,16 @@ const tests = {
     eq(await p.evaluate((k) => dataByDate[k].counts, a), { "code::111": 3 }, "после вставки вырезанное убрано, отмеченное осталось");
     eq(await p.evaluate((k) => dataByDate[k].counts, b), { "code::333": 5, "code::222": 2 }, "вырезанное вставлено");
     eq(await p.$$eval('.t-act[data-act="paste"]', (x) => x.length), 0, "буфер после вставки вырезанного пуст");
+    // скопированный код подсвечен до нажатия вне его ячейки или до другого кода
+    await p.evaluate(() => selectTicket(currentDate));
+    const mark = () => p.$$eval("#body-parts .code-text.code-copied", (a) => a.map((x) => x.dataset.code));
+    await p.click('#body-parts .code-text[data-code="333"]'); await p.waitForTimeout(100);
+    eq(await mark(), ["333"], "подсветка после копирования");
+    await p.waitForTimeout(700); eq(await mark(), ["333"], "подсветка не гаснет сама");
+    await p.click('#body-parts .code-text[data-code="222"]'); await p.waitForTimeout(100);
+    eq(await mark(), ["222"], "другой код — подсветка переходит");
+    await p.click("#ticketList", { position: { x: 5, y: 5 } }).catch(() => p.mouse.click(5, 300)); await p.waitForTimeout(100);
+    eq(await mark(), [], "нажатие в другом месте — подсветка снята");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
