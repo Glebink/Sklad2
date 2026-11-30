@@ -121,6 +121,7 @@ function renderOrdersList() {
     return `<button class="t-card${o.id === ordCurrent ? " sel" : ""}" data-id="${escapeHtml(o.id)}">`
       + `<div class="t-row">${ordAva(o)}<span class="ord-author">${escapeHtml(ordAuthor(o))}</span><span class="ord-badge ${st.cls}" title="${st.text}">${st.icon}</span><span class="t-date">${ordWhen(o.sent_at)}</span></div>`
       + `<div class="t-row t-sub"><span>${pluralRu(ordItems(o).length, "позиция", "позиции", "позиций")}</span>`
+      + (o.cell ? `<span class="ord-cell-tag" title="Ячейка">яч. ${escapeHtml(o.cell)}</span>` : "")
       + (ordPending(o) ? `<span class="ord-changed" title="Ремонтник изменил список">! изменён</span>` : "")
       + (acc ? `<span class="${o.accounted_at ? "ord-acc" : "ord-noacc"}">${o.accounted_at ? "Учтено" : "Не учтено"}</span>` : `<span class="${st.cls}">${st.text}</span>`)
       + `<span class="ord-del" role="button" tabindex="0" title="Удалить заказ" aria-label="Удалить заказ">${ORD_TRASH}</span>`
@@ -139,6 +140,8 @@ function renderOrderView() {
   if (!o) return;
   const list = ordItems(o);
   const locked = !!o.accounted_at;   // перенесённый в учёт заказ больше не правится
+  const cellIn = document.getElementById("ordCellInput");
+  if (document.activeElement !== cellIn) cellIn.value = o.cell || "";
   document.getElementById("ordTitle").innerHTML = ordAva(o) + `<span>${escapeHtml(ordAuthor(o) + " · " + ordWhen(o.sent_at))}</span>`;
   document.querySelectorAll("#ordStatusBtns [data-st]").forEach((b) => {
     b.classList.toggle("on", b.dataset.st === o.status || (b.dataset.st === "ready" && o.status === "partial"));
@@ -236,6 +239,14 @@ document.getElementById("ordBody").addEventListener("keydown", (e) => {   // Ent
 document.getElementById("ordBody").addEventListener("focusin", (e) => {
   if (e.target.classList.contains("ord-iss-input")) setTimeout(() => { try { e.target.select(); } catch (err) {} }, 0);
 });
+
+/* ---------- ячейка (номер коробки) ---------- */
+document.getElementById("ordCellInput").addEventListener("change", (e) => {
+  const o = ordSelected(), v = e.target.value.trim().slice(0, 10);
+  if (!o || v === (o.cell || "")) return;
+  ordSave(o, { cell: v || null });
+});
+document.getElementById("ordCellInput").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
 
 /* ---------- перенос в учёт ---------- */
 // Последняя сегодняшняя заявка на учёт; нет — создаётся новая (от hleb).

@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2611300632">
-<link rel="stylesheet" href="../auth.css?v=2611300632">
+<link rel="stylesheet" href="style.css?v=2611300640">
+<link rel="stylesheet" href="../auth.css?v=2611300640">
 </head>
 <body>
 
@@ -252,6 +252,8 @@
   <div class="section-head ord-head">
     <button class="iconbtn inv-back" id="ordBackBtn" title="К списку заказов" aria-label="К списку заказов">‹</button>
     <h2 class="section-title" id="ordTitle"></h2>
+    <!-- ячейка — номер коробки, куда сложен заказ (видит ремонтник) -->
+    <label class="ord-cell"><span>Ячейка</span><input type="text" id="ordCellInput" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="—"></label>
   </div>
   <div class="ord-status-btns" id="ordStatusBtns">
     <button class="util ord-st-picking" data-st="picking"><svg class="st-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Сборка</button>
@@ -700,22 +702,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2611300632"></script>
+<script src="../auth.js?v=2611300640"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2611300632"></script>
-<script src="js/search.js?v=2611300632"></script>
-<script src="js/consumption.js?v=2611300632"></script>
-<script src="js/tickets.js?v=2611300632"></script>
-<script src="js/warehouse.js?v=2611300632"></script>
-<script src="js/tabs.js?v=2611300632"></script>
-<script src="js/stock-import.js?v=2611300632"></script>
-<script src="js/onec.js?v=2611300632"></script>
-<script src="js/ui.js?v=2611300632"></script>
-<script src="js/sync.js?v=2611300632"></script>
-<script src="js/inventory.js?v=2611300632"></script>
-<script src="js/orders.js?v=2611300632"></script>
-<script src="js/accounts.js?v=2611300632"></script>
-<script src="js/start.js?v=2611300632"></script>
+<script src="js/core.js?v=2611300640"></script>
+<script src="js/search.js?v=2611300640"></script>
+<script src="js/consumption.js?v=2611300640"></script>
+<script src="js/tickets.js?v=2611300640"></script>
+<script src="js/warehouse.js?v=2611300640"></script>
+<script src="js/tabs.js?v=2611300640"></script>
+<script src="js/stock-import.js?v=2611300640"></script>
+<script src="js/onec.js?v=2611300640"></script>
+<script src="js/ui.js?v=2611300640"></script>
+<script src="js/sync.js?v=2611300640"></script>
+<script src="js/inventory.js?v=2611300640"></script>
+<script src="js/orders.js?v=2611300640"></script>
+<script src="js/accounts.js?v=2611300640"></script>
+<script src="js/start.js?v=2611300640"></script>
 
 </body>
 </html>

@@ -90,3 +90,13 @@ button.iconbtn.profile-btn:has(#profileAvatar:not([hidden])) { padding: 0; overf
 .zk-me dt { color: var(--muted); }
 .zk-me dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 #zkMeHint { font-size: 12.5px; margin-bottom: 8px; }
+/* ячейка (номер коробки с заказом) — ставит кладовщик */
+.zk-cell { display: inline-flex; align-items: baseline; gap: 6px; margin-left: 14px; padding: 4px 12px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--fg); font-weight: 700; }
+.zk-cell b { font-size: 22px; font-weight: 800; }
+.t-card.zk-has-tab { margin-top: 30px; border-top-left-radius: 0; }
+.zk-tab { position: absolute; z-index: 1; left: -1px; bottom: calc(100% - 1px); display: inline-flex; align-items: baseline; gap: 6px; height: 31px; box-sizing: border-box;
+  padding: 3px 14px 0; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface);
+  color: var(--fg); font-size: 14px; font-weight: 700; }
+.zk-tab b { font-size: 19px; font-weight: 800; color: var(--accent); }
+.t-card.sel .zk-tab { border: 2px solid var(--accent); border-bottom: 0; left: -2px; bottom: calc(100% - 2px); height: 32px; }

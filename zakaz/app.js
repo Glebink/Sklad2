@@ -85,11 +85,15 @@ function renderList() {
   const list = orders.slice().reverse();   // новые сверху
   $("zkCards").innerHTML = list.length ? list.map((o) => {
     const st = statusOf(o), n = o.items.length;
-    return `<button class="t-card${o.id === currentId ? " sel" : ""}" data-id="${esc(o.id)}">`
+    // собранная заявка с ячейкой — «язычок» сверху с номером коробки, которую забирать
+    const tab = o.cell && (o.status === "ready" || o.status === "partial");
+    return `<button class="t-card${o.id === currentId ? " sel" : ""}${tab ? " zk-has-tab" : ""}" data-id="${esc(o.id)}">`
+      + (tab ? `<span class="zk-tab">Ячейка <b>${esc(o.cell)}</b></span>` : "")
       + `<div class="t-row"><span class="mono">№ ${orderNumber(o)}</span>`
       + (st.icon ? `<span class="zk-badge ${st.cls}" title="${st.text}">${st.icon}</span>` : "")
       + `<span class="t-date">${fmtWhen(o.created_at)}</span></div>`
-      + `<div class="t-row t-sub"><span>${plural(n, "позиция", "позиции", "позиций")}</span><span class="${st.cls}">${st.text}</span></div>`
+      + `<div class="t-row t-sub"><span>${plural(n, "позиция", "позиции", "позиций")}</span>`
+      + `<span class="${st.cls}">${st.text}</span></div>`
       + `</button>`;
   }).join("") : `<div class="t-empty">Заявок нет. Создайте кнопкой «+».</div>`;
 }
@@ -105,7 +109,8 @@ function renderView() {
   $("zkViewTitle").textContent = "Заявка № " + orderNumber(o) + " · " + fmtWhen(o.created_at);
   $("zkStatus").className = "zk-status " + st.cls;
   // у черновика в заголовке статус не пишем (в списке — «Черновик»)
-  $("zkStatus").innerHTML = st === STATUS.draft ? "" : (st.icon ? st.icon + " " : "") + esc(st.text);
+  $("zkStatus").innerHTML = st === STATUS.draft ? "" : (st.icon ? st.icon + " " : "") + esc(st.text)
+    + (o.cell ? `<span class="zk-cell">Ячейка <b>${esc(o.cell)}</b></span>` : "");   // коробка, где лежит заказ
   $("zkAddPanel").hidden = !can;
   $("zkModel").hidden = !can;
   document.body.classList.toggle("zk-done", done);
@@ -297,7 +302,7 @@ $("zkFoot").addEventListener("click", async (e) => {
 /* ---------- загрузка с сервера ---------- */
 function normalize(o) { return { ...o, items: Array.isArray(o.items) ? o.items : [] }; }
 async function loadOrders() {
-  const r = await Auth.withTimeout(sb().from("parts_orders").select("id, items, base_items, status, created_at, sent_at, updated_at").order("created_at"), 15000);
+  const r = await Auth.withTimeout(sb().from("parts_orders").select("id, items, base_items, status, cell, created_at, sent_at, updated_at").order("created_at"), 15000);
   if (r.error) throw r.error;
   const fresh = (r.data || []).map(normalize);
   // несохранённая правка на устройстве важнее того, что пришло

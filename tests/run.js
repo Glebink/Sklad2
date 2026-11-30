@@ -30,7 +30,7 @@ function makeServer() {
     }
     const hit = rows.filter((r) => match(r, q.filters) && ordSee(r, login));
     if (q.op === "update") {
-      if (login !== "hleb" && ["status", "hleb_items", "base_items"].some((k) => k in q.payload)) return { error: { message: "Статус и сборку заказа меняет кладовщик." } };
+      if (login !== "hleb" && ["status", "hleb_items", "base_items", "cell"].some((k) => k in q.payload)) return { error: { message: "Статус и сборку заказа меняет кладовщик." } };
       const ok = hit.filter((r) => ordEdit(r, login));
       ok.forEach((r) => {
         const p = copy(q.payload);
@@ -461,13 +461,16 @@ const tests = {
     await q.click('#ordStatusBtns [data-st="ready"]'); await q.waitForTimeout(150);
     eq(s.db.parts_orders[0].status, "partial", "«Готово» при недовыдаче — «собрано частично»");
     eq(await q.$eval('#ordStatusBtns [data-st="ready"]', (b) => b.classList.contains("on")), true, "у hleb горит «Готово»");
+    await q.fill("#ordCellInput", "7"); await q.press("#ordCellInput", "Enter"); await q.waitForTimeout(150);
+    eq(s.db.parts_orders[0].cell, "7", "ячейка на сервере");
+    eq(await q.textContent("#ordCards .ord-cell-tag"), "яч. 7", "ячейка на карточке");
     eq(await q.textContent("#ordAccState"), "Не учтено", "ещё не учтено");
     // ремонтник больше не может править
     await p.evaluate(() => { const o = orders[0]; o.status = "new"; o.items[0].qty = 9; saveItems(o); });
     await p.waitForTimeout(300);
     eq(s.db.parts_orders[0].items[0].qty, 3, "сервер не принял правку после статуса");
     await p.waitForTimeout(200);
-    eq(await p.textContent("#zkStatus"), "~ Собрано частично", "ремонтник видит статус");
+    eq(await p.textContent("#zkStatus"), "~ Собрано частичноЯчейка 7", "ремонтник видит статус и ячейку");
     eq(await p.isVisible("#zkAddPanel"), false, "строки добавления нет");
     eq(await p.$$eval("#zkBody tr.zk-part", (a) => a.length), 1, "частично выданная деталь — жёлтая");
 
