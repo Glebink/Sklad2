@@ -1,8 +1,8 @@
 #!/bin/bash
 # Настройка своего сервера (Ubuntu 22/24) для «Склада»: сайт + посредник к Supabase (/sb/), HTTPS, автообновление.
 # Запуск (от root):  curl -sSL https://raw.githubusercontent.com/Glebink/Sklad2/main/server/setup.sh | bash
-# Первый запуск создаёт ключ доступа к репозиторию и печатает его — его надо добавить в GitHub
-# (репозиторий → Settings → Deploy keys → Add deploy key, без права записи) и запустить ещё раз.
+# Создаёт ключ доступа к репозиторию, печатает его и ждёт (до 30 минут), пока ключ добавят в GitHub
+# (репозиторий → Settings → Deploy keys, без права записи), затем продолжает сам.
 # Повторный запуск ничего не ломает: можно запускать сколько угодно раз.
 set -e
 DOMAIN="${DOMAIN:-z53716.adman.cloud}"
@@ -24,12 +24,16 @@ sort -u -o /root/.ssh/known_hosts /root/.ssh/known_hosts
 export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes"
 if ! git ls-remote "$REPO" >/dev/null 2>&1; then
   echo
-  echo "Добавьте этот ключ в GitHub: репозиторий Sklad2 → Settings → Deploy keys → Add deploy key"
-  echo "(Title — любое, например server; галочку Allow write access НЕ ставить), затем запустите команду ещё раз:"
+  echo "Ключ сервера (его надо добавить в GitHub: Sklad2 → Settings → Deploy keys, без права записи):"
   echo
   cat "$KEY.pub"
   echo
-  exit 0
+  echo "Жду, пока ключ добавят (до 30 минут)..."
+  for i in $(seq 1 180); do
+    sleep 10
+    if git ls-remote "$REPO" >/dev/null 2>&1; then echo "Ключ принят."; break; fi
+    [ "$i" = 180 ] && { echo "Ключ так и не добавлен — запустите команду ещё раз."; exit 1; }
+  done
 fi
 
 echo "== 3/5 Файлы сайта"
