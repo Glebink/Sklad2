@@ -29,7 +29,9 @@ async function accLoad() {
   catch (e) { document.getElementById("accList").innerHTML = `<div class="t-empty">Не загрузилось (нет связи?): ${escapeHtml(accErr(e))}</div>`; }
 }
 function accRender() {
-  document.getElementById("accList").innerHTML = accRows.map((a) => {
+  // выключенные — в самый низ (порядок остальных — как отдаёт сервер: ремонтники, потом остальные)
+  const list = accRows.filter((a) => !a.disabled).concat(accRows.filter((a) => a.disabled));
+  document.getElementById("accList").innerHTML = list.map((a) => {
     const repair = a.role === "repair";
     return `<div class="acc-row${a.disabled ? " off" : ""}" data-login="${escapeHtml(a.login)}">`
       + `<div class="acc-top"><b>${escapeHtml(a.name || a.login)}</b><span class="acc-role">${a.disabled ? "отключён" : ACC_ROLE[a.role] || a.role}</span></div>`
