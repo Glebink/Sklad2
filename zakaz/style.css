@@ -109,8 +109,14 @@ button.iconbtn.profile-btn:has(#profileAvatar:not([hidden])) { padding: 0; overf
 .zk-cam-gap { flex: 1 1 auto; }   /* фото запрещены — «отправить» остаётся справа */
 .zk-round svg { display: block; flex: none; }   /* значки строго по центру круга, без сдвига строки */
 .zk-table thead th { text-align: center; }   /* заголовки столбцов — по центру */
-/* строка добавления + фильтр модели — одним блоком, одной ширины; подсказки открываются под фильтром */
-.zk-add-block { margin: 10px 0 0; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-.zk-add-block .add-panel.one-row { margin: 0; padding: 0; border: 0; background: transparent; }
-.zk-add-block .zk-models { width: 100%; margin-top: 8px; }
-.zk-add-block .add-panel.one-row #addSuggestBox { left: 0; right: 0; top: calc(100% + 52px); }
+/* строка добавления и фильтр модели — вплотную друг к другу, одной ширины, каждая на своём фоне;
+   подсказки открываются под фильтром */
+.zk-add-block { margin: 10px 0 0; }
+.zk-add-block .add-panel.one-row { margin: 0; padding: 0; border: 0; background: transparent; gap: 0; }
+.zk-add-block .add-panel.one-row input[type="text"] { border-radius: 0; }
+.zk-add-block .add-panel.one-row .add-name-wrap input { border-radius: 10px 0 0 0; }
+.zk-add-block .add-panel.one-row #newItemQty { border-left: 0; }
+.zk-add-block .add-panel.one-row button.util { border-radius: 0 10px 0 0; height: 44px; }
+.zk-add-block .add-panel.one-row .add-name-wrap input, .zk-add-block .add-panel.one-row #newItemQty { height: 44px; box-sizing: border-box; }
+.zk-add-block .zk-models { width: 100%; margin-top: -1px; border-radius: 0 0 10px 10px; }
+.zk-add-block .add-panel.one-row #addSuggestBox { left: 0; right: 0; top: calc(100% + 44px); }
