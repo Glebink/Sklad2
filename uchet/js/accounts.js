@@ -1,7 +1,7 @@
 /* Учёт потребления — «Аккаунты» в окне профиля (только hleb).
    Список всех аккаунтов: имя, логин / пароль. Ремонтников hleb создаёт, меняет им имя и пароль,
-   разрешает / запрещает фото деталей (переключатель «Фото», profiles.photos), отключает и включает
-   круглой кнопкой справа внизу (отключённый не войдёт, его заказы остаются). Остальные роли — только в списке.
+   разрешает / запрещает фото деталей (переключатель «Фото», profiles.photos), выключает и включает аккаунт
+   (переключатель «Вкл / Выкл»; выключенный не войдёт, его заказы остаются). Остальные роли — только в списке.
    Работает через функции сервера (accounts_list, account_create, account_set_password,
    account_set_name, account_set_disabled, account_set_photos) — они же проверяют, что это hleb.
    Пароль хранится копией для hleb (account_passwords) — так решили 24.11; пароли — строчными.
@@ -34,10 +34,12 @@ function accRender() {
     return `<div class="acc-row${a.disabled ? " off" : ""}" data-login="${escapeHtml(a.login)}">`
       + `<div class="acc-top"><b>${escapeHtml(a.name || a.login)}</b><span class="acc-role">${a.disabled ? "отключён" : ACC_ROLE[a.role] || a.role}</span></div>`
       + `<div class="acc-cred mono">${escapeHtml(a.login)} / ${a.password ? escapeHtml(a.password) : "—"}</div>`
-      // ряд: Имя · Пароль · переключатель «Фото» · справа внизу круглая кнопка: корзина — отключить, стрелка — включить
+      // ряд: Имя · Пароль · справа два переключателя с подписью сверху: «Фото» и «Вкл» / «Выкл» (вход в аккаунт)
       + (repair ? `<div class="acc-btns"><button class="util" data-act="name">Имя</button><button class="util" data-act="pass">Пароль</button>`
-        + `<label class="acc-switch" title="Может фотографировать детали в заказах"><input type="checkbox" data-photos${accPhotos[a.login] !== false ? " checked" : ""}><span class="acc-knob"></span>Фото</label>`
-        + `<button class="acc-round${a.disabled ? " on" : ""}" data-act="toggle" title="${a.disabled ? "Включить" : "Отключить"}" aria-label="${a.disabled ? "Включить" : "Отключить"}">${a.disabled ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>` : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>`}</button></div>` : "")
+        + `<label class="acc-switch acc-first" title="Может фотографировать детали в заказах"><span class="acc-sw-label">Фото</span>`
+        + `<input type="checkbox" data-photos${accPhotos[a.login] !== false ? " checked" : ""}><span class="acc-knob"></span></label>`
+        + `<label class="acc-switch" title="Аккаунт включён — может входить"><span class="acc-sw-label">${a.disabled ? "Выкл" : "Вкл"}</span>`
+        + `<input type="checkbox" data-enabled${a.disabled ? "" : " checked"}><span class="acc-knob"></span></label></div>` : "")
       + `</div>`;
   }).join("") || `<div class="t-empty">Аккаунтов нет.</div>`;
 }
@@ -58,16 +60,19 @@ document.getElementById("accList").addEventListener("click", (e) => {
   } else if (b.dataset.act === "pass") {
     const v = prompt("Новый пароль для " + a.login + " (от 6 символов, регистр не важен):", "");
     if (v != null && v.trim()) accDo("account_set_password", { p_login: a.login, p_password: v.trim() }, "Пароль изменён.");
-  } else if (b.dataset.act === "toggle") {
-    if (!a.disabled && !confirm("Отключить " + a.login + "? Войти он не сможет, заказы останутся.")) return;
-    accDo("account_set_disabled", { p_login: a.login, p_disabled: !a.disabled }, a.disabled ? "Аккаунт включён." : "Аккаунт отключён.");
   }
 });
 document.getElementById("accList").addEventListener("change", (e) => {
-  const c = e.target.closest("[data-photos]");
-  if (!c) return;
-  const login = c.closest(".acc-row").dataset.login;
-  accDo("account_set_photos", { p_login: login, p_on: c.checked }, c.checked ? "Фото разрешены: " + login + "." : "Фото запрещены: " + login + ".");
+  const c = e.target, row = c.closest(".acc-row");
+  if (!row) return;
+  const login = row.dataset.login;
+  if (c.matches("[data-photos]")) {
+    accDo("account_set_photos", { p_login: login, p_on: c.checked }, c.checked ? "Фото разрешены: " + login + "." : "Фото запрещены: " + login + ".");
+  } else if (c.matches("[data-enabled]")) {
+    if (!c.checked && !confirm("Выключить " + login + "? Войти он не сможет, заказы останутся.")) { c.checked = true; return; }
+    c.parentElement.querySelector(".acc-sw-label").textContent = c.checked ? "Вкл" : "Выкл";
+    accDo("account_set_disabled", { p_login: login, p_disabled: !c.checked }, c.checked ? "Аккаунт включён: " + login + "." : "Аккаунт выключен: " + login + ".");
+  }
 });
 document.getElementById("accNewForm").addEventListener("submit", (e) => {
   e.preventDefault();

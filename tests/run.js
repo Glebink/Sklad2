@@ -408,7 +408,7 @@ const tests = {
     const row = '#accList .acc-row[data-login="lev"]';
     p.once("dialog", (dl) => dl.accept("Лев Толстой")); await p.tap(row + ' [data-act="name"]'); await p.waitForTimeout(200);
     p.once("dialog", (dl) => dl.accept("Новый1")); await p.tap(row + ' [data-act="pass"]'); await p.waitForTimeout(200);
-    p.once("dialog", (dl) => dl.accept()); await p.tap(row + ' [data-act="toggle"]'); await p.waitForTimeout(200);
+    p.once("dialog", (dl) => dl.accept()); await p.tap(row + ' .acc-switch:has([data-enabled])'); await p.waitForTimeout(200);
     eq([await p.textContent(row + " b"), await p.textContent(row + " .acc-cred"), await p.textContent(row + " .acc-role")], ["Лев Толстой", "lev / новый1", "отключён"], "имя, пароль, отключение");
     eq(await p.$$eval('#accList .acc-row[data-login="hleb"] [data-act]', (a) => a.length), 0, "свой и не ремонтников аккаунт не меняется");
     // «Фото»: запрет — у ремонтника пропадает камера
