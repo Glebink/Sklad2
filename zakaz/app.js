@@ -129,7 +129,7 @@ function renderView() {
 }
 // Сколько выдано: hleb ставит число у детали; не поставил — выдано всё (при отмене — ничего)
 function issuedOf(o, it) { return it.issued != null ? it.issued : o.status === "cancel" ? 0 : it.qty; }
-const CAM_BTN = `<button class="zk-round zk-cam" id="zkCamBtn" title="Сфотографировать деталь" aria-label="Сфотографировать деталь"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>`;
+const CAM_BTN = `<button class="zk-round zk-cam" id="zkCamBtn" title="Сфотографировать деталь" aria-label="Сфотографировать деталь"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button>`;
 // фото деталей можно, пока hleb не запретил («Фото» в «Аккаунтах»; сервер проверяет то же)
 function canPhoto() { try { return me.photos !== false; } catch (e) { return true; } }
 function renderFoot(o) {
@@ -284,7 +284,7 @@ $("zkBody").addEventListener("click", (e) => {
 $("zkFoot").addEventListener("click", async (e) => {
   const o = current();
   if (!o) return;
-  if (e.target.closest("#zkCamBtn")) { if (editable(o)) $("zkPhotoFile").click(); return; }
+  if (e.target.closest("#zkCamBtn")) { if (editable(o)) openModal("zkCamAsk"); return; }
   if (e.target.closest("#zkSendBtn")) {
     if (!o.items.length) return;
     clearTimeout(saveTimers[o.id]);
@@ -325,6 +325,10 @@ function shrinkPhoto(file) {
     img.src = url;
   });
 }
+// перед камерой — «Сделать фото детали?» Да / Нет (камера открывается по нажатию «Да»)
+$("zkCamYes").addEventListener("click", () => { closeModal("zkCamAsk"); if (editable(current())) $("zkPhotoFile").click(); });
+$("zkCamNo").addEventListener("click", () => closeModal("zkCamAsk"));
+$("zkCamAsk").addEventListener("click", (e) => { if (e.target.id === "zkCamAsk") closeModal("zkCamAsk"); });
 $("zkPhotoFile").addEventListener("change", async (e) => {
   const f = e.target.files && e.target.files[0], o = current();
   e.target.value = "";

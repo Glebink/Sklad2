@@ -557,6 +557,10 @@ const tests = {
     await p.tap("#zkNewBtn"); await p.waitForTimeout(200);
     await addItem(p, "Болт М6", 2);
     eq(await p.isVisible("#zkCamBtn"), true, "кнопка фото у черновика");
+    await p.tap("#zkCamBtn"); await p.waitForTimeout(100);
+    eq(await p.isVisible("#zkCamAsk .modal-box"), true, "перед камерой — вопрос Да / Нет");
+    await p.tap("#zkCamNo"); await p.waitForTimeout(100);
+    eq(await p.isVisible("#zkCamAsk .modal-box"), false, "«Нет» — закрыть");
     await p.setInputFiles("#zkPhotoFile", { name: "деталь.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-512.png")) });
     await p.waitForTimeout(500);
     const ph = await p.evaluate(() => orders[0].items.find((it) => it.photo));

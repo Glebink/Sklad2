@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2611301422">
-<link rel="stylesheet" href="style.css?v=2611301422">
-<link rel="stylesheet" href="../auth.css?v=2611301422">
+<link rel="stylesheet" href="../uchet/style.css?v=2611301426">
+<link rel="stylesheet" href="style.css?v=2611301426">
+<link rel="stylesheet" href="../auth.css?v=2611301426">
 </head>
 <body class="has-list no-ticket">
 
@@ -114,14 +114,23 @@
   </div>
 </div>
 
-<!-- фото детали: камера телефона; просмотр на весь экран -->
+<!-- фото детали: вопрос перед камерой, камера телефона, просмотр на весь экран -->
+<div class="modal-overlay" id="zkCamAsk">
+  <div class="modal-box">
+    <p class="modal-title">Сделать фото детали?</p>
+    <div class="modal-actions">
+      <button class="confirm-no" id="zkCamNo">Нет</button>
+      <button class="confirm-yes accent" id="zkCamYes">Да</button>
+    </div>
+  </div>
+</div>
 <input type="file" id="zkPhotoFile" accept="image/*" capture="environment" hidden>
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2611301422"></script>
-<script src="../uchet/js/search.js?v=2611301422"></script>
-<script src="app.js?v=2611301422"></script>
+<script src="../auth.js?v=2611301426"></script>
+<script src="../uchet/js/search.js?v=2611301426"></script>
+<script src="app.js?v=2611301426"></script>
 
 </body>
 </html>
