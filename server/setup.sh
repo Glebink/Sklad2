@@ -1,30 +1,54 @@
 #!/bin/bash
 # Настройка своего сервера (Ubuntu 22/24) для «Склада»: сайт + посредник к Supabase (/sb/), HTTPS, автообновление.
-# Запуск (от root):  curl -sSL https://sklad2.pages.dev/server/setup.sh | bash
-# Файлы сайта сервер забирает с Cloudflare Pages (sklad2.pages.dev, собирается из GitHub) по списку
-# site-files.txt — GitHub с сервера не нужен (SSH до него у хостинга закрыт).
-# Повторный запуск ничего не ломает: можно запускать сколько угодно раз.
+# Файлы сайта сервер берёт прямо из приватного GitHub по HTTPS (ключ доступа только на чтение,
+# хранится на сервере в /root/.git-credentials; SSH до GitHub у хостинга закрыт).
+# Первый запуск — спросит ключ. Повторный запуск безопасен:  bash /var/www/sklad2/server/setup.sh
+# Сменить ключ (истёк срок):  sklad2-token
 set -e
 trap 'echo; echo "ОШИБКА на строке $LINENO: $BASH_COMMAND"; echo "Пришлите этот экран."' ERR
 DOMAIN="${DOMAIN:-z53716.adman.cloud}"
 SUPA="okgzagezzeeglkyrwbzv.supabase.co"
+REPO="https://github.com/Glebink/Sklad2.git"
 DIR=/var/www/sklad2
 
 echo "== 1/5 Пакеты"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq nginx certbot python3-certbot-nginx >/dev/null
+apt-get install -y -qq nginx certbot python3-certbot-nginx git >/dev/null
 
-echo "== 2/5 Обновление сайта с sklad2.pages.dev"
-curl -fsSL "https://sklad2.pages.dev/server/sync.sh?t=$(date +%s)" -o /usr/local/bin/sklad2-sync
-chmod 755 /usr/local/bin/sklad2-sync
-# автообновление раз в 2 минуты
-echo "*/2 * * * * root /usr/local/bin/sklad2-sync >/dev/null 2>&1" > /etc/cron.d/sklad2-sync
-rm -f /etc/cron.d/sklad2-pull
+echo "== 2/5 Доступ к GitHub"
+# команда смены ключа: спрашивает ключ (ввод не виден), проверяет и сохраняет
+cat > /usr/local/bin/sklad2-token <<'TOKEN'
+#!/bin/bash
+REPO="https://github.com/Glebink/Sklad2.git"
+git config --global credential.helper store
+while true; do
+  printf "Вставьте ключ GitHub (github_pat_...) правой кнопкой мыши и нажмите Enter (символы не видны): "
+  read -rs T < /dev/tty; echo
+  T=$(printf "%s" "$T" | tr -d "[:space:]")
+  [ -z "$T" ] && continue
+  umask 077
+  printf "https://git:%s@github.com\n" "$T" > /root/.git-credentials
+  if GIT_TERMINAL_PROMPT=0 git ls-remote "$REPO" >/dev/null 2>&1; then echo "Ключ подходит."; break; fi
+  echo "Ключ не подошёл (неверный, истёк или нет доступа к Sklad2). Попробуйте ещё раз."
+done
+TOKEN
+chmod 755 /usr/local/bin/sklad2-token
+git config --global credential.helper store
+if ! GIT_TERMINAL_PROMPT=0 git ls-remote "$REPO" >/dev/null 2>&1; then /usr/local/bin/sklad2-token; fi
 
 echo "== 3/5 Файлы сайта"
-/usr/local/bin/sklad2-sync
-[ -f "$DIR/index.html" ] || { echo "Файлы сайта не скачались. Пришлите этот экран."; exit 1; }
+if [ -d "$DIR/.git" ]; then
+  git -C "$DIR" pull -q --ff-only
+else
+  rm -rf "$DIR.new"
+  GIT_TERMINAL_PROMPT=0 git clone -q "$REPO" "$DIR.new"
+  rm -rf "$DIR.old"; [ -d "$DIR" ] && mv "$DIR" "$DIR.old"
+  mv "$DIR.new" "$DIR"; rm -rf "$DIR.old"
+fi
+# автообновление раз в 2 минуты; прежний способ (через Cloudflare) убираем
+echo "*/2 * * * * root cd $DIR && GIT_TERMINAL_PROMPT=0 git pull -q --ff-only >/dev/null 2>&1" > /etc/cron.d/sklad2-pull
+rm -f /etc/cron.d/sklad2-sync /usr/local/bin/sklad2-sync
 
 echo "== 4/5 nginx"
 cat > /etc/nginx/sites-available/sklad2 <<NGINX
@@ -35,7 +59,7 @@ server {
   root $DIR;
   index index.html;
   # служебное не отдаём
-  location ~ ^/(\.git|tests|server|NOTES\.md|stamp\.sh|site-files\.txt) { return 404; }
+  location ~ ^/(\.git|tests|server|NOTES\.md|stamp\.sh) { return 404; }
   # посредник к Supabase: данные, вход, файлы, мгновенные обновления (websocket)
   location ^~ /sb/ {
     proxy_pass https://$SUPA/;
