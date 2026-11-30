@@ -198,6 +198,34 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "заявки: копировать / вырезать / вставить неотмеченные позиции"() {
+    const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    const a = await p.evaluate(() => currentDate);
+    await addItem(p, "Болт М6", 3); await addItem(p, "Мотор-колесо", 2); await addItem(p, "Куртка рабочая", 1);
+    await p.click('#body-parts tr[data-key="code::111"] .chk-toggle'); await p.waitForTimeout(100);   // болт уже учтён
+    await p.evaluate(() => selectTicket(null));
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    const b = await p.evaluate(() => currentDate);
+    await addItem(p, "Мотор-колесо", 1);
+    const menu = async (key, act) => {
+      await p.click(`#ticketCards .t-card[data-key="${key}"] .t-menu-btn`);
+      await p.click(`#ticketCards .t-card[data-key="${key}"] .t-act[data-act="${act}"]`); await p.waitForTimeout(150);
+    };
+    await menu(a, "copy");
+    assert((await p.textContent("#ticketToast")).includes("2 позиции"), "скопированы 2 неотмеченные");
+    await menu(b, "paste");
+    eq(await p.evaluate((k) => dataByDate[k].counts, b), { "code::333": 3, "code::222": 1 }, "вставка прибавляет");
+    eq(await p.evaluate((k) => dataByDate[k].counts, a), { "code::111": 3, "code::333": 2, "code::222": 1 }, "копирование исходную не трогает");
+    await menu(a, "cut");
+    eq(await p.$$eval(`#ticketCards .t-card[data-key="${a}"] .t-act[data-act="paste"]`, (x) => x.length), 0, "вырезанное в ту же заявку не вставить");
+    await menu(b, "paste");
+    eq(await p.evaluate((k) => dataByDate[k].counts, a), { "code::111": 3 }, "после вставки вырезанное убрано, отмеченное осталось");
+    eq(await p.evaluate((k) => dataByDate[k].counts, b), { "code::333": 5, "code::222": 2 }, "вырезанное вставлено");
+    eq(await p.$$eval('.t-act[data-act="paste"]', (x) => x.length), 0, "буфер после вставки вырезанного пуст");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "синхронизация: правки двух устройств сливаются по позициям"() {
     const s = seededServer();
     const d1 = await device(s), d2 = await device(s);

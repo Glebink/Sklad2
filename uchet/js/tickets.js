@@ -73,6 +73,10 @@ function renderTicketList() {
       + ((canDeleteTickets() || e.note) ? `<div class="t-foot">`
           + (canDeleteTickets() ? `<span class="t-menu-wrap"><span class="t-menu-btn" role="button" tabindex="0" title="Действия">⋮</span>`
               + `<span class="t-menu"><span class="t-act" role="button" data-act="note" data-key="${escapeHtml(k)}">✎ Комментарий</span>`
+              + `<span class="t-act" role="button" data-act="copy" data-key="${escapeHtml(k)}">⧉ Копировать</span>`
+              + `<span class="t-act" role="button" data-act="cut" data-key="${escapeHtml(k)}">✂ Вырезать</span>`
+              + (ticketClip && ticketClip.from !== k   // в ту же заявку не вставляем — удвоило бы количество
+                  ? `<span class="t-act" role="button" data-act="paste" data-key="${escapeHtml(k)}">📋 Вставить (${ticketClip.lines.length})</span>` : "")
               + `<span class="t-act danger" role="button" data-act="del" data-key="${escapeHtml(k)}">🗑 Удалить</span></span></span>` : "")
           + (e.note ? `<span class="t-note" title="${escapeHtml(e.note)}">${escapeHtml(e.note)}</span>` : "")
           + `</div>` : "")
@@ -150,6 +154,65 @@ document.getElementById("newTicketYes").addEventListener("click", () => {
                hleb ? document.getElementById("newTicketDate").value : "");
 });
 document.getElementById("ticketBackBtn").addEventListener("click", () => selectTicket(null));
+/* ---------- Копировать / вырезать / вставить (hleb, меню «⋮» заявки) ----------
+   Берутся только позиции БЕЗ галочки (отмеченные уже учтены в своём дне). «Вставить» в другую заявку
+   прибавляет их количество; после вставки вырезанного они убираются из исходной заявки (не раньше —
+   ничего не теряется, если вставить так и не нажали). Буфер — на этом устройстве. */
+const TICKET_CLIP_KEY = "sklad2_ticket_clip_v1";
+let ticketClip = null;
+try { ticketClip = JSON.parse(localStorage.getItem(TICKET_CLIP_KEY) || "null"); } catch (e) {}
+function saveTicketClip() { try { if (ticketClip) localStorage.setItem(TICKET_CLIP_KEY, JSON.stringify(ticketClip)); else localStorage.removeItem(TICKET_CLIP_KEY); } catch (e) {} }
+function ticketToast(text) {
+  let t = document.getElementById("ticketToast");
+  if (!t) { t = document.createElement("div"); t.id = "ticketToast"; t.className = "ticket-toast"; document.body.appendChild(t); }
+  t.textContent = text; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+function ticketClipTake(key, mode) {
+  persistCurrentLocalOnly();
+  const e = dataByDate[key], ch = localChecks[key] || {};
+  const lines = e.sections.parts.filter((it) => !ch[countKey("parts", it)])
+    .map((it) => ({ item: JSON.parse(JSON.stringify(it)), qty: e.counts[countKey("parts", it)] || 0 }))
+    .filter((l) => l.qty > 0);
+  const n = ticketNumberMap()[key];
+  if (!lines.length) { ticketToast("В заявке № " + n + " нет неотмеченных позиций."); return; }
+  ticketClip = { mode, from: key, lines };
+  saveTicketClip();
+  renderTicketList();
+  ticketToast((mode === "cut" ? "Вырезано" : "Скопировано") + " из № " + n + ": " + pluralRu(lines.length, "позиция", "позиции", "позиций") + ". Откройте «⋮» нужной заявки → «Вставить».");
+}
+function ticketClipPaste(key) {
+  const clip = ticketClip;
+  if (!clip || !dataByDate[key] || clip.from === key) return;
+  persistCurrentLocalOnly();
+  const to = entryFor(key);
+  clip.lines.forEach(({ item, qty }) => {
+    const k = countKey("parts", item);
+    if (to.counts[k] === undefined) { to.sections.parts.push(JSON.parse(JSON.stringify(item))); to.counts[k] = 0; }
+    to.counts[k] += qty;
+  });
+  let moved = clip.lines.length;
+  if (clip.mode === "cut" && dataByDate[clip.from]) {   // убрать из исходной (если её ещё не удалили)
+    const from = entryFor(clip.from), ch = localChecks[clip.from] || {};
+    clip.lines.forEach(({ item, qty }) => {
+      const k = countKey("parts", item);
+      if (from.counts[k] === undefined || ch[k]) return;   // уже убрали или отметили — не трогаем
+      from.counts[k] -= qty;
+      if (from.counts[k] <= 0) {
+        delete from.counts[k];
+        from.sections.parts = from.sections.parts.filter((it) => countKey("parts", it) !== k);
+      }
+    });
+    ticketClip = null;
+    saveTicketClip();
+  }
+  caHistory.reset();
+  bindCurrent();
+  saveDataByDate();
+  renderAll();
+  renderTicketList();
+  ticketToast("Вставлено в № " + ticketNumberMap()[key] + ": " + pluralRu(moved, "позиция", "позиции", "позиций") + (clip.mode === "cut" ? " (из № " + (ticketNumberMap()[clip.from] || "—") + " убраны)." : "."));
+}
 function closeTicketMenus() { document.querySelectorAll(".t-menu-wrap.open").forEach((w) => w.classList.remove("open")); }
 document.addEventListener("click", (e) => { if (!e.target.closest(".t-menu-wrap")) closeTicketMenus(); });
 // Комментарий заявки (только hleb): правка в отдельном окне
@@ -192,6 +255,8 @@ document.getElementById("ticketCards").addEventListener("click", (e) => {
     const e2 = dataByDate[key];
     if (!e2) return;
     if (act.dataset.act === "note") { openTicketNote(key); return; }
+    if (act.dataset.act === "copy" || act.dataset.act === "cut") { ticketClipTake(key, act.dataset.act); return; }
+    if (act.dataset.act === "paste") { ticketClipPaste(key); return; }
     openConfirmDelete("ticket",
       `Удалить заявку на учёт № ${ticketNumberMap()[key]} за ${formatFull(key)} (${pluralRu(entryItemCount(e2), "позиция", "позиции", "позиций")})? Удаление уйдёт на сервер и на все устройства.`, key);
     return;
