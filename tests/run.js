@@ -549,15 +549,18 @@ const tests = {
     eq(key, TODAY(), "заявка на сегодня создана");
     eq(await q.evaluate((k) => dataByDate[k].counts, key), { "code::111": 2, "code::333": 1, "parts::Шайба 8": 5 }, "выданное — в учёте");
     assert(s.db.parts_orders[0].accounted_at, "отметка «Учтено» на сервере");
-    assert((await q.textContent("#ordToTicketBtn")).startsWith("✓ Учтено"), "кнопка показывает «Учтено»");
+    assert((await q.textContent("#ordAccState")).startsWith("✓ Учтено"), "рядом — «Учтено»");
+    eq(await q.textContent("#ordToTicketBtn"), "Перенести ещё раз", "можно перенести повторно");
+    await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);   // диалог принимается сам
+    eq(await q.evaluate((k) => dataByDate[k].counts, key), { "code::111": 4, "code::333": 2, "parts::Шайба 8": 10 }, "повторный перенос прибавил");
     eq(await q.isDisabled('#ordStatusBtns [data-st="ready"]'), true, "учтённый заказ не правится");
     // второй заказ за день идёт в ту же (последнюю сегодняшнюю) заявку
     s.db.parts_orders.push({ id: "ord2", author: "petr", author_name: "Пётр", items: [{ code: "111", name: "Болт М6", qty: 1 }], status: "ready", created_at: "2026-01-01T00:00:00Z", sent_at: "2026-01-01T00:00:01Z", accounted_at: null, updated_at: "2026-01-01T00:00:01Z" });
     await q.evaluate(() => loadOrders()); await q.click('#ordCards .t-card[data-id="ord2"]'); await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);
     eq(await q.evaluate(() => ticketKeys().length), 1, "новая заявка не создаётся");
-    eq(await q.evaluate((k) => dataByDate[k].counts["code::111"], key), 3, "прибавилось в сегодняшнюю");
+    eq(await q.evaluate((k) => dataByDate[k].counts["code::111"], key), 5, "прибавилось в сегодняшнюю");
     await sync(q);
-    eq(s.kv("potreblenie_data_by_date_v3")[key].counts["code::111"], 3, "учёт ушёл на сервер");
+    eq(s.kv("potreblenie_data_by_date_v3")[key].counts["code::111"], 5, "учёт ушёл на сервер");
     await q.click('#ordCards .t-card[data-id="ord2"] .ord-del'); await q.waitForTimeout(150);
     eq(s.db.parts_orders.map((o) => o.id).includes("ord2"), false, "корзина удаляет заказ");
     eq(await q.$$eval("#ordCards .t-card", (a) => a.length), 1, "и из списка");

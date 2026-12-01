@@ -162,12 +162,13 @@ function renderOrderView() {
       + (w && w.qty != null ? `<span class="ord-oc" title="Остаток 1С">${w.qty}</span>` : "")   // остаток 1С — в правом верхнем углу «Шт»
       + (iss !== it.qty ? `<span class="ord-ask" title="Просили">из ${it.qty}</span>` : "") + `</td></tr>`;
   }).join("") : `<tr><td colspan="3" class="wh-empty">Позиций нет.</td></tr>`;   // Код, Наименование (с ✓), Шт
-  const canMove = (o.status === "ready" || o.status === "partial") && !locked && o.items.some((it) => ordIssued(o, it) > 0);
+  // перенести можно и повторно (если с учётом что-то случилось) — с вопросом
+  const canMove = (o.status === "ready" || o.status === "partial") && o.items.some((it) => !it.photo && ordIssued(o, it) > 0);
   document.getElementById("ordRefreshBtn").classList.toggle("pending", ordPending(o));
   const btn = document.getElementById("ordToTicketBtn");
   btn.disabled = !canMove;
-  btn.textContent = locked ? "✓ Учтено " + ordWhen(o.accounted_at) : "Перенести в учёт";
-  document.getElementById("ordAccState").textContent = locked ? "" : (o.status === "ready" || o.status === "partial") ? "Не учтено"
+  btn.textContent = locked ? "Перенести ещё раз" : "Перенести в учёт";
+  document.getElementById("ordAccState").textContent = locked ? "✓ Учтено " + ordWhen(o.accounted_at) : (o.status === "ready" || o.status === "partial") ? "Не учтено"
     : o.status === "new" ? "Нажмите «Сборка», потом «Готово» — и перенесите в учёт."
     : o.status === "picking" ? (ordPending(o) ? "Ремонтник изменил список — нажмите «!» у кнопки обновления." : "Идёт сборка. Собрали — «Готово» (выдали меньше — станет «собрано частично»).") : "";
 }
@@ -265,12 +266,14 @@ function todayTicketKey() {
 }
 document.getElementById("ordToTicketBtn").addEventListener("click", async () => {
   const o = ordSelected();
-  if (!o || o.accounted_at) return;
+  if (!o) return;
+  const again = !!o.accounted_at;
   // позиции-фото в учёт не идут: детали по фото нет ни на «Складе», ни в 1С
   const lines = o.items.filter((it) => !it.photo).map((it) => ({ it, qty: ordIssued(o, it) })).filter((l) => l.qty > 0);
   const photos = o.items.filter((it) => it.photo).length;
   if (!lines.length) { if (photos) alert("В заказе только фото — в учёт переносить нечего."); return; }
-  if (!confirm("Перенести в учёт за сегодня: " + pluralRu(lines.length, "позицию", "позиции", "позиций") + " из заказа " + ordAuthor(o) + "?"
+  if (!confirm((again ? "Заказ уже перенесён в учёт " + ordWhen(o.accounted_at) + ". Перенести ещё раз? Количество ПРИБАВИТСЯ к сегодняшней заявке.\n\n" : "")
+    + "Перенести в учёт за сегодня: " + pluralRu(lines.length, "позицию", "позиции", "позиций") + " из заказа " + ordAuthor(o) + "?"
     + (photos ? "\nПозиции-фото (" + photos + ") в учёт не переносятся." : ""))) return;
   // сначала отметка на сервере — без связи перенос не выполняется, иначе можно перенести дважды
   if (!(await ordSave(o, { accounted_at: new Date().toISOString(), items: o.items })) || !o.accounted_at) return;
@@ -288,7 +291,7 @@ document.getElementById("ordToTicketBtn").addEventListener("click", async () => 
   if (currentDate === key) bindCurrent();
   saveDataByDate();
   renderTicketList();
-  document.getElementById("ordAccState").textContent = "Перенесено в заявку № " + ticketNumberMap()[key] + " за сегодня.";
+  document.getElementById("ordAccState").textContent = "✓ Учтено " + ordWhen(o.accounted_at) + " — в заявке № " + ticketNumberMap()[key] + " за сегодня.";
 });
 
 /* ---------- ⟳: обновить; при «!» — правки ремонтника: принять / отказать ---------- */
