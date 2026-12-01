@@ -27,7 +27,10 @@ function ordIssued(o, it) { return it.issued != null ? it.issued : o.status === 
 // Список, который видит и собирает hleb: при сборке — своя копия, иначе — список заказа
 function ordItems(o) { return o.status === "picking" && Array.isArray(o.hleb_items) ? o.hleb_items : o.items; }
 // позиция-фото (ремонтник сфотографировал деталь): photo — путь в бакете order_photos
-const ordKey = (it) => (it.code || "") + "\u0001" + it.name + "\u0001" + (it.photo || "");
+// строка-фото узнаётся по фото (её код и название hleb может уточнить), остальные — по коду и названию
+const ordKey = (it) => it.photo ? "photo\u0001" + it.photo : (it.code || "") + "\u0001" + it.name;
+// фото, по которому hleb уже указал деталь, — идёт в учёт как обычная позиция
+const ordPhotoKnown = (it) => !!it.photo && !!(it.code || (it.name && it.name !== "Фото"));
 const ordBare = (list) => (list || []).map((it) => ({ code: it.code || "", name: it.name, qty: it.qty, ...(it.photo ? { photo: it.photo } : {}) }));
 // Ремонтник поменял список во время сборки, а hleb ещё не принял и не отказал
 function ordPending(o) { return o.status === "picking" && JSON.stringify(ordBare(o.items)) !== JSON.stringify(ordBare(o.base_items)); }
@@ -151,10 +154,15 @@ function renderOrderView() {
   document.getElementById("ordBody").innerHTML = list.length ? list.map((it, i) => {
     const w = it.code ? oneCInfoFor(it.code, it) : null, iss = ordIssued(o, it);
     return `<tr data-i="${i}"${iss <= 0 ? ` class="ord-short"` : iss < it.qty ? ` class="ord-part"` : ""}>`
-      + `<td class="code">${it.code ? `<span class="code-text" data-code="${escapeHtml(it.code)}">${formatCodeDisplay(it.code)}</span>` : "—"}</td>`
+      + `<td class="code${it.photo ? " ord-code-photo" : ""}">${it.code ? `<span class="code-text" data-code="${escapeHtml(it.code)}">${formatCodeDisplay(it.code)}</span>` : "—"}`
+      // у фото — «?»: указать, что это за деталь (тогда уйдёт в учёт)
+      + (it.photo ? `<button class="ord-ident${ordPhotoKnown(it) ? " known" : ""}" title="Что это за деталь?" aria-label="Указать деталь">?</button>` : "") + `</td>`
       // ✓ «собрано» — в конце ячейки названия (без своего столбца)
       + `<td class="name"><div class="ord-name-row">${it.photo
-          ? `<button class="util ord-photo-btn" data-photo="${escapeHtml(it.photo)}">Изображение</button><span class="main-name"></span>`
+          ? (ordPhotoKnown(it)
+              ? `<div class="main-name ord-photo-stack"><span>${escapeHtml(it.name)}</span><span class="ord-photo-sep">—</span>`
+                + `<button class="util ord-photo-btn" data-photo="${escapeHtml(it.photo)}">Изображение</button></div>${ordModelTags(it)}`
+              : `<button class="util ord-photo-btn" data-photo="${escapeHtml(it.photo)}">Изображение</button><span class="main-name"></span>`)
           : `<div class="main-name">${escapeHtml(it.name)}</div>${ordModelTags(it)}`}`
       + `<button class="chk-toggle ord-chk${it.done ? " on" : ""}" title="Собрано"${locked ? " disabled" : ""}>${it.done ? "✓" : ""}</button></div></td>`
       // «Шт» — сколько выдаём: сначала сколько просили, нет столько — вписываем, сколько есть (в углу — сколько просили)
@@ -163,7 +171,7 @@ function renderOrderView() {
       + (iss !== it.qty ? `<span class="ord-ask" title="Просили">из ${it.qty}</span>` : "") + `</td></tr>`;
   }).join("") : `<tr><td colspan="3" class="wh-empty">Позиций нет.</td></tr>`;   // Код, Наименование (с ✓), Шт
   // перенести можно и повторно (если с учётом что-то случилось) — с вопросом
-  const canMove = (o.status === "ready" || o.status === "partial") && o.items.some((it) => !it.photo && ordIssued(o, it) > 0);
+  const canMove = (o.status === "ready" || o.status === "partial") && o.items.some((it) => (!it.photo || ordPhotoKnown(it)) && ordIssued(o, it) > 0);
   document.getElementById("ordRefreshBtn").classList.toggle("pending", ordPending(o));
   const btn = document.getElementById("ordToTicketBtn");
   btn.disabled = !canMove;
@@ -217,8 +225,9 @@ document.getElementById("ordBody").addEventListener("change", (e) => {
   ordEditItem(o, +inp.closest("tr").dataset.i, (it) => { it.issued = isNaN(v) ? it.qty : Math.max(0, v); });
 });
 // Правка строки у hleb (сколько выдаём, галочка «собрано»): у нового заказа — значит, сборка началась
-function ordEditItem(o, i, change) {
+function ordEditItem(o, i, change, keepStatus) {
   const set = (list) => { change(list[i]); return list; };
+  if (keepStatus && o.status === "new") { ordSave(o, { items: set(o.items) }); return; }   // уточнение фото не начинает сборку
   if (o.status === "new") ordSave(o, { status: "picking", hleb_items: set(ordCopy(o.items)), base_items: ordBare(o.items) });
   else if (o.status === "picking") ordSave(o, { hleb_items: set(ordCopy(ordItems(o))) });
   else {
@@ -269,8 +278,9 @@ document.getElementById("ordToTicketBtn").addEventListener("click", async () => 
   if (!o) return;
   const again = !!o.accounted_at;
   // позиции-фото в учёт не идут: детали по фото нет ни на «Складе», ни в 1С
-  const lines = o.items.filter((it) => !it.photo).map((it) => ({ it, qty: ordIssued(o, it) })).filter((l) => l.qty > 0);
-  const photos = o.items.filter((it) => it.photo).length;
+  // фото без уточнения детали в учёт не идут; уточнённые («?») — как обычные позиции
+  const lines = o.items.filter((it) => !it.photo || ordPhotoKnown(it)).map((it) => ({ it, qty: ordIssued(o, it) })).filter((l) => l.qty > 0);
+  const photos = o.items.filter((it) => it.photo && !ordPhotoKnown(it)).length;
   if (!lines.length) { if (photos) alert("В заказе только фото — в учёт переносить нечего."); return; }
   if (!confirm((again ? "Заказ уже перенесён в учёт " + ordWhen(o.accounted_at) + ". Перенести ещё раз? Количество ПРИБАВИТСЯ к сегодняшней заявке.\n\n" : "")
     + "Перенести в учёт за сегодня: " + pluralRu(lines.length, "позицию", "позиции", "позиций") + " из заказа " + ordAuthor(o) + "?"
@@ -322,6 +332,7 @@ document.getElementById("ordChAccept").addEventListener("click", () => {
     const n = { ...it };
     if (h.issued != null) n.issued = Math.min(h.issued, it.qty);
     if (h.done) n.done = true;
+    if (it.photo && ordPhotoKnown(h)) { n.code = h.code; n.name = h.name; }   // уточнённое фото не теряется
     return n;
   });
   ordSave(o, { hleb_items: next, base_items: ordBare(o.items) });
@@ -367,6 +378,44 @@ document.getElementById("ordBody").addEventListener("click", async (e) => {
   } catch (err) { v.hidden = true; alert("Фото не загрузилось (нет связи?): " + ((err && err.message) || err)); }
 });
 document.getElementById("photoView").addEventListener("click", () => { document.getElementById("photoView").hidden = true; });
+
+/* ---------- «?» у фото: что это за деталь (подсказки — со «Склада») ---------- */
+let ordIdentRow = null, ordIdentPick = null;
+const ordIdentInput = document.getElementById("ordIdentName"), ordIdentBox = document.getElementById("ordIdentSuggest");
+document.getElementById("ordBody").addEventListener("click", (e) => {
+  const b = e.target.closest(".ord-ident"), o = ordSelected();
+  if (!b || !o) return;
+  ordIdentRow = +b.closest("tr").dataset.i;
+  const it = ordItems(o)[ordIdentRow];
+  ordIdentPick = ordPhotoKnown(it) ? { code: it.code || "", name: it.name } : null;
+  ordIdentInput.value = ordIdentPick ? ordIdentPick.name : "";
+  document.getElementById("ordIdentCode").textContent = ordIdentPick && ordIdentPick.code ? ordIdentPick.code : "";
+  ordIdentBox.classList.remove("open"); ordIdentBox.innerHTML = "";
+  openModal("ordIdentOverlay");
+  setTimeout(() => ordIdentInput.focus(), 50);
+});
+ordIdentInput.addEventListener("input", () => {
+  ordIdentPick = null;
+  document.getElementById("ordIdentCode").textContent = "";
+  renderSuggestionsFrom(ordIdentBox, ordIdentInput.value, (r) => {
+    ordIdentPick = { code: r.code || "", name: r.name };
+    ordIdentInput.value = r.name;
+    document.getElementById("ordIdentCode").textContent = r.code || "";
+  }, warehouse, "На складе не найдено — можно вписать своим названием (тогда без кода).", { ocQty: true });
+});
+registerSuggestZone(ordIdentBox, [ordIdentInput]);
+function ordIdentClose() { closeModal("ordIdentOverlay"); ordIdentBox.classList.remove("open"); ordIdentRow = null; }
+document.getElementById("ordIdentCancel").addEventListener("click", ordIdentClose);
+document.getElementById("ordIdentSave").addEventListener("click", () => {
+  const o = ordSelected(), name = ordIdentInput.value.trim(), i = ordIdentRow;
+  if (!o || i == null) { ordIdentClose(); return; }
+  const pick = ordIdentPick && ordIdentPick.name === name ? ordIdentPick : { code: "", name };
+  ordIdentClose();
+  ordEditItem(o, i, (it) => {
+    if (pick.name) { it.code = pick.code; it.name = pick.name; }
+    else { it.code = ""; it.name = "Фото"; }   // пусто — снова «не уточнено»
+  }, true);
+});
 
 /* ---------- список, назад ---------- */
 document.getElementById("ordCards").addEventListener("click", (e) => {

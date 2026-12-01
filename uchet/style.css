@@ -1662,3 +1662,13 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .photo-view[hidden] { display: none; }
 .photo-view img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .ord-table thead th { text-align: center; }   /* заголовки столбцов заказа — по центру */
+/* фото в заказе: «?» в ячейке кода, после уточнения — название, «—», «Изображение» друг под другом */
+.ord-table td.ord-code-photo { position: relative; vertical-align: middle; }
+.ord-ident { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer; }
+.ord-ident:not(.known) { background: var(--accent); color: #fff; }
+.ord-photo-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ord-photo-sep { color: var(--muted); line-height: 1; }
+.ord-ident-field { position: relative; }
+.ord-ident-field input { padding: 10px; font-size: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); box-sizing: border-box; }
+.ord-ident-code { min-height: 18px; margin: 6px 0 2px; color: var(--muted); font-size: 13px; text-align: left; }

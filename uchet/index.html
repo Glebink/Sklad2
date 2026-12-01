@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612011617">
-<link rel="stylesheet" href="../auth.css?v=2612011617">
+<link rel="stylesheet" href="style.css?v=2612011621">
+<link rel="stylesheet" href="../auth.css?v=2612011621">
 </head>
 <body>
 
@@ -656,6 +656,23 @@
 <!-- Просмотр фото детали из заказа ремонтника (на весь экран, нажатие — закрыть) -->
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
+<!-- Модалка: «?» у фото — что это за деталь (код и название подставятся со «Склада») -->
+<div class="modal-overlay" id="ordIdentOverlay">
+  <div class="modal-box wide">
+    <p class="modal-title">Что это за деталь?</p>
+    <div class="ord-ident-field">
+      <input type="text" id="ordIdentName" class="full-w" placeholder="Название или код" autocomplete="off">
+      <div class="suggest-box suggest-box-inset" id="ordIdentSuggest"></div>
+    </div>
+    <div class="ord-ident-code mono" id="ordIdentCode"></div>
+    <div class="sync-help">Пусто — фото снова «не уточнено» и в учёт не идёт.</div>
+    <div class="modal-actions">
+      <button class="confirm-no" id="ordIdentCancel">Отмена</button>
+      <button class="confirm-yes accent" id="ordIdentSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
 <!-- Модалка: правки ремонтника во время сборки (вкладка «Заказы») -->
 <div class="modal-overlay" id="ordChangesOverlay">
   <div class="modal-box wide">
@@ -705,22 +722,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612011617"></script>
+<script src="../auth.js?v=2612011621"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612011617"></script>
-<script src="js/search.js?v=2612011617"></script>
-<script src="js/consumption.js?v=2612011617"></script>
-<script src="js/tickets.js?v=2612011617"></script>
-<script src="js/warehouse.js?v=2612011617"></script>
-<script src="js/tabs.js?v=2612011617"></script>
-<script src="js/stock-import.js?v=2612011617"></script>
-<script src="js/onec.js?v=2612011617"></script>
-<script src="js/ui.js?v=2612011617"></script>
-<script src="js/sync.js?v=2612011617"></script>
-<script src="js/inventory.js?v=2612011617"></script>
-<script src="js/orders.js?v=2612011617"></script>
-<script src="js/accounts.js?v=2612011617"></script>
-<script src="js/start.js?v=2612011617"></script>
+<script src="js/core.js?v=2612011621"></script>
+<script src="js/search.js?v=2612011621"></script>
+<script src="js/consumption.js?v=2612011621"></script>
+<script src="js/tickets.js?v=2612011621"></script>
+<script src="js/warehouse.js?v=2612011621"></script>
+<script src="js/tabs.js?v=2612011621"></script>
+<script src="js/stock-import.js?v=2612011621"></script>
+<script src="js/onec.js?v=2612011621"></script>
+<script src="js/ui.js?v=2612011621"></script>
+<script src="js/sync.js?v=2612011621"></script>
+<script src="js/inventory.js?v=2612011621"></script>
+<script src="js/orders.js?v=2612011621"></script>
+<script src="js/accounts.js?v=2612011621"></script>
+<script src="js/start.js?v=2612011621"></script>
 
 </body>
 </html>

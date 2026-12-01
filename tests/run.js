@@ -596,7 +596,16 @@ const tests = {
     eq(await q.isVisible("#photoView img"), true, "у hleb фото раскрывается"); await q.click("#photoView");
     await q.click('#ordStatusBtns [data-st="ready"]'); await q.waitForTimeout(150);
     await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);
-    eq(await q.evaluate(() => dataByDate[ticketKeys().pop()].counts), { "code::111": 2 }, "фото в учёт не переносится");
+    eq(await q.evaluate(() => dataByDate[ticketKeys().pop()].counts), { "code::111": 2 }, "фото без уточнения в учёт не переносится");
+    // «?» — указать деталь: код и название со «Склада», теперь уходит в учёт
+    await q.click("#ordBody .ord-ident"); await q.waitForTimeout(100);
+    await q.fill("#ordIdentName", "куртка"); await q.waitForTimeout(150);
+    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await q.waitForTimeout(200);
+    const idt = s.db.parts_orders[0].items.find((it) => it.photo);
+    eq([idt.code, idt.name], ["222", "Куртка рабочая"], "фото уточнено");
+    eq(await q.textContent("#ordBody .ord-photo-stack span"), "Куртка рабочая", "название над «Изображением»");
+    await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);   // повторный перенос (диалог принимается сам)
+    eq(await q.evaluate(() => dataByDate[ticketKeys().pop()].counts), { "code::111": 4, "code::222": 1 }, "уточнённое фото ушло в учёт");
     eq(r.errors.concat(h.errors), [], "ошибки страницы"); await r.close(); await h.close();
   },
 
