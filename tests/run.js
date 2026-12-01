@@ -242,6 +242,20 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "заявки: номер и порядок — по дате (задним числом встаёт на своё место)"() {
+    const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    const today = await p.evaluate(() => currentDate);
+    const y = await p.evaluate(() => { const t = new Date(todayStr() + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); });
+    await p.evaluate(() => selectTicket(null));
+    await p.click("#ticketNewBtn"); await p.fill("#newTicketDate", y); await p.waitForTimeout(100);
+    assert((await p.textContent("#newTicketText")).includes("№ 1 "), "задним числом — № 1: " + await p.textContent("#newTicketText"));
+    await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    eq(await p.evaluate(() => ticketNumberMap()), { [y]: 1, [today]: 2 }, "номера по дате");
+    eq(await p.$$eval("#ticketCards .t-card", (a) => a.map((c) => c.dataset.key)), [today, y], "сверху — сегодняшняя");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "синхронизация: правки двух устройств сливаются по позициям"() {
     const s = seededServer();
     const d1 = await device(s), d2 = await device(s);

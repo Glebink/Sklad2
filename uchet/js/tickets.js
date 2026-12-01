@@ -140,7 +140,8 @@ document.getElementById("ticketNewBtn").addEventListener("click", () => {
 function updateNewTicketText() {
   const d = document.getElementById("newTicketDate").value || todayStr();
   document.getElementById("newTicketText").textContent =
-    "Создать новую заявку на учёт № " + (ticketKeys().length + 1) + " за " + formatFull(d) + "?";
+    // номер — по дате: после всех заявок этой даты и раньше
+    "Создать новую заявку на учёт № " + (ticketKeys().filter((k) => k.slice(0, 10) <= d).length + 1) + " за " + formatFull(d) + "?";
 }
 document.getElementById("newTicketDate").addEventListener("input", updateNewTicketText);
 document.getElementById("newTicketNo").addEventListener("click", () => closeModal("newTicketOverlay"));

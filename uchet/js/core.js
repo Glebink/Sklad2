@@ -296,7 +296,13 @@ function ticketCreatedAt(k) {
   if (e && e.created) return e.created;
   return Date.parse(k.slice(0, 10) + "T00:00:00+03:00") + (k.indexOf("#") >= 0 ? parseInt(k.split("#")[1], 10) : 1);
 }
-function ticketCmp(a, b) { return (ticketCreatedAt(a) - ticketCreatedAt(b)) || (a < b ? -1 : a > b ? 1 : 0); }
+// Порядок и номера заявок — по дате заявки; за один день — по моменту создания.
+// Заявка задним числом встаёт на своё место по дате, номера следующих сдвигаются.
+function ticketCmp(a, b) {
+  const da = a.slice(0, 10), db = b.slice(0, 10);
+  if (da !== db) return da < db ? -1 : 1;
+  return (ticketCreatedAt(a) - ticketCreatedAt(b)) || (a < b ? -1 : a > b ? 1 : 0);
+}
 function ticketKeys() { return Object.keys(dataByDate).filter((k) => TICKET_KEY_RE.test(k)).sort(ticketCmp); }
 function ticketNumberMap() { const m = {}; ticketKeys().forEach((k, i) => { m[k] = i + 1; }); return m; }
 function entryItemCount(e) {
