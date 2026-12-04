@@ -135,10 +135,6 @@ body.zk-stock-mode #zkList, body.zk-stock-mode #zkEmpty, body.zk-stock-mode #zkV
 .zk-stock-search .add-clear { position: absolute; right: 8px; display: none; width: 24px; height: 24px; border: 0; border-radius: 50%;
   background: var(--s-new-bg); color: var(--muted); font-size: 12px; align-items: center; justify-content: center; padding: 0; }
 .zk-stock-search .add-clear.show { display: flex; }
-.zk-stock-cats, .zk-stock-models { height: 40px; }
-.zk-stock-cats .ms-opt, .zk-stock-models .ms-opt { flex: 1 1 0; }
-.zk-stock-models[hidden] { display: none; }
-.zk-stock-count { margin: 4px 2px 8px; color: var(--muted); font-size: 13px; }
 /* у заявки 2-й столбец — «Код»; здесь — «Деталь», ей вся оставшаяся ширина */
 .zk-table.zk-stock-table thead th:first-child { width: 30%; }
 .zk-table.zk-stock-table thead th:nth-child(2) { width: auto; }
@@ -147,3 +143,12 @@ body.zk-stock-mode #zkList, body.zk-stock-mode #zkEmpty, body.zk-stock-mode #zkV
 .zk-stock-models-tag { position: absolute; top: 3px; right: 4px; display: flex; flex-direction: column; align-items: flex-end;
   font-size: 10.5px; font-weight: 700; color: var(--muted); line-height: 1.15; }
 .zk-stock-table tr.zk-zero td.zk-num { color: var(--bad-ink); }
+.zk-stock-head { margin: 2px 0 8px; gap: 10px; }
+/* раскрывающийся список категорий — как #whFilterPanel в учёте */
+.zk-stock-head .menu-wrap { position: relative; z-index: 30; }
+#zkStockPanel { left: 0; right: auto; min-width: 190px; }
+#zkStockPanel .wh-sub { display: grid; gap: 4px; padding-left: 14px; }
+#zkStockPanel .wh-sub[hidden] { display: none; }
+#zkStockPanel .wh-caret { opacity: .6; margin-left: 4px; }
+/* страница не короче экрана — иначе раскрытый список категорий обрезался низом короткой страницы */
+body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }

@@ -631,11 +631,12 @@ const tests = {
     await p.tap("#zkTabStock"); await p.waitForTimeout(200);
     const rows = () => p.$$eval("#zkStockBody tr", (a) => a.map((t) => t.cells.length > 1 ? t.cells[0].textContent + "|" + t.cells[2].textContent : t.textContent));
     eq((await rows()).length, 4, "только позиции «Склада», без 1С-only");
-    await p.tap('#zkStockCat [data-model="cloth"]'); await p.waitForTimeout(100);
+    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="cloth"]'); await p.waitForTimeout(100);
     eq(await rows(), ["222|30"], "фильтр «Одежда» с остатком");
-    await p.tap('#zkStockCat [data-model="scooter"]'); await p.tap('#zkStockModel [data-model="YGW 5.0"]'); await p.waitForTimeout(100);
+    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="scooter"][data-model=""]'); await p.tap('#zkStockPanel [data-model="YGW 5.0"]'); await p.waitForTimeout(100);
+    eq(await p.textContent("#zkStockTitle"), "Самокаты · YGW 5.0", "заголовок списка");
     eq(await rows(), ["333|12"], "самокаты 5.0");
-    await p.tap('#zkStockCat [data-model="all"]'); await p.fill("#zkStockSearch", "болт"); await p.waitForTimeout(100);
+    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="all"]'); await p.fill("#zkStockSearch", "болт"); await p.waitForTimeout(100);
     eq(await rows(), ["111|5"], "поиск");
     eq(await p.$$eval("#zkStock input.zk-qty, #zkStock button.zk-del", (a) => a.length), 0, "без правки");
     await p.tap("#zkTabOrders"); await p.waitForTimeout(100);

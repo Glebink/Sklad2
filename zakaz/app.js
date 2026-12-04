@@ -387,21 +387,29 @@ function setMode(stock) {
 }
 $("zkTabOrders").addEventListener("click", (e) => { e.preventDefault(); setMode(false); });
 $("zkTabStock").addEventListener("click", (e) => { e.preventDefault(); setMode(true); });
-function setSwitch(el, v) { el.querySelectorAll(".ms-opt").forEach((b) => b.classList.toggle("active", b.dataset.model === v)); }
+const STOCK_CATS = { scooter: "Самокаты", tool: "Инструменты", cons: "Расходники", cloth: "Одежда", other: "Остальное" };
+function stockTitle() {
+  if (stockFilter.cat === "all") return "Все";
+  if (stockFilter.cat !== "scooter" || stockFilter.model === "all") return STOCK_CATS[stockFilter.cat];
+  return "Самокаты · " + (stockFilter.model === "none" ? "без модели" : stockFilter.model);
+}
 function renderStock() {
   if (!stockMode) return;
-  setSwitch($("zkStockCat"), stockFilter.cat);
-  setSwitch($("zkStockModel"), stockFilter.model);
-  $("zkStockModel").hidden = stockFilter.cat !== "scooter";
+  $("zkStockTitle").textContent = stockTitle();
+  document.querySelectorAll("#zkStockPanel [data-cat]").forEach((b) => {
+    const on = b.dataset.cat === stockFilter.cat && (!b.dataset.model || b.dataset.model === stockFilter.model || b.dataset.cat !== "scooter");
+    b.classList.toggle("primary", b.dataset.model ? on : b.dataset.cat === stockFilter.cat);
+  });
   const q = $("zkStockSearch").value.trim().toLowerCase();
   $("zkStockClear").classList.toggle("show", !!q);
   const all = catalog.parts.some((it) => it.wh) ? catalog.parts.filter((it) => it.wh) : catalog.parts;   // только «Склад» (старый кэш — всё)
   const list = all.filter((it) => {
     if (stockFilter.cat !== "all" && whCatOf(it) !== stockFilter.cat) return false;
-    if (stockFilter.cat === "scooter" && stockFilter.model !== "all" && !hasModel(it, stockFilter.model)) return false;
+    if (stockFilter.cat === "scooter" && stockFilter.model === "none" && modelsOf(it).length) return false;
+    if (stockFilter.cat === "scooter" && !["all", "none"].includes(stockFilter.model) && !hasModel(it, stockFilter.model)) return false;
     return !q || nameMatchesQuery(it.name, q) || (it.code && it.code.toLowerCase().includes(q)) || keysMatchQuery(it, q);
   }).sort((a, b) => a.name.localeCompare(b.name, "ru"));
-  $("zkStockCount").textContent = plural(list.length, "позиция", "позиции", "позиций");
+  $("zkStockCount").textContent = String(list.length);
   $("zkStockBody").innerHTML = list.length ? list.map((it) => {
     const ms = modelsOf(it).map((m) => `<span>${esc(m.replace(/^YGW\s*/i, ""))}</span>`).join("");
     const n = it.ocqty;
@@ -410,14 +418,22 @@ function renderStock() {
       + `<td class="zk-num">${n == null ? "—" : n}</td></tr>`;
   }).join("") : `<tr><td colspan="3" class="wh-empty">Ничего не найдено.</td></tr>`;
 }
-[["zkStockCat", "cat"], ["zkStockModel", "model"]].forEach(([id, k]) => $(id).addEventListener("click", (e) => {
-  const b = e.target.closest(".ms-opt");
+// раскрывающийся список категорий — как на «Складе» учёта
+$("zkStockTitle").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if ($("zkStockPanel").classList.toggle("open")) $("zkStockSub").hidden = stockFilter.cat !== "scooter";
+});
+$("zkStockPanel").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cat]");
   if (!b) return;
-  stockFilter[k] = b.dataset.model;
-  if (k === "cat") stockFilter.model = "all";
+  e.stopPropagation();
+  if (!b.dataset.model) { $("zkStockSub").hidden = !$("zkStockSub").hidden; return; }   // «Самокаты ▸» — выбор модели
+  stockFilter = { cat: b.dataset.cat, model: b.dataset.model };
   saveLocal(STOCK_FILTER_KEY, stockFilter);
+  $("zkStockPanel").classList.remove("open");
   renderStock();
-}));
+});
+document.addEventListener("click", (e) => { if (!e.target.closest("#zkStock .wh-filter-wrap")) $("zkStockPanel").classList.remove("open"); });
 $("zkStockSearch").addEventListener("input", renderStock);
 $("zkStockClear").addEventListener("click", () => { $("zkStockSearch").value = ""; renderStock(); $("zkStockSearch").blur(); });
 

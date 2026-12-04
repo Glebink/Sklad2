@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612042149">
-<link rel="stylesheet" href="style.css?v=2612042149">
-<link rel="stylesheet" href="../auth.css?v=2612042149">
+<link rel="stylesheet" href="../uchet/style.css?v=2612042151">
+<link rel="stylesheet" href="style.css?v=2612042151">
+<link rel="stylesheet" href="../auth.css?v=2612042151">
 </head>
 <body class="has-list no-ticket">
 
@@ -102,22 +102,29 @@
       <input type="text" id="zkStockSearch" placeholder="Поиск: название или код" autocomplete="off">
       <button type="button" class="add-clear" id="zkStockClear" title="Очистить">✕</button>
     </div>
-    <div class="model-switch zk-stock-cats" id="zkStockCat">
-      <button type="button" class="ms-opt" data-model="all">Все</button>
-      <button type="button" class="ms-opt" data-model="scooter">Самок.</button>
-      <button type="button" class="ms-opt" data-model="tool">Инстр.</button>
-      <button type="button" class="ms-opt" data-model="cons">Расходн.</button>
-      <button type="button" class="ms-opt" data-model="cloth">Одежда</button>
-      <button type="button" class="ms-opt" data-model="other">Остальн.</button>
-    </div>
-    <div class="model-switch zk-stock-models" id="zkStockModel">
-      <button type="button" class="ms-opt" data-model="all">Все</button>
-      <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
-      <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
-      <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
+    <!-- категория — раскрывающимся списком, как на «Складе» учёта -->
+    <div class="section-head zk-stock-head">
+      <div class="menu-wrap wh-filter-wrap">
+        <h2 class="section-title wh-title-btn" id="zkStockTitle" role="button" tabindex="0" title="Категория">Все</h2>
+        <div class="menu-panel list" id="zkStockPanel">
+          <button class="util" data-cat="all" data-model="all">Все</button>
+          <button class="util" data-cat="scooter" data-model="">Самокаты <span class="wh-caret">▸</span></button>
+          <div class="wh-sub" id="zkStockSub" hidden>
+            <button class="util" data-cat="scooter" data-model="all">Все</button>
+            <button class="util" data-cat="scooter" data-model="YGW 4.0">YGW 4.0</button>
+            <button class="util" data-cat="scooter" data-model="YGW 5.0">YGW 5.0</button>
+            <button class="util" data-cat="scooter" data-model="9Bot">9Bot</button>
+            <button class="util" data-cat="scooter" data-model="none">Без модели</button>
+          </div>
+          <button class="util" data-cat="tool" data-model="all">Инструменты</button>
+          <button class="util" data-cat="cons" data-model="all">Расходники</button>
+          <button class="util" data-cat="cloth" data-model="all">Одежда</button>
+          <button class="util" data-cat="other" data-model="all">Остальное</button>
+        </div>
+      </div>
+      <span class="oc-filter-label" id="zkStockCount"></span>
     </div>
   </div>
-  <div class="zk-stock-count" id="zkStockCount"></div>
   <div class="table-scroll">
   <table class="zk-table zk-stock-table">
     <thead><tr><th>Код</th><th>Деталь</th><th class="zk-num">Остаток</th></tr></thead>
@@ -165,9 +172,9 @@
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612042149"></script>
-<script src="../uchet/js/search.js?v=2612042149"></script>
-<script src="app.js?v=2612042149"></script>
+<script src="../auth.js?v=2612042151"></script>
+<script src="../uchet/js/search.js?v=2612042151"></script>
+<script src="app.js?v=2612042151"></script>
 
 </body>
 </html>
