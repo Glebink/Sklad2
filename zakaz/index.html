@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612042153">
-<link rel="stylesheet" href="style.css?v=2612042153">
-<link rel="stylesheet" href="../auth.css?v=2612042153">
+<link rel="stylesheet" href="../uchet/style.css?v=2612042158">
+<link rel="stylesheet" href="style.css?v=2612042158">
+<link rel="stylesheet" href="../auth.css?v=2612042158">
 </head>
 <body class="has-list no-ticket">
 
@@ -127,7 +127,7 @@
   </div>
   <div class="table-scroll">
   <table class="zk-table zk-stock-table">
-    <thead><tr><th>Код</th><th>Деталь</th><th class="zk-num">Остаток</th></tr></thead>
+    <thead><tr><th>Код</th><th class="zk-stock-name-th">Деталь<button type="button" class="zk-sort" id="zkStockSort" title="Сортировка по остатку">Остаток <span id="zkStockSortMark">⇅</span></button></th></tr></thead>
     <tbody id="zkStockBody"></tbody>
   </table>
   </div>
@@ -172,9 +172,9 @@
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612042153"></script>
-<script src="../uchet/js/search.js?v=2612042153"></script>
-<script src="app.js?v=2612042153"></script>
+<script src="../auth.js?v=2612042158"></script>
+<script src="../uchet/js/search.js?v=2612042158"></script>
+<script src="app.js?v=2612042158"></script>
 
 </body>
 </html>

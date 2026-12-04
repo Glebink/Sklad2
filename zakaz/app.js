@@ -408,17 +408,40 @@ function renderStock() {
     if (stockFilter.cat === "scooter" && stockFilter.model === "none" && modelsOf(it).length) return false;
     if (stockFilter.cat === "scooter" && !["all", "none"].includes(stockFilter.model) && !hasModel(it, stockFilter.model)) return false;
     return !q || nameMatchesQuery(it.name, q) || (it.code && it.code.toLowerCase().includes(q)) || keysMatchQuery(it, q);
-  }).sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  }).sort((a, b) => {
+    // «Остаток» в заголовке: по убыванию → по возрастанию → по названию (без остатка — в конце)
+    if (stockSort) { const qa = a.ocqty == null ? -1 : a.ocqty, qb = b.ocqty == null ? -1 : b.ocqty; if (qa !== qb) return stockSort === "desc" ? qb - qa : (qa < 0) - (qb < 0) || qa - qb; }
+    return a.name.localeCompare(b.name, "ru");
+  });
+  $("zkStockSortMark").textContent = stockSort === "desc" ? "↓" : stockSort === "asc" ? "↑" : "⇅";
+  $("zkStockSort").classList.toggle("on", !!stockSort);
   $("zkStockCount").textContent = String(list.length);
   $("zkStockBody").innerHTML = list.length ? list.map((it) => {
     const ms = modelsOf(it).map((m) => `<span>${esc(m.replace(/^YGW\s*/i, ""))}</span>`).join("");
     const n = it.ocqty;
-    return `<tr${n === 0 ? ` class="zk-zero"` : ""}><td class="code">${it.code ? esc(it.code) : "—"}</td>`
-      + `<td class="name">${esc(it.name)}${ms ? `<span class="zk-stock-models-tag">${ms}</span>` : ""}</td>`
-      + `<td class="zk-num">${n == null ? "—" : n}</td></tr>`;
-  }).join("") : `<tr><td colspan="3" class="wh-empty">Ничего не найдено.</td></tr>`;
+    // как на «Складе» у hleb: в углу названия — модели сверху, остаток 1С снизу; код — нажатием копируется
+    return `<tr${n === 0 ? ` class="zk-zero"` : ""}><td class="code">${it.code ? `<span class="code-text" data-code="${esc(it.code)}">${esc(it.code)}</span>` : "—"}</td>`
+      + `<td class="name"><span class="zk-stock-n">${esc(it.name)}</span><span class="zk-stock-corner">${ms ? `<span class="zk-stock-models-tag">${ms}</span>` : ""}`
+      + `<span class="zk-stock-qty">${n == null ? "—" : n}</span></span></td></tr>`;
+  }).join("") : `<tr><td colspan="2" class="wh-empty">Ничего не найдено.</td></tr>`;
+  markCopied();
 }
 // раскрывающийся список категорий — как на «Складе» учёта
+let stockSort = "";   // "", "desc", "asc"
+$("zkStockSort").addEventListener("click", () => { stockSort = stockSort === "" ? "desc" : stockSort === "desc" ? "asc" : ""; renderStock(); });
+// код — нажатием в буфер; подсветка держится до нажатия в другом месте или копирования другого кода
+let copiedCode = "";
+function markCopied() { document.querySelectorAll("#zkStockBody .code-text").forEach((el) => el.classList.toggle("code-copied", !!copiedCode && el.dataset.code === copiedCode)); }
+document.addEventListener("click", (e) => {
+  const span = e.target.closest("#zkStockBody .code-text");
+  if (span) {
+    const t = span.dataset.code;
+    const done = () => { copiedCode = t; markCopied(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, done); else done();
+    return;
+  }
+  if (copiedCode && !(e.target.closest("td") && e.target.closest("td").querySelector(".code-copied"))) { copiedCode = ""; markCopied(); }
+});
 $("zkStockTitle").addEventListener("click", (e) => {
   e.stopPropagation();
   if ($("zkStockPanel").classList.toggle("open")) $("zkStockSub").hidden = stockFilter.cat !== "scooter";

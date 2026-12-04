@@ -629,7 +629,14 @@ const tests = {
     const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
     await p.waitForTimeout(300);
     await p.tap("#zkTabStock"); await p.waitForTimeout(200);
-    const rows = () => p.$$eval("#zkStockBody tr", (a) => a.map((t) => t.cells.length > 1 ? t.cells[0].textContent + "|" + t.cells[2].textContent : t.textContent));
+    const rows = () => p.$$eval("#zkStockBody tr", (a) => a.map((t) => t.cells.length > 1 ? t.cells[0].textContent + "|" + t.querySelector(".zk-stock-qty").textContent : t.textContent));
+    await p.tap("#zkStockSort"); await p.waitForTimeout(100);
+    eq((await rows()).map((r) => r.split("|")[1]), ["30", "12", "5", "2"], "сортировка по остатку ↓");
+    await p.tap("#zkStockSort"); await p.waitForTimeout(100);
+    eq((await rows()).map((r) => r.split("|")[1]), ["2", "5", "12", "30"], "по остатку ↑");
+    await p.tap("#zkStockSort"); await p.waitForTimeout(100);
+    await p.tap('#zkStockBody .code-text[data-code="333"]'); await p.waitForTimeout(100);
+    eq(await p.$$eval("#zkStockBody .code-copied", (a) => a.map((x) => x.dataset.code)), ["333"], "код скопирован и подсвечен");
     eq((await rows()).length, 4, "только позиции «Склада», без 1С-only");
     await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="cloth"]'); await p.waitForTimeout(100);
     eq(await rows(), ["222|30"], "фильтр «Одежда» с остатком");
