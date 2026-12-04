@@ -428,8 +428,19 @@ function renderStock() {
       + `<span class="zk-stock-qty">${n == null ? "—" : n}</span></span></td></tr>`;
   }).join("") : `<tr><td colspan="2" class="wh-empty">Ничего не найдено.</td></tr>`;
   markCopied();
+  fitCodes();
 }
 // раскрывающийся список категорий — как на «Складе» учёта
+// длинный код, не влезающий в ячейку, — мельче шрифт, чтобы помещался целиком (не меньше 8 px)
+function fitCodes() {
+  document.querySelectorAll("#zkStockBody td.code .code-text").forEach((el) => {
+    el.style.fontSize = "";
+    const td = el.parentElement, cs = getComputedStyle(td);
+    const room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (el.scrollWidth > room && room > 0) el.style.fontSize = Math.max(8, parseFloat(getComputedStyle(el).fontSize) * room / el.scrollWidth - 0.3) + "px";
+  });
+}
+window.addEventListener("resize", () => { if (stockMode) fitCodes(); });
 let stockSort = "";   // "", "desc", "asc"
 $("zkStockSort").addEventListener("click", () => { stockSort = stockSort === "" ? "desc" : stockSort === "desc" ? "asc" : ""; renderStock(); });
 // код — нажатием в буфер; подсветка держится до нажатия в другом месте или копирования другого кода

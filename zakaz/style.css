@@ -167,3 +167,4 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
 #zkStockTitle::after { content: ""; width: 7px; height: 7px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
   transform: rotate(45deg); opacity: .7; transition: transform .15s; }
 #zkStock .wh-filter-wrap:has(#zkStockPanel.open) #zkStockTitle::after { transform: rotate(-135deg); margin-top: 3px; }
+.zk-stock-table td.code .code-text { display: inline-block; white-space: nowrap; }   /* одной строкой; не влезает — мельче (fitCodes) */
