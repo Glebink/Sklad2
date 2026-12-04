@@ -82,12 +82,20 @@ document.getElementById("accList").addEventListener("change", (e) => {
     accDo("account_set_disabled", { p_login: login, p_disabled: !c.checked }, c.checked ? "Аккаунт включён: " + login + "." : "Аккаунт выключен: " + login + ".");
   }
 });
+// «+» вверху — показать / скрыть форму нового аккаунта
+function accNewShow(on) {
+  document.getElementById("accNewForm").hidden = !on;
+  const b = document.getElementById("accNewToggle");
+  b.textContent = on ? "−" : "+"; b.classList.toggle("on", on);
+  if (on) setTimeout(() => document.querySelector('#accNewForm [name="login"]').focus(), 50);
+}
+document.getElementById("accNewToggle").addEventListener("click", () => accNewShow(document.getElementById("accNewForm").hidden));
 document.getElementById("accNewForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target, login = f.login.value.trim();
   const title = document.getElementById("accNewTitle").dataset.value || "Ремонтник";
   accDo("account_create", { p_login: login, p_password: f.password.value.trim(), p_name: f.name.value.trim(), p_title: title }, "Создан: " + login.toLowerCase() + " (" + title + ").")
-    .then(() => { if (!document.getElementById("accMsg").classList.contains("err")) f.reset(); });
+    .then(() => { if (!document.getElementById("accMsg").classList.contains("err")) { f.reset(); accNewShow(false); } });
 });
 /* ---------- ссылки: ремонтникам — /zakaz/, остальным — главная (учёт) ---------- */
 function accBase() { const h = location.href.split("#")[0]; const i = h.indexOf("/uchet/"); return i >= 0 ? h.slice(0, i + 1) : location.origin + "/"; }
@@ -118,6 +126,7 @@ document.getElementById("accLinks").addEventListener("click", (e) => {
 });
 document.getElementById("accountsOpenBtn").addEventListener("click", () => {
   setModelSwitch(document.getElementById("accNewTitle"), "Ремонтник");   // по умолчанию — ремонтник
+  accNewShow(false);
   accRenderLinks();
   accMsg("");
   openModal("accountsOverlay");

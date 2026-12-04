@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612042142">
-<link rel="stylesheet" href="../auth.css?v=2612042142">
+<link rel="stylesheet" href="style.css?v=2612042144">
+<link rel="stylesheet" href="../auth.css?v=2612042144">
 </head>
 <body>
 
@@ -690,8 +690,10 @@
 <div class="modal-overlay" id="accountsOverlay">
   <div class="modal-box wide">
     <div class="acc-head"><p class="modal-title">Аккаунты</p>
+      <button class="iconbtn acc-x acc-plus" id="accNewToggle" title="Новый аккаунт" aria-label="Новый аккаунт">+</button>
       <button class="iconbtn acc-x" id="accCloseTop" title="Закрыть" aria-label="Закрыть">✕</button></div>
-    <form class="acc-new" id="accNewForm" autocomplete="off">
+    <!-- форма нового аккаунта — свёрнута, открывается кнопкой «+» -->
+    <form class="acc-new" id="accNewForm" autocomplete="off" hidden>
       <div class="field-label">Новый аккаунт</div>
       <input type="text" name="login" placeholder="Логин (латиницей)" autocapitalize="off" autocorrect="off" spellcheck="false" required>
       <input type="text" name="password" placeholder="Пароль (от 6 символов)" autocapitalize="off" autocorrect="off" spellcheck="false" required>
@@ -732,22 +734,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612042142"></script>
+<script src="../auth.js?v=2612042144"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612042142"></script>
-<script src="js/search.js?v=2612042142"></script>
-<script src="js/consumption.js?v=2612042142"></script>
-<script src="js/tickets.js?v=2612042142"></script>
-<script src="js/warehouse.js?v=2612042142"></script>
-<script src="js/tabs.js?v=2612042142"></script>
-<script src="js/stock-import.js?v=2612042142"></script>
-<script src="js/onec.js?v=2612042142"></script>
-<script src="js/ui.js?v=2612042142"></script>
-<script src="js/sync.js?v=2612042142"></script>
-<script src="js/inventory.js?v=2612042142"></script>
-<script src="js/orders.js?v=2612042142"></script>
-<script src="js/accounts.js?v=2612042142"></script>
-<script src="js/start.js?v=2612042142"></script>
+<script src="js/core.js?v=2612042144"></script>
+<script src="js/search.js?v=2612042144"></script>
+<script src="js/consumption.js?v=2612042144"></script>
+<script src="js/tickets.js?v=2612042144"></script>
+<script src="js/warehouse.js?v=2612042144"></script>
+<script src="js/tabs.js?v=2612042144"></script>
+<script src="js/stock-import.js?v=2612042144"></script>
+<script src="js/onec.js?v=2612042144"></script>
+<script src="js/ui.js?v=2612042144"></script>
+<script src="js/sync.js?v=2612042144"></script>
+<script src="js/inventory.js?v=2612042144"></script>
+<script src="js/orders.js?v=2612042144"></script>
+<script src="js/accounts.js?v=2612042144"></script>
+<script src="js/start.js?v=2612042144"></script>
 
 </body>
 </html>

@@ -1691,3 +1691,8 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .acc-head .modal-title { margin: 0; }
 .modal-box .acc-x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font-size: 16px; }
+.acc-head .modal-title { margin-right: auto; }
+.modal-box .acc-plus { font-size: 22px; font-weight: 700; color: var(--accent); }
+.modal-box .acc-plus.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.acc-new[hidden] { display: none; }
+.acc-new { margin-bottom: 10px; }

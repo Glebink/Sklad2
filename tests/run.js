@@ -415,6 +415,8 @@ const tests = {
     await p.tap("#accountsOpenBtn"); await p.waitForTimeout(200);
     const creds = () => p.$$eval("#accList .acc-cred", (a) => a.map((x) => x.textContent));
     eq((await creds()).includes("ivan / ivan123"), true, "логин / пароль в списке");
+    eq(await p.isVisible("#accNewForm"), false, "форма нового аккаунта свёрнута");
+    await p.tap("#accNewToggle"); await p.waitForTimeout(100);
     await p.fill('#accNewForm [name="login"]', "Lev"); await p.fill('#accNewForm [name="password"]', "Lev123"); await p.fill('#accNewForm [name="name"]', "Лев");
     await p.tap('#accNewTitle [data-model="Электронщик"]');
     await p.tap('#accNewForm [type="submit"]'); await p.waitForTimeout(200);
@@ -422,7 +424,7 @@ const tests = {
     await p.selectOption('#accList .acc-row[data-login="lev"] [data-title]', "Мувер"); await p.waitForTimeout(200);
     eq(s.db.profiles.find((x) => x.login === "lev").title, "Мувер", "смена должности");
     eq((await creds()).includes("lev / lev123"), true, "создан, пароль строчными");
-    eq(await p.inputValue('#accNewForm [name="login"]'), "", "форма очищена");
+    eq(await p.isVisible("#accNewForm"), false, "после создания форма свёрнута");
     p.removeAllListeners("dialog");
     const row = '#accList .acc-row[data-login="lev"]';
     p.once("dialog", (dl) => dl.accept("Лев Толстой")); await p.tap(row + ' [data-act="name"]'); await p.waitForTimeout(200);
