@@ -152,3 +152,8 @@ body.zk-stock-mode #zkList, body.zk-stock-mode #zkEmpty, body.zk-stock-mode #zkV
 #zkStockPanel .wh-caret { opacity: .6; margin-left: 4px; }
 /* страница не короче экрана — иначе раскрытый список категорий обрезался низом короткой страницы */
 body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
+/* заголовок-кнопка категорий — со стрелкой, чтобы было видно, что он раскрывается */
+#zkStockTitle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+#zkStockTitle::after { content: ""; width: 7px; height: 7px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); opacity: .7; transition: transform .15s; }
+#zkStock .wh-filter-wrap:has(#zkStockPanel.open) #zkStockTitle::after { transform: rotate(-135deg); margin-top: 3px; }
