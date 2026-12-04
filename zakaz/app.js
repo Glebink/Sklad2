@@ -387,7 +387,9 @@ function setMode(stock) {
 }
 $("zkTabOrders").addEventListener("click", (e) => { e.preventDefault(); setMode(false); });
 $("zkTabStock").addEventListener("click", (e) => { e.preventDefault(); setMode(true); });
-const STOCK_CATS = { scooter: "Самокаты", tool: "Инструменты", cons: "Расходники", cloth: "Одежда", other: "Остальное" };
+const STOCK_CATS = { scooter: "Самокаты", tool: "Инструменты", cons: "Расходники" };
+const STOCK_HIDDEN = ["cloth", "other"];
+if (!STOCK_CATS[stockFilter.cat] && stockFilter.cat !== "all") stockFilter = { cat: "all", model: "all" };   // был выбран скрытый раздел
 function stockTitle() {
   if (stockFilter.cat === "all") return "Все";
   if (stockFilter.cat !== "scooter" || stockFilter.model === "all") return STOCK_CATS[stockFilter.cat];
@@ -404,6 +406,7 @@ function renderStock() {
   $("zkStockClear").classList.toggle("show", !!q);
   const all = catalog.parts.some((it) => it.wh) ? catalog.parts.filter((it) => it.wh) : catalog.parts;   // только «Склад» (старый кэш — всё)
   const list = all.filter((it) => {
+    if (STOCK_HIDDEN.includes(whCatOf(it))) return false;   // одежда и «остальное» ремонтникам не показываем
     if (stockFilter.cat !== "all" && whCatOf(it) !== stockFilter.cat) return false;
     if (stockFilter.cat === "scooter" && stockFilter.model === "none" && modelsOf(it).length) return false;
     if (stockFilter.cat === "scooter" && !["all", "none"].includes(stockFilter.model) && !hasModel(it, stockFilter.model)) return false;
