@@ -82,7 +82,29 @@ document.getElementById("accNewForm").addEventListener("submit", (e) => {
   accDo("account_create", { p_login: login, p_password: f.password.value.trim(), p_name: f.name.value.trim() }, "Создан: " + login.toLowerCase() + ".")
     .then(() => { if (!document.getElementById("accMsg").classList.contains("err")) f.reset(); });
 });
+/* ---------- ссылки: ремонтникам — /zakaz/, остальным — главная (учёт) ---------- */
+function accBase() { const h = location.href.split("#")[0]; const i = h.indexOf("/uchet/"); return i >= 0 ? h.slice(0, i + 1) : location.origin + "/"; }
+function accRenderLinks() {
+  const base = accBase();
+  const links = [["Ремонтникам — заявки на детали", base + "zakaz/"], ["Учёт и база знаний — остальным", base]];
+  document.getElementById("accLinks").innerHTML = links.map(([t, u]) =>
+    `<div class="acc-link"><div class="acc-link-t">${escapeHtml(t)}</div><div class="acc-link-u mono">${escapeHtml(u)}</div>`
+    + `<div class="acc-link-btns"><button class="util" data-copy="${escapeHtml(u)}">Копировать</button>`
+    + (navigator.share ? `<button class="util" data-share="${escapeHtml(u)}" data-title="${escapeHtml(t)}">Отправить</button>` : "") + `</div></div>`).join("");
+}
+function accCopy(text, btn) {
+  // отметка прямо на кнопке — сообщение вверху окна отсюда не видно
+  const done = () => { btn.textContent = "✓ Скопировано"; setTimeout(() => { btn.textContent = "Копировать"; }, 1500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => { fallbackCopy(text); done(); });
+  else { fallbackCopy(text); done(); }
+}
+document.getElementById("accLinks").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-copy]"), s = e.target.closest("[data-share]");
+  if (c) accCopy(c.dataset.copy, c);
+  if (s) navigator.share({ title: s.dataset.title, url: s.dataset.share }).catch(() => {});
+});
 document.getElementById("accountsOpenBtn").addEventListener("click", () => {
+  accRenderLinks();
   accMsg("");
   openModal("accountsOverlay");
   accLoad();
