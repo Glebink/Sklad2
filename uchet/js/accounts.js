@@ -2,7 +2,8 @@
    Список всех аккаунтов: имя, логин / пароль. Ремонтников hleb создаёт, меняет им имя и пароль,
    разрешает / запрещает фото деталей (переключатель «Фото», profiles.photos), выключает и включает аккаунт
    (переключатель «Вкл / Выкл»; выключенный не войдёт, его заказы остаются). Остальные роли — только в списке.
-   Работает через функции сервера (accounts_list, account_create, account_set_password,
+   Должность (Ремонтник / Электронщик / Мувер, profiles.title) — при создании и списком в карточке; права одинаковые.
+   Работает через функции сервера (accounts_list, account_create, account_set_password, account_set_title,
    account_set_name, account_set_disabled, account_set_photos) — они же проверяют, что это hleb.
    Пароль хранится копией для hleb (account_passwords) — так решили 24.11; пароли — строчными.
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
@@ -17,13 +18,14 @@ async function accRpc(fn, args) {
   if (r.error) throw r.error;
   return r.data;
 }
-let accPhotos = {};   // логин → можно ли фотографировать детали (profiles.photos)
+let accPhotos = {}, accTitles = {};   // + должность: Ремонтник / Электронщик / Мувер (права одинаковые)
+const ACC_TITLES = ["Ремонтник", "Электронщик", "Мувер"];   // логин → можно ли фотографировать детали (profiles.photos)
 async function accLoad() {
   try {
-    const [rows, p] = await Promise.all([accRpc("accounts_list"), Auth.withTimeout(Auth.sb.from("profiles").select("login, photos"), 15000)]);
+    const [rows, p] = await Promise.all([accRpc("accounts_list"), Auth.withTimeout(Auth.sb.from("profiles").select("login, photos, title"), 15000)]);
     accRows = rows || [];
-    accPhotos = {};
-    ((p && p.data) || []).forEach((x) => { accPhotos[x.login] = x.photos !== false; });
+    accPhotos = {}; accTitles = {};
+    ((p && p.data) || []).forEach((x) => { accPhotos[x.login] = x.photos !== false; accTitles[x.login] = x.title || "Ремонтник"; });
     accRender();
   }
   catch (e) { document.getElementById("accList").innerHTML = `<div class="t-empty">Не загрузилось (нет связи?): ${escapeHtml(accErr(e))}</div>`; }
@@ -34,7 +36,9 @@ function accRender() {
   document.getElementById("accList").innerHTML = list.map((a) => {
     const repair = a.role === "repair";
     return `<div class="acc-row${a.disabled ? " off" : ""}" data-login="${escapeHtml(a.login)}">`
-      + `<div class="acc-top"><b>${escapeHtml(a.name || a.login)}</b><span class="acc-role">${a.disabled ? "отключён" : ACC_ROLE[a.role] || a.role}</span></div>`
+      + `<div class="acc-top"><b>${escapeHtml(a.name || a.login)}</b>${a.disabled ? `<span class="acc-role">отключён</span>`
+        : repair ? `<select class="acc-title-sel" data-title aria-label="Должность">${ACC_TITLES.map((t) => `<option${t === accTitles[a.login] ? " selected" : ""}>${t}</option>`).join("")}</select>`
+        : `<span class="acc-role">${ACC_ROLE[a.role] || a.role}</span>`}</div>`
       + `<div class="acc-cred mono">${escapeHtml(a.login)} / ${a.password ? escapeHtml(a.password) : "—"}</div>`
       // ряд: Имя · Пароль · справа два переключателя с подписью сверху: «Фото» и «Вкл» / «Выкл» (вход в аккаунт)
       + (repair ? `<div class="acc-btns"><button class="util" data-act="name">Имя</button><button class="util" data-act="pass">Пароль</button>`
@@ -68,7 +72,9 @@ document.getElementById("accList").addEventListener("change", (e) => {
   const c = e.target, row = c.closest(".acc-row");
   if (!row) return;
   const login = row.dataset.login;
-  if (c.matches("[data-photos]")) {
+  if (c.matches("[data-title]")) {
+    accDo("account_set_title", { p_login: login, p_title: c.value }, "Должность " + login + ": " + c.value + ".");
+  } else if (c.matches("[data-photos]")) {
     accDo("account_set_photos", { p_login: login, p_on: c.checked }, c.checked ? "Фото разрешены: " + login + "." : "Фото запрещены: " + login + ".");
   } else if (c.matches("[data-enabled]")) {
     if (!c.checked && !confirm("Выключить " + login + "? Войти он не сможет, заказы останутся.")) { c.checked = true; return; }
@@ -79,7 +85,8 @@ document.getElementById("accList").addEventListener("change", (e) => {
 document.getElementById("accNewForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target, login = f.login.value.trim();
-  accDo("account_create", { p_login: login, p_password: f.password.value.trim(), p_name: f.name.value.trim() }, "Создан: " + login.toLowerCase() + ".")
+  const title = document.getElementById("accNewTitle").dataset.value || "Ремонтник";
+  accDo("account_create", { p_login: login, p_password: f.password.value.trim(), p_name: f.name.value.trim(), p_title: title }, "Создан: " + login.toLowerCase() + " (" + title + ").")
     .then(() => { if (!document.getElementById("accMsg").classList.contains("err")) f.reset(); });
 });
 /* ---------- ссылки: ремонтникам — /zakaz/, остальным — главная (учёт) ---------- */
@@ -98,12 +105,19 @@ function accCopy(text, btn) {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => { fallbackCopy(text); done(); });
   else { fallbackCopy(text); done(); }
 }
+document.getElementById("accNewTitle").addEventListener("click", (e) => {
+  const b = e.target.closest(".ms-opt");
+  if (!b) return;
+  e.stopPropagation();
+  setModelSwitch(e.currentTarget, b.dataset.model);
+}, true);
 document.getElementById("accLinks").addEventListener("click", (e) => {
   const c = e.target.closest("[data-copy]"), s = e.target.closest("[data-share]");
   if (c) accCopy(c.dataset.copy, c);
   if (s) navigator.share({ title: s.dataset.title, url: s.dataset.share }).catch(() => {});
 });
 document.getElementById("accountsOpenBtn").addEventListener("click", () => {
+  setModelSwitch(document.getElementById("accNewTitle"), "Ремонтник");   // по умолчанию — ремонтник
   accRenderLinks();
   accMsg("");
   openModal("accountsOverlay");

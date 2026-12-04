@@ -91,7 +91,7 @@ function makeServer() {
       const l = args.p_login.toLowerCase();
       if (db.profiles.some((p) => p.login === l)) return { error: { message: "Логин " + l + " уже занят" } };
       if (args.p_password.length < 6) return { error: { message: "Пароль — не меньше 6 символов" } };
-      db.profiles.push({ login: l, name: args.p_name || args.p_login, role: "repair" }); passwords[l] = args.p_password.toLowerCase();
+      db.profiles.push({ login: l, name: args.p_name || args.p_login, role: "repair", title: args.p_title || "Ремонтник" }); passwords[l] = args.p_password.toLowerCase();
       return { data: null };
     }
     const p = prof(args.p_login);
@@ -99,6 +99,7 @@ function makeServer() {
     if (fn === "account_set_password") passwords[p.login] = args.p_password.toLowerCase();
     if (fn === "account_set_name") p.name = args.p_name;
     if (fn === "account_set_photos") p.photos = args.p_on;
+    if (fn === "account_set_title") p.title = args.p_title;
     if (fn === "account_set_disabled") { if (args.p_disabled) disabled.add(p.login); else disabled.delete(p.login); }
     return { data: null };
   }
@@ -415,7 +416,11 @@ const tests = {
     const creds = () => p.$$eval("#accList .acc-cred", (a) => a.map((x) => x.textContent));
     eq((await creds()).includes("ivan / ivan123"), true, "логин / пароль в списке");
     await p.fill('#accNewForm [name="login"]', "Lev"); await p.fill('#accNewForm [name="password"]', "Lev123"); await p.fill('#accNewForm [name="name"]', "Лев");
+    await p.tap('#accNewTitle [data-model="Электронщик"]');
     await p.tap('#accNewForm [type="submit"]'); await p.waitForTimeout(200);
+    eq(s.db.profiles.find((x) => x.login === "lev").title, "Электронщик", "должность при создании");
+    await p.selectOption('#accList .acc-row[data-login="lev"] [data-title]', "Мувер"); await p.waitForTimeout(200);
+    eq(s.db.profiles.find((x) => x.login === "lev").title, "Мувер", "смена должности");
     eq((await creds()).includes("lev / lev123"), true, "создан, пароль строчными");
     eq(await p.inputValue('#accNewForm [name="login"]'), "", "форма очищена");
     p.removeAllListeners("dialog");

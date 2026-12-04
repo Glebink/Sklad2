@@ -1679,3 +1679,7 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .acc-link-u { margin: 3px 0 8px; font-size: 14px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .acc-link-btns { display: flex; gap: 6px; }
 .acc-link-btns .util { min-height: 34px; padding: 0 12px; font-size: 13px; }
+/* должность: выбор при создании и в карточке */
+.acc-titles { height: 38px; }
+.acc-titles .ms-opt { flex: 1 1 0; font-size: 13px; }
+.modal-box .acc-title-sel { flex: none; width: auto; height: auto; margin: 0; padding: 3px 6px; font: inherit; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; }
