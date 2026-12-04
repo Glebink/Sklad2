@@ -20,8 +20,10 @@ function sb() { return window.Auth && Auth.sb; }
 function errText(e) { return (e && (e.message || e.error_description || e.error)) || String(e); }
 function loadLocal(key, def) { try { return JSON.parse(localStorage.getItem(key) || "null") || def; } catch (e) { return def; } }
 function saveLocal(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
-function openModal(id) { $(id).classList.add("open"); }
-function closeModal(id) { $(id).classList.remove("open"); }
+// окно открыто — страница под ним не прокручивается (стили — в ../uchet/style.css)
+function syncModalLock() { document.documentElement.classList.toggle("modal-lock", !!document.querySelector(".modal-overlay.open")); }
+function openModal(id) { $(id).classList.add("open"); syncModalLock(); }
+function closeModal(id) { $(id).classList.remove("open"); syncModalLock(); }
 function fmtWhen(iso) {
   if (!iso) return "";
   const d = new Date(iso), p = (n) => String(n).padStart(2, "0");

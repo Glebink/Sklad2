@@ -441,6 +441,10 @@
     align-items: center; justify-content: center; z-index: 1000;
   }
   .modal-overlay.open { display: flex; }
+  /* окно открыто — фон не прокручивается; прокрутка окна не передаётся странице */
+  html.modal-lock, html.modal-lock body { overflow: hidden; }
+  .modal-overlay { overscroll-behavior: contain; }
+  .modal-box.wide { overscroll-behavior: contain; touch-action: pan-y; }
   /* Окна, которые открываются ПОВЕРХ другого окна (сравнение и вставка
      вызываются из окна импорта) — иначе они появлялись под ним, так как
      z-index у всех модалок одинаковый. */
@@ -1683,3 +1687,7 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .acc-titles { height: 38px; }
 .acc-titles .ms-opt { flex: 1 1 0; font-size: 13px; }
 .modal-box .acc-title-sel { flex: none; width: auto; height: auto; margin: 0; padding: 3px 6px; font: inherit; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; }
+/* «Аккаунты»: ✕ вверху справа (и «Закрыть» внизу) */
+.acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.acc-head .modal-title { margin: 0; }
+.modal-box .acc-x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font-size: 16px; }

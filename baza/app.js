@@ -30,8 +30,10 @@ if (ROLE === "repair") location.replace("../zakaz/");   // ремонтнику 
 try { currentId = sessionStorage.getItem("sklad2_kb_sel") || null; } catch (e) {}
 
 function isAdmin() { return MY_LOGIN === "hleb"; }
-function openModal(id) { $(id).classList.add("open"); }
-function closeModal(id) { $(id).classList.remove("open"); }
+// окно открыто — страница под ним не прокручивается (стили — в ../uchet/style.css)
+function syncModalLock() { document.documentElement.classList.toggle("modal-lock", !!document.querySelector(".modal-overlay.open")); }
+function openModal(id) { $(id).classList.add("open"); syncModalLock(); }
+function closeModal(id) { $(id).classList.remove("open"); syncModalLock(); }
 function current() { return cells.find((c) => c.id === currentId) || null; }
 
 $("appVersionBadge").textContent = APP_VERSION;

@@ -124,4 +124,5 @@ document.getElementById("accountsOpenBtn").addEventListener("click", () => {
   accLoad();
 });
 document.getElementById("accClose").addEventListener("click", () => closeModal("accountsOverlay"));
+document.getElementById("accCloseTop").addEventListener("click", () => closeModal("accountsOverlay"));   // ✕ вверху справа
 document.getElementById("accountsOverlay").addEventListener("click", (e) => { if (e.target.id === "accountsOverlay") closeModal("accountsOverlay"); });

@@ -127,13 +127,18 @@ function formatCodeDisplay(code) {
 }
 
 /* ==================== Модалки: открыть/закрыть (по id или по элементу) ==================== */
+// Пока открыто окно, страница под ним не прокручивается (на iPhone прокрутка длинного окна
+// уезжала на фон, а само окно стояло на месте).
+function syncModalLock() { document.documentElement.classList.toggle("modal-lock", !!document.querySelector(".modal-overlay.open")); }
 function openModal(idOrEl) {
   const el = typeof idOrEl === "string" ? document.getElementById(idOrEl) : idOrEl;
   if (el) el.classList.add("open");
+  syncModalLock();
 }
 function closeModal(idOrEl) {
   const el = typeof idOrEl === "string" ? document.getElementById(idOrEl) : idOrEl;
   if (el) el.classList.remove("open");
+  syncModalLock();
 }
 
 /* ==================== Один раздел позиций ====================

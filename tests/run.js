@@ -440,9 +440,12 @@ const tests = {
     eq(await z.$$eval("#zkCamBtn", (a) => a.length), 0, "у ремонтника нет кнопки фото");
     eq(await z.isVisible("#zkSendBtn"), true, "«отправить» на месте");
     await rv.close();
+    eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), true, "фон под окном не прокручивается");
     eq(await p.$$eval("#accLinks .acc-link-u", (a) => a.map((x) => x.textContent.replace(/^https?:\/\/[^/]+/, ""))), ["/zakaz/", "/"], "ссылки на приложения");
     await p.tap("#accLinks [data-copy]"); await p.waitForTimeout(200);
     eq(await p.textContent("#accLinks [data-copy]"), "✓ Скопировано", "копирование ссылки");
+    await p.tap("#accCloseTop"); await p.waitForTimeout(100);
+    eq(await p.isVisible("#accountsOverlay .modal-box"), false, "✕ вверху закрывает");
     const b = await device(s, { login: "boss", role: "boss" }), q = await b.open("/uchet/"); await q.click("#profileBtn");
     eq(await q.isVisible("#accountsOpenBtn"), false, "у других нет «Аккаунтов»");
     eq(d.errors.concat(b.errors), [], "ошибки страницы"); await d.close(); await b.close();
