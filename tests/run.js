@@ -622,6 +622,27 @@ const tests = {
     eq(r.errors.concat(h.errors), [], "ошибки страницы"); await r.close(); await h.close();
   },
 
+  async "ремонтник: «Склад» — остатки и фильтр, только просмотр"() {
+    const s = seededServer();
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true }))
+      .concat([{ code: "999", name: "Только в 1С", ocqty: 3 }]), consumables: [] });
+    const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
+    await p.waitForTimeout(300);
+    await p.tap("#zkTabStock"); await p.waitForTimeout(200);
+    const rows = () => p.$$eval("#zkStockBody tr", (a) => a.map((t) => t.cells.length > 1 ? t.cells[0].textContent + "|" + t.cells[2].textContent : t.textContent));
+    eq((await rows()).length, 4, "только позиции «Склада», без 1С-only");
+    await p.tap('#zkStockCat [data-model="cloth"]'); await p.waitForTimeout(100);
+    eq(await rows(), ["222|30"], "фильтр «Одежда» с остатком");
+    await p.tap('#zkStockCat [data-model="scooter"]'); await p.tap('#zkStockModel [data-model="YGW 5.0"]'); await p.waitForTimeout(100);
+    eq(await rows(), ["333|12"], "самокаты 5.0");
+    await p.tap('#zkStockCat [data-model="all"]'); await p.fill("#zkStockSearch", "болт"); await p.waitForTimeout(100);
+    eq(await rows(), ["111|5"], "поиск");
+    eq(await p.$$eval("#zkStock input.zk-qty, #zkStock button.zk-del", (a) => a.length), 0, "без правки");
+    await p.tap("#zkTabOrders"); await p.waitForTimeout(100);
+    eq([await p.isVisible("#zkList"), await p.isVisible("#zkStock")], [true, false], "назад к заявкам");
+    eq(r.errors, [], "ошибки страницы"); await r.close();
+  },
+
   async "база знаний: ячейки, файлы, просмотр Excel с картинками, роли"() {
     const s = makeServer(), d = await device(s), p = await d.open("/baza/");
     await p.click("#kbNewBtn"); await p.fill("#kbNameInput", "Каталог"); await p.click("#kbNameYes"); await p.waitForTimeout(300);

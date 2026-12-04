@@ -67,11 +67,16 @@ function statusOf(o) { return o.status !== "new" ? STATUS[o.status] || STATUS.se
 
 /* ---------- раскладка: список / заявка ---------- */
 function updateLayout() {
-  const o = current();
+  const o = stockMode ? null : current();   // в «Складе» — без заявки (на телефоне: вкладки, без «‹»)
+  document.body.classList.toggle("zk-stock-mode", stockMode);
+  $("zkStock").hidden = !stockMode;
+  $("zkTabOrders").classList.toggle("active", !stockMode);
+  $("zkTabStock").classList.toggle("active", stockMode);
   document.body.classList.toggle("no-ticket", !o);
   document.body.classList.toggle("has-ticket", !!o);
   $("zkEmpty").hidden = !!o;
   $("zkView").hidden = !o;
+  if (stockMode) { $("zkHeadTitle").textContent = "Склад"; return; }
   $("zkHeadTitle").textContent = o ? "Заявка № " + orderNumber(o) + " · " + fmtWhen(o.created_at) : "Заявки на детали";
 }
 function selectOrder(id) {
@@ -81,7 +86,7 @@ function selectOrder(id) {
   window.scrollTo(0, 0);
 }
 $("zkBackBtn").addEventListener("click", () => selectOrder(null));
-function render() { renderList(); updateLayout(); renderView(); }
+function render() { renderList(); updateLayout(); if (stockMode) renderStock(); else renderView(); }
 
 function renderList() {
   const list = orders.slice().reverse();   // новые сверху
@@ -370,6 +375,52 @@ async function openPhoto(path) {
 }
 $("photoView").addEventListener("click", () => { $("photoView").hidden = true; });
 
+/* ---------- «Склад»: позиции склада с остатком 1С — только просмотр ---------- */
+let stockMode = location.hash === "#sklad";
+const STOCK_FILTER_KEY = "sklad2_zakaz_stock_filter_v1";
+let stockFilter = loadLocal(STOCK_FILTER_KEY, { cat: "all", model: "all" });
+function setMode(stock) {
+  stockMode = stock;
+  try { history.replaceState(null, "", stock ? "#sklad" : location.pathname + location.search); } catch (e) {}
+  render();
+  window.scrollTo(0, 0);
+}
+$("zkTabOrders").addEventListener("click", (e) => { e.preventDefault(); setMode(false); });
+$("zkTabStock").addEventListener("click", (e) => { e.preventDefault(); setMode(true); });
+function setSwitch(el, v) { el.querySelectorAll(".ms-opt").forEach((b) => b.classList.toggle("active", b.dataset.model === v)); }
+function renderStock() {
+  if (!stockMode) return;
+  setSwitch($("zkStockCat"), stockFilter.cat);
+  setSwitch($("zkStockModel"), stockFilter.model);
+  $("zkStockModel").hidden = stockFilter.cat !== "scooter";
+  const q = $("zkStockSearch").value.trim().toLowerCase();
+  $("zkStockClear").classList.toggle("show", !!q);
+  const all = catalog.parts.some((it) => it.wh) ? catalog.parts.filter((it) => it.wh) : catalog.parts;   // только «Склад» (старый кэш — всё)
+  const list = all.filter((it) => {
+    if (stockFilter.cat !== "all" && whCatOf(it) !== stockFilter.cat) return false;
+    if (stockFilter.cat === "scooter" && stockFilter.model !== "all" && !hasModel(it, stockFilter.model)) return false;
+    return !q || nameMatchesQuery(it.name, q) || (it.code && it.code.toLowerCase().includes(q)) || keysMatchQuery(it, q);
+  }).sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  $("zkStockCount").textContent = plural(list.length, "позиция", "позиции", "позиций");
+  $("zkStockBody").innerHTML = list.length ? list.map((it) => {
+    const ms = modelsOf(it).map((m) => `<span>${esc(m.replace(/^YGW\s*/i, ""))}</span>`).join("");
+    const n = it.ocqty;
+    return `<tr${n === 0 ? ` class="zk-zero"` : ""}><td class="code">${it.code ? esc(it.code) : "—"}</td>`
+      + `<td class="name">${esc(it.name)}${ms ? `<span class="zk-stock-models-tag">${ms}</span>` : ""}</td>`
+      + `<td class="zk-num">${n == null ? "—" : n}</td></tr>`;
+  }).join("") : `<tr><td colspan="3" class="wh-empty">Ничего не найдено.</td></tr>`;
+}
+[["zkStockCat", "cat"], ["zkStockModel", "model"]].forEach(([id, k]) => $(id).addEventListener("click", (e) => {
+  const b = e.target.closest(".ms-opt");
+  if (!b) return;
+  stockFilter[k] = b.dataset.model;
+  if (k === "cat") stockFilter.model = "all";
+  saveLocal(STOCK_FILTER_KEY, stockFilter);
+  renderStock();
+}));
+$("zkStockSearch").addEventListener("input", renderStock);
+$("zkStockClear").addEventListener("click", () => { $("zkStockSearch").value = ""; renderStock(); $("zkStockSearch").blur(); });
+
 /* ---------- загрузка с сервера ---------- */
 function normalize(o) { return { ...o, items: Array.isArray(o.items) ? o.items : [] }; }
 async function loadOrders() {
@@ -386,8 +437,9 @@ async function loadOrders() {
 async function loadCatalog() {
   const r = await Auth.withTimeout(sb().from("sklad_kv").select("value").eq("key", "potreblenie_catalog_v1").maybeSingle(), 15000);
   if (r.error || !r.data || !r.data.value || !Array.isArray(r.data.value.parts)) return;
-  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "" })) };
+  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh })) };
   saveLocal(CATALOG_KEY, catalog);
+  renderStock();   // «Склад» открыт — показать свежие остатки
 }
 async function refresh() {
   try { await Promise.all([loadOrders(), loadCatalog(), loadMe()]); setDot("ok"); }

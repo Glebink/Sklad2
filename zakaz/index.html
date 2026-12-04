@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612042144">
-<link rel="stylesheet" href="style.css?v=2612042144">
-<link rel="stylesheet" href="../auth.css?v=2612042144">
+<link rel="stylesheet" href="../uchet/style.css?v=2612042149">
+<link rel="stylesheet" href="style.css?v=2612042149">
+<link rel="stylesheet" href="../auth.css?v=2612042149">
 </head>
 <body class="has-list no-ticket">
 
@@ -25,6 +25,10 @@
   <span class="brand-btn zk-brand" aria-hidden="true">
     <span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
   </span>
+  <!-- «Заявка | Склад»: заявки на детали / склад с остатками (только просмотр) -->
+  <nav class="tabs-strip zk-tabs" aria-label="Разделы">
+    <span class="tab-pair"><a class="tab-btn active" id="zkTabOrders" href="#">Заявка</a><a class="tab-btn" id="zkTabStock" href="#sklad">Склад</a></span>
+  </nav>
   <div class="app-header">
     <button class="iconbtn ticket-back" id="zkBackBtn" title="К списку заявок" aria-label="К списку заявок">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
@@ -91,6 +95,37 @@
 
 </div>
 
+<!-- «Склад»: позиции склада с остатком 1С, поиск и фильтр по категориям — только просмотр -->
+<section class="zk-stock" id="zkStock" hidden>
+  <div class="zk-stock-tools">
+    <div class="add-name-wrap zk-stock-search">
+      <input type="text" id="zkStockSearch" placeholder="Поиск: название или код" autocomplete="off">
+      <button type="button" class="add-clear" id="zkStockClear" title="Очистить">✕</button>
+    </div>
+    <div class="model-switch zk-stock-cats" id="zkStockCat">
+      <button type="button" class="ms-opt" data-model="all">Все</button>
+      <button type="button" class="ms-opt" data-model="scooter">Самок.</button>
+      <button type="button" class="ms-opt" data-model="tool">Инстр.</button>
+      <button type="button" class="ms-opt" data-model="cons">Расходн.</button>
+      <button type="button" class="ms-opt" data-model="cloth">Одежда</button>
+      <button type="button" class="ms-opt" data-model="other">Остальн.</button>
+    </div>
+    <div class="model-switch zk-stock-models" id="zkStockModel">
+      <button type="button" class="ms-opt" data-model="all">Все</button>
+      <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
+      <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
+      <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
+    </div>
+  </div>
+  <div class="zk-stock-count" id="zkStockCount"></div>
+  <div class="table-scroll">
+  <table class="zk-table zk-stock-table">
+    <thead><tr><th>Код</th><th>Деталь</th><th class="zk-num">Остаток</th></tr></thead>
+    <tbody id="zkStockBody"></tbody>
+  </table>
+  </div>
+</section>
+
 <!-- Аккаунт -->
 <div class="modal-overlay" id="zkAccountOverlay">
   <div class="modal-box">
@@ -130,9 +165,9 @@
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612042144"></script>
-<script src="../uchet/js/search.js?v=2612042144"></script>
-<script src="app.js?v=2612042144"></script>
+<script src="../auth.js?v=2612042149"></script>
+<script src="../uchet/js/search.js?v=2612042149"></script>
+<script src="app.js?v=2612042149"></script>
 
 </body>
 </html>
