@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612042209">
-<link rel="stylesheet" href="../auth.css?v=2612042209">
+<link rel="stylesheet" href="style.css?v=2612050702">
+<link rel="stylesheet" href="../auth.css?v=2612050702">
 </head>
 <body>
 
@@ -179,6 +179,11 @@
         <button class="util" data-cat="cloth" data-model="all">Одежда</button>
         <button class="util" data-cat="other" data-model="all">Остальное</button>
       </div>
+    </div>
+    <!-- у самокатов: «Детали | Расходники» (крепёж, наклейки); выбранное ещё раз — снять фильтр -->
+    <div class="model-switch wh-kind" id="whKindSwitch" data-value="" hidden>
+      <button type="button" class="ms-opt" data-model="parts">Детали</button>
+      <button type="button" class="ms-opt" data-model="cons">Расходники</button>
     </div>
     <button class="iconbtn" id="whUndoBtn" disabled title="Отменить последнее действие">↶</button>
     <button class="iconbtn" id="whRedoBtn" disabled title="Повторить действие">↷</button>
@@ -445,6 +450,13 @@
       <button type="button" class="ms-opt" data-model="cons">Расходн.</button>
       <button type="button" class="ms-opt" data-model="cloth">Одежда</button>
       <button type="button" class="ms-opt" data-model="other">Остальн.</button>
+    </div>
+    <div id="whEditKindWrap">
+      <div class="field-label">У самоката</div>
+      <div class="model-switch" id="whEditKind" data-value="parts">
+        <button type="button" class="ms-opt" data-model="parts">Деталь</button>
+        <button type="button" class="ms-opt" data-model="cons">Расходник</button>
+      </div>
     </div>
     <div id="whEditKeysWrap">
       <div class="field-label">Ключевые слова для поиска (через запятую)</div>
@@ -734,22 +746,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612042209"></script>
+<script src="../auth.js?v=2612050702"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612042209"></script>
-<script src="js/search.js?v=2612042209"></script>
-<script src="js/consumption.js?v=2612042209"></script>
-<script src="js/tickets.js?v=2612042209"></script>
-<script src="js/warehouse.js?v=2612042209"></script>
-<script src="js/tabs.js?v=2612042209"></script>
-<script src="js/stock-import.js?v=2612042209"></script>
-<script src="js/onec.js?v=2612042209"></script>
-<script src="js/ui.js?v=2612042209"></script>
-<script src="js/sync.js?v=2612042209"></script>
-<script src="js/inventory.js?v=2612042209"></script>
-<script src="js/orders.js?v=2612042209"></script>
-<script src="js/accounts.js?v=2612042209"></script>
-<script src="js/start.js?v=2612042209"></script>
+<script src="js/core.js?v=2612050702"></script>
+<script src="js/search.js?v=2612050702"></script>
+<script src="js/consumption.js?v=2612050702"></script>
+<script src="js/tickets.js?v=2612050702"></script>
+<script src="js/warehouse.js?v=2612050702"></script>
+<script src="js/tabs.js?v=2612050702"></script>
+<script src="js/stock-import.js?v=2612050702"></script>
+<script src="js/onec.js?v=2612050702"></script>
+<script src="js/ui.js?v=2612050702"></script>
+<script src="js/sync.js?v=2612050702"></script>
+<script src="js/inventory.js?v=2612050702"></script>
+<script src="js/orders.js?v=2612050702"></script>
+<script src="js/accounts.js?v=2612050702"></script>
+<script src="js/start.js?v=2612050702"></script>
 
 </body>
 </html>

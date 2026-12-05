@@ -28,16 +28,19 @@ const WH_FILTER_KEY = "sklad2_wh_filter_v2";
 let whFilter = (function () {
   try {
     const f = JSON.parse(localStorage.getItem(WH_FILTER_KEY) || "null");
-    if (f && (f.cat === "all" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all" };
+    if (f && (f.cat === "all" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all", kind: f.kind || "" };
   } catch (e) {}
   return { cat: "scooter", model: "all" };
 })();
 function saveWhFilter() {
   try { localStorage.setItem(WH_FILTER_KEY, JSON.stringify(whFilter)); } catch (e) {}
 }
+// У самокатов: «Детали» / «Расходники» (поле kind = "cons" ставится вручную в окне правки; нет — деталь)
+function whKindOf(item) { return item.kind === "cons" ? "cons" : "parts"; }
 function whMatches(item) {
   if (whFilter.cat === "all") return true;
   if (whCatOf(item) !== whFilter.cat) return false;
+  if (whFilter.cat === "scooter" && whFilter.kind && whKindOf(item) !== whFilter.kind) return false;
   if (whFilter.cat !== "scooter" || whFilter.model === "all") return true;
   if (whFilter.model === "none") return modelsOf(item).length === 0;
   return hasModel(item, whFilter.model);
@@ -98,7 +101,23 @@ function renderWarehouseAll() {
   whAfterRender();
   if (typeof applyWhSearch === "function") applyWhSearch();
 }
+// в окне правки «Деталь / Расходник» — только когда категория «Самокаты»
+document.getElementById("whEditCat").addEventListener("click", () => setTimeout(() => {
+  document.getElementById("whEditKindWrap").hidden = getModelSwitch(document.getElementById("whEditCat")) !== "scooter";
+}, 0));
+// «Детали | Расходники» — только у самокатов; нажатие на выбранную снимает выбор (снова всё)
+document.getElementById("whKindSwitch").addEventListener("click", (e) => {
+  const b = e.target.closest(".ms-opt");
+  if (!b) return;
+  e.stopPropagation();
+  whFilter.kind = whFilter.kind === b.dataset.model ? "" : b.dataset.model;
+  saveWhFilter();
+  renderWarehouseAll();
+}, true);
 function updateWhFilterUI() {
+  const ks = document.getElementById("whKindSwitch");
+  ks.hidden = whFilter.cat !== "scooter";
+  setModelSwitch(ks, whFilter.kind || "");
   const shown = document.querySelectorAll("#wh-body-parts tr[data-index]").length;
   const label = document.getElementById("whFilterLabel");
   if (label) label.textContent = String(shown);
@@ -123,7 +142,7 @@ document.querySelectorAll("#whFilterPanel [data-cat]").forEach((btn) => {
       sub.hidden = !sub.hidden;
       return;
     }
-    whFilter = { cat: btn.dataset.cat, model: btn.dataset.model };
+    whFilter = { cat: btn.dataset.cat, model: btn.dataset.model, kind: btn.dataset.cat === "scooter" ? whFilter.kind || "" : "" };
     saveWhFilter();
     document.getElementById("whFilterPanel").classList.remove("open");
     renderWarehouseAll();      // только перерисовка, без синхронизации
@@ -341,6 +360,8 @@ function openWhEdit(section, index) {
   document.getElementById("whEditQty").value = item.qty || 0;
   setModelsSwitch(document.getElementById("whEditModel"), modelsOf(item));
   setModelSwitch(document.getElementById("whEditCat"), whCatOf(item));
+  setModelSwitch(document.getElementById("whEditKind"), whKindOf(item));
+  document.getElementById("whEditKindWrap").hidden = whCatOf(item) !== "scooter";
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
   const box = document.getElementById("whEditSuggestBox");
@@ -393,6 +414,7 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   }
   const cat = getModelSwitch(document.getElementById("whEditCat"));
   if (WH_CATS[cat]) newItem.cat = cat;
+  if (getModelSwitch(document.getElementById("whEditKind")) === "cons" && whCatOf(newItem) === "scooter") newItem.kind = "cons"; else delete newItem.kind;
   const wasPicked = selectedWH[section].has(oldKey);
   warehouse[section][index] = newItem;
   selectedWH[section].delete(oldKey);
