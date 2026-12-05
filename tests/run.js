@@ -374,7 +374,7 @@ const tests = {
     eq(await p.textContent("#whGroupBtn"), "Контроллер", "название узла на кнопке");
     eq(await p.$$eval("#whKindSwitch", (a) => a.length), 0, "«Детали | Расходники» в варианте Б нет");
     await p.click("#whGroupBtn"); await p.waitForTimeout(100);
-    eq(await p.$$eval('#whGroupPanel [data-group="Остальное"]', (a) => a.length), 1, "есть узел «Остальное»");
+    eq(await p.$$eval('#whGroupPanel [data-group="Прочее"]', (a) => a.length), 1, "есть узел «Прочее»");
     await p.click('#whGroupPanel [data-group="none"]'); await p.waitForTimeout(100);
     eq(await names(), ["Мотор-колесо", "Винт M4x11"], "без узла (пока такие есть)");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
