@@ -425,7 +425,6 @@ function renderStock() {
   });
   $("zkStockSortMark").textContent = stockSort === "desc" ? "↓" : stockSort === "asc" ? "↑" : "⇅";
   $("zkStockSort").classList.toggle("on", !!stockSort);
-  $("zkStockCount").textContent = String(list.length);
   $("zkStockBody").innerHTML = list.length ? list.map((it) => {
     const ms = modelsOf(it).map((m) => `<span>${esc(m.replace(/^YGW\s*/i, ""))}</span>`).join("");
     const n = it.ocqty;
@@ -505,7 +504,11 @@ $("zkGroupBtn").addEventListener("click", (e) => {
     const btn = (g, t) => `<button class="util${(stockFilter.group || "") === g ? " primary" : ""}" data-group="${esc(g)}">${esc(t)}<span class="cat-n">${n(g)}</span></button>`;
     p.innerHTML = btn("", "Все узлы") + whGroupsFor(stockFilter.model).map((g) => btn(g, g)).join("") + (n("none") ? btn("none", "Без узла") : "");
   }
-  p.classList.toggle("open");
+  p.style.left = "";
+  if (p.classList.toggle("open")) {   // не вылезать за правый край экрана
+    const over = p.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+    if (over > 0) p.style.left = -Math.min(over, p.parentElement.getBoundingClientRect().left - 8) + "px";
+  }
 });
 $("zkGroupPanel").addEventListener("click", (e) => {
   const b = e.target.closest("[data-group]");

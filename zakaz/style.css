@@ -171,4 +171,5 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
 /* узлы модели — как на «Складе» у hleb (стили кнопки — .wh-group-btn в ../uchet/style.css) */
 #zkGroupPanel { left: 0; right: auto; min-width: 220px; max-height: 70vh; overflow-y: auto; }
 .zk-stock-head { flex-wrap: wrap; }
+.zk-stock-head .wh-group-wrap { order: 0; flex: 0 1 auto; margin-top: 0; }   /* узлы — в одной строке с категорией (у hleb на телефоне — отдельной строкой) */
 .zk-stock-head .menu-wrap:has(.menu-panel.open) { z-index: 40; }   /* открытый список — поверх соседней кнопки */
