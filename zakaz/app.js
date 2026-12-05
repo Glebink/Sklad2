@@ -389,6 +389,8 @@ $("zkTabOrders").addEventListener("click", (e) => { e.preventDefault(); setMode(
 $("zkTabStock").addEventListener("click", (e) => { e.preventDefault(); setMode(true); });
 const STOCK_CATS = { scooter: "Самокаты", tool: "Инструменты", cons: "Расходники" };
 const STOCK_HIDDEN = ["cloth", "other"];
+// ремонтникам не показываем одежду, «Остальное» и расходники самокатов (болты, гайки, винты — kind "cons")
+function stockVisible(it) { const c = whCatOf(it); return !STOCK_HIDDEN.includes(c) && !(c === "scooter" && it.kind === "cons"); }
 if (!STOCK_CATS[stockFilter.cat] && stockFilter.cat !== "all") stockFilter = { cat: "all", model: "all" };   // был выбран скрытый раздел
 function stockTitle() {
   if (stockFilter.cat === "all") return "Все";
@@ -406,7 +408,7 @@ function renderStock() {
   $("zkStockClear").classList.toggle("show", !!q);
   const all = catalog.parts.some((it) => it.wh) ? catalog.parts.filter((it) => it.wh) : catalog.parts;   // только «Склад» (старый кэш — всё)
   const list = all.filter((it) => {
-    if (STOCK_HIDDEN.includes(whCatOf(it))) return false;   // одежда и «остальное» ремонтникам не показываем
+    if (!stockVisible(it)) return false;
     if (stockFilter.cat !== "all" && whCatOf(it) !== stockFilter.cat) return false;
     if (stockFilter.cat === "scooter" && stockFilter.model === "none" && modelsOf(it).length) return false;
     if (stockFilter.cat === "scooter" && !["all", "none"].includes(stockFilter.model) && !hasModel(it, stockFilter.model)) return false;
@@ -461,7 +463,7 @@ $("zkStockTitle").addEventListener("click", (e) => {
   if ($("zkStockPanel").classList.toggle("open")) {
     $("zkStockSub").hidden = stockFilter.cat !== "scooter";
     // число позиций в конце строки каждой категории
-    const all = (catalog.parts.some((it) => it.wh) ? catalog.parts.filter((it) => it.wh) : catalog.parts).filter((it) => !STOCK_HIDDEN.includes(whCatOf(it)));
+    const all = (catalog.parts.some((it) => it.wh) ? catalog.parts.filter((it) => it.wh) : catalog.parts).filter(stockVisible);
     $("zkStockPanel").querySelectorAll("[data-cat]").forEach((b) => {
       const cat = b.dataset.cat, model = b.dataset.model || "all";
       const n = all.filter((it) => cat === "all" || (whCatOf(it) === cat && (cat !== "scooter" || model === "all"
@@ -502,7 +504,7 @@ async function loadOrders() {
 async function loadCatalog() {
   const r = await Auth.withTimeout(sb().from("sklad_kv").select("value").eq("key", "potreblenie_catalog_v1").maybeSingle(), 15000);
   if (r.error || !r.data || !r.data.value || !Array.isArray(r.data.value.parts)) return;
-  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh })) };
+  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, kind: it.kind || "" })) };
   saveLocal(CATALOG_KEY, catalog);
   renderStock();   // «Склад» открыт — показать свежие остатки
 }
