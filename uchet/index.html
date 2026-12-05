@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612050718">
-<link rel="stylesheet" href="../auth.css?v=2612050718">
+<link rel="stylesheet" href="style.css?v=2612050727">
+<link rel="stylesheet" href="../auth.css?v=2612050727">
 </head>
 <body>
 
@@ -179,6 +179,11 @@
         <button class="util" data-cat="cloth" data-model="all">Одежда</button>
         <button class="util" data-cat="other" data-model="all">Остальное</button>
       </div>
+    </div>
+    <!-- ВАРИАНТ Б: узлы модели (пока только YGW 5.0, детали) — раскрывающейся кнопкой -->
+    <div class="menu-wrap wh-group-wrap" id="whGroupWrap" hidden>
+      <h2 class="section-title wh-title-btn wh-group-btn" id="whGroupBtn" role="button" tabindex="0" title="Узел">Все узлы</h2>
+      <div class="menu-panel list" id="whGroupPanel"></div>
     </div>
     <!-- у самокатов: «Детали | Расходники» (крепёж, наклейки); выбранное ещё раз — снять фильтр -->
     <div class="model-switch wh-kind" id="whKindSwitch" data-value="" hidden>
@@ -447,6 +452,10 @@
           <button type="button" class="ms-opt" data-model="cons">Расходник</button>
         </div>
       </div>
+    </div>
+    <div id="whEditGroupWrap" hidden>
+      <div class="field-label">Узел</div>
+      <select id="whEditGroup" class="wh-edit-group"></select>
     </div>
     <div class="field-label">Категория</div>
     <!-- категория — раскрывающейся кнопкой со стрелкой -->
@@ -748,22 +757,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612050718"></script>
+<script src="../auth.js?v=2612050727"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612050718"></script>
-<script src="js/search.js?v=2612050718"></script>
-<script src="js/consumption.js?v=2612050718"></script>
-<script src="js/tickets.js?v=2612050718"></script>
-<script src="js/warehouse.js?v=2612050718"></script>
-<script src="js/tabs.js?v=2612050718"></script>
-<script src="js/stock-import.js?v=2612050718"></script>
-<script src="js/onec.js?v=2612050718"></script>
-<script src="js/ui.js?v=2612050718"></script>
-<script src="js/sync.js?v=2612050718"></script>
-<script src="js/inventory.js?v=2612050718"></script>
-<script src="js/orders.js?v=2612050718"></script>
-<script src="js/accounts.js?v=2612050718"></script>
-<script src="js/start.js?v=2612050718"></script>
+<script src="js/core.js?v=2612050727"></script>
+<script src="js/search.js?v=2612050727"></script>
+<script src="js/consumption.js?v=2612050727"></script>
+<script src="js/tickets.js?v=2612050727"></script>
+<script src="js/warehouse.js?v=2612050727"></script>
+<script src="js/tabs.js?v=2612050727"></script>
+<script src="js/stock-import.js?v=2612050727"></script>
+<script src="js/onec.js?v=2612050727"></script>
+<script src="js/ui.js?v=2612050727"></script>
+<script src="js/sync.js?v=2612050727"></script>
+<script src="js/inventory.js?v=2612050727"></script>
+<script src="js/orders.js?v=2612050727"></script>
+<script src="js/accounts.js?v=2612050727"></script>
+<script src="js/start.js?v=2612050727"></script>
 
 </body>
 </html>

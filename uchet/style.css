@@ -1726,3 +1726,17 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
   transform: rotate(45deg); transition: transform .15s; }
 .wh-edit-cat-wrap:has(#whEditCat.open) .wh-edit-cat-btn::after { transform: rotate(-135deg); margin-top: 4px; }
 #whEditCat { left: 0; right: 0; min-width: 0; }
+/* ВАРИАНТ Б: узлы модели — раскрывающейся кнопкой со стрелкой */
+.wh-group-wrap[hidden] { display: none; }
+.wh-group-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.wh-group-btn::after { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; margin: -3px 0 0 2px; box-sizing: border-box;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); opacity: .7; }
+.wh-group-wrap #whGroupPanel { left: 0; right: auto; min-width: 220px; max-height: 70vh; overflow-y: auto; }
+.wh-edit-group { width: 100%; box-sizing: border-box; height: 40px; margin-bottom: 12px; padding: 0 10px; font: inherit; font-size: 15px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); }
+/* телефон: узлы — своей строкой под заголовком, над «Детали | Расходники» */
+@media (max-width: 899px) {
+  #viewWarehouse .section-head:has(.wh-group-wrap:not([hidden])) { flex-wrap: wrap; }
+  .wh-group-wrap { order: 9; flex: 1 0 100%; margin-top: 6px; }
+  .wh-group-wrap #whGroupPanel { left: 0; right: 0; min-width: 0; }
+}

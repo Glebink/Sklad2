@@ -383,6 +383,30 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "склад (вариант Б): узлы у деталей YGW 5.0"() {
+    const s = seededServer();
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.push(
+      { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", qty: 0, cat: "scooter", kind: "cons" },
+      { code: "164ZD50-01-0", name: "Внешняя водонепроницаемая станция", model: "YGW 5.0", qty: 0, cat: "scooter", group: "Контроллер" });
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 5.0"]'); await p.waitForTimeout(150);
+    eq(await p.isVisible("#whGroupBtn"), true, "у 5.0 — кнопка узлов");
+    const names = () => p.$$eval("#wh-body-parts tr[data-index] .main-name", (a) => a.map((x) => x.textContent));
+    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Контроллер"]'); await p.waitForTimeout(100);
+    eq(await names(), ["Внешняя водонепроницаемая станция"], "узел «Контроллер»");
+    eq(await p.textContent("#whGroupBtn"), "Контроллер", "название узла на кнопке");
+    await p.click('#whKindSwitch [data-model="cons"]'); await p.waitForTimeout(100);
+    eq(await p.isVisible("#whGroupBtn"), false, "у расходников узлов нет");
+    await p.click('#whKindSwitch [data-model="cons"]'); await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="none"]'); await p.waitForTimeout(100);
+    eq(await names(), ["Мотор-колесо"], "без узла");
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
+    await p.selectOption("#whEditGroup", "Мотор"); await p.click("#whEditSave"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").group), "Мотор", "узел в окне правки");
+    await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 4.0"]'); await p.waitForTimeout(100);
+    eq(await p.isVisible("#whGroupBtn"), false, "у 4.0 узлов пока нет");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "подсказки: совпадение по коду выше совпадений по названию"() {
     const s = seededServer();
     // много деталей 9Bot с годами «21-25» в названии — запрос «25.21» совпадает с ними по словам

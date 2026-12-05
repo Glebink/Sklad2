@@ -28,13 +28,20 @@ const WH_FILTER_KEY = "sklad2_wh_filter_v2";
 let whFilter = (function () {
   try {
     const f = JSON.parse(localStorage.getItem(WH_FILTER_KEY) || "null");
-    if (f && (f.cat === "all" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all", kind: f.kind || "" };
+    if (f && (f.cat === "all" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all", kind: f.kind || "", group: f.group || "" };
   } catch (e) {}
   return { cat: "scooter", model: "all" };
 })();
 function saveWhFilter() {
   try { localStorage.setItem(WH_FILTER_KEY, JSON.stringify(whFilter)); } catch (e) {}
 }
+// ВАРИАНТ Б: узлы модели (как в 1С). Поле group у позиции; пока узлы только у YGW 5.0, у деталей.
+const WH_GROUPS = {
+  "YGW 5.0": ["Батарейный отсек", "Держатель телефона", "Заднее крыло", "Зарядное устройство", "Контроллер", "Мотор",
+              "Номерной знак", "Подножка", "Рама", "Стойка", "Ступица"]
+};
+function whGroupsFor(model) { return WH_GROUPS[model] || null; }
+function whGroupOn() { return whFilter.cat === "scooter" && !!whGroupsFor(whFilter.model) && whFilter.kind !== "cons"; }
 // У самокатов: «Детали» / «Расходники» (поле kind = "cons" ставится вручную в окне правки; нет — деталь)
 function whKindOf(item) { return item.kind === "cons" ? "cons" : "parts"; }
 // позиция в категории (и модели самоката) — для счётчиков списка категорий, без «Детали | Расходники»
@@ -48,6 +55,8 @@ function whMatches(item) {
   if (whFilter.cat === "all") return true;
   if (whCatOf(item) !== whFilter.cat) return false;
   if (whFilter.cat === "scooter" && whFilter.kind && whKindOf(item) !== whFilter.kind) return false;
+  // выбран узел — только детали этого узла (расходников в узлах нет)
+  if (whGroupOn() && whFilter.group && (whKindOf(item) === "cons" || (whFilter.group === "none" ? !!item.group : item.group !== whFilter.group))) return false;
   if (whFilter.cat !== "scooter" || whFilter.model === "all") return true;
   if (whFilter.model === "none") return modelsOf(item).length === 0;
   return hasModel(item, whFilter.model);
@@ -108,6 +117,17 @@ function renderWarehouseAll() {
   whAfterRender();
   if (typeof applyWhSearch === "function") applyWhSearch();
 }
+// окно правки: узел — у деталей самоката, если у его модели есть узлы (вариант Б)
+function whEditGroupFill(cur) {
+  const models = getModelsSwitch(document.getElementById("whEditModel"));
+  const groups = [...new Set(models.flatMap((m) => whGroupsFor(m) || []))];
+  const sel = document.getElementById("whEditGroup");
+  const keep = cur !== undefined ? cur : sel.value;
+  sel.innerHTML = `<option value="">— без узла —</option>` + groups.map((g) => `<option${g === keep ? " selected" : ""}>${escapeHtml(g)}</option>`).join("");
+  document.getElementById("whEditGroupWrap").hidden = !groups.length || getModelSwitch(document.getElementById("whEditCat")) !== "scooter"
+    || getModelSwitch(document.getElementById("whEditKind")) === "cons";
+}
+["whEditModel", "whEditKind"].forEach((id) => document.getElementById(id).addEventListener("click", () => setTimeout(() => whEditGroupFill(), 0)));
 // окно правки: категория — раскрывающимся списком; «Деталь / Расходник» — под моделью, только у «Самокатов»
 function setWhEditCat(cat) {
   const el = document.getElementById("whEditCat");
@@ -123,6 +143,7 @@ document.getElementById("whEditCat").addEventListener("click", (e) => {
   e.stopPropagation();
   setWhEditCat(b.dataset.model);
   document.getElementById("whEditCat").classList.remove("open");
+  whEditGroupFill();
 });
 document.getElementById("whEditOverlay").addEventListener("click", (e) => { if (!e.target.closest(".wh-edit-cat-wrap")) document.getElementById("whEditCat").classList.remove("open"); });
 // «Детали | Расходники» — только у самокатов; нажатие на выбранную снимает выбор (снова всё)
@@ -134,7 +155,34 @@ document.getElementById("whKindSwitch").addEventListener("click", (e) => {
   saveWhFilter();
   renderWarehouseAll();
 }, true);
+// кнопка узлов: список узлов модели с числом деталей
+function renderWhGroupPanel() {
+  const groups = whGroupsFor(whFilter.model) || [];
+  const base = warehouse.parts.filter((it) => whCatOf(it) === "scooter" && hasModel(it, whFilter.model) && whKindOf(it) !== "cons");
+  const n = (g) => base.filter((it) => g === "" ? true : g === "none" ? !it.group : it.group === g).length;
+  const btn = (g, t) => `<button class="util${whFilter.group === g ? " primary" : ""}" data-group="${escapeHtml(g)}">${escapeHtml(t)}<span class="cat-n">${n(g)}</span></button>`;
+  document.getElementById("whGroupPanel").innerHTML = btn("", "Все узлы") + groups.map((g) => btn(g, g)).join("") + btn("none", "Без узла");
+}
+document.getElementById("whGroupBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const p = document.getElementById("whGroupPanel");
+  if (!p.classList.contains("open")) renderWhGroupPanel();
+  p.classList.toggle("open");
+});
+document.getElementById("whGroupPanel").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-group]");
+  if (!b) return;
+  e.stopPropagation();
+  whFilter.group = b.dataset.group;
+  saveWhFilter();
+  document.getElementById("whGroupPanel").classList.remove("open");
+  renderWarehouseAll();
+});
+document.addEventListener("click", (e) => { if (!e.target.closest(".wh-group-wrap")) document.getElementById("whGroupPanel").classList.remove("open"); });
 function updateWhFilterUI() {
+  const gw = document.getElementById("whGroupWrap");
+  gw.hidden = !whGroupOn();
+  document.getElementById("whGroupBtn").textContent = !whFilter.group ? "Все узлы" : whFilter.group === "none" ? "Без узла" : whFilter.group;
   const ks = document.getElementById("whKindSwitch");
   ks.hidden = whFilter.cat !== "scooter";
   setModelSwitch(ks, whFilter.kind || "");
@@ -163,7 +211,7 @@ document.querySelectorAll("#whFilterPanel [data-cat]").forEach((btn) => {
       sub.hidden = !sub.hidden;
       return;
     }
-    whFilter = { cat: btn.dataset.cat, model: btn.dataset.model, kind: btn.dataset.cat === "scooter" ? whFilter.kind || "" : "" };
+    whFilter = { cat: btn.dataset.cat, model: btn.dataset.model, kind: btn.dataset.cat === "scooter" ? whFilter.kind || "" : "", group: "" };
     saveWhFilter();
     document.getElementById("whFilterPanel").classList.remove("open");
     renderWarehouseAll();      // только перерисовка, без синхронизации
@@ -382,6 +430,7 @@ function openWhEdit(section, index) {
   setModelsSwitch(document.getElementById("whEditModel"), modelsOf(item));
   setModelSwitch(document.getElementById("whEditKind"), whKindOf(item));
   setWhEditCat(whCatOf(item));
+  whEditGroupFill(item.group || "");
   document.getElementById("whEditCat").classList.remove("open");
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
@@ -436,6 +485,8 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   const cat = getModelSwitch(document.getElementById("whEditCat"));
   if (WH_CATS[cat]) newItem.cat = cat;
   if (getModelSwitch(document.getElementById("whEditKind")) === "cons" && whCatOf(newItem) === "scooter") newItem.kind = "cons"; else delete newItem.kind;
+  const grp = document.getElementById("whEditGroupWrap").hidden ? "" : document.getElementById("whEditGroup").value;
+  if (grp) newItem.group = grp; else delete newItem.group;
   const wasPicked = selectedWH[section].has(oldKey);
   warehouse[section][index] = newItem;
   selectedWH[section].delete(oldKey);
