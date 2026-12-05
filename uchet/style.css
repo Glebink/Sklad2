@@ -1754,4 +1754,6 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
   #viewWarehouse .section-head:has(.wh-group-wrap:not([hidden])) { flex-wrap: wrap; }
   .wh-group-wrap { order: 9; flex: 1 0 100%; margin-top: 6px; }
   .wh-group-wrap #whGroupPanel { left: 0; right: auto; min-width: 240px; max-width: calc(100vw - 32px); }   /* шире кнопки «Узлы» */
+  #whGroupBtn { display: flex; box-sizing: border-box; min-width: var(--wh-title-w, 0px); }   /* «Узлы» не уже кнопки категорий (ширину ставит warehouse.js) */
+  #whGroupBtn::after { margin-left: auto; }   /* стрелка — у правого края */
 }

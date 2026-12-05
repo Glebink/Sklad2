@@ -284,6 +284,11 @@ function updateWhFilterUI() {
     b.classList.toggle("primary", b.dataset.model ? on : b.dataset.cat === whFilter.cat);
   });
 }
+// телефон: кнопка «Узлы» шириной не меньше кнопки категорий над ней (CSS берёт --wh-title-w)
+if (window.ResizeObserver) new ResizeObserver(() => {
+  const w = document.getElementById("whTitle").offsetWidth;
+  if (w) document.getElementById("whGroupBtn").style.setProperty("--wh-title-w", w + "px");
+}).observe(document.getElementById("whTitle"));
 document.getElementById("whTitle").addEventListener("click", (e) => {
   e.stopPropagation();
   document.getElementById("whGroupPanel").classList.remove("open");   // список узлов закрываем

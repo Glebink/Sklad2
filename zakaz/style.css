@@ -173,3 +173,10 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
 .zk-stock-head { flex-wrap: wrap; }
 .zk-stock-head .wh-group-wrap { order: 0; flex: 0 1 auto; margin-top: 0; }   /* узлы — в одной строке с категорией (у hleb на телефоне — отдельной строкой) */
 .zk-stock-head .menu-wrap:has(.menu-panel.open) { z-index: 40; }   /* открытый список — поверх соседней кнопки */
+/* категория и узлы — две равные кнопки на всю ширину: слева категория, справа узлы; длинное название — с многоточием */
+.zk-stock-head:has(#zkGroupWrap:not([hidden])) { flex-wrap: nowrap; }
+.zk-stock-head:has(#zkGroupWrap:not([hidden])) > .menu-wrap { flex: 1 1 0; min-width: 0; }
+.zk-stock-head:has(#zkGroupWrap:not([hidden])) .wh-title-btn { display: block; position: relative; box-sizing: border-box; width: 100%; padding-right: 26px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-stock-head:has(#zkGroupWrap:not([hidden])) .wh-title-btn::after { position: absolute; right: 11px; top: 50%; margin: -6px 0 0; }
+.zk-stock-head:has(#zkGroupWrap:not([hidden])) .menu-wrap:has(.menu-panel.open) .wh-title-btn::after { transform: rotate(-135deg); margin-top: -2px; }
