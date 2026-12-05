@@ -416,7 +416,7 @@ function renderStock() {
     if (stockFilter.cat !== "all" && whCatOf(it) !== stockFilter.cat) return false;
     if (stockFilter.cat === "scooter" && stockFilter.model === "none" && modelsOf(it).length) return false;
     if (stockFilter.cat === "scooter" && !["all", "none"].includes(stockFilter.model) && !hasModel(it, stockFilter.model)) return false;
-    if (stockGroupOn() && stockFilter.group && (stockFilter.group === "none" ? !!it.group : it.group !== stockFilter.group)) return false;
+    if (stockGroupOn() && stockFilter.group && (stockFilter.group === "none" ? !!groupOf(it, stockFilter.model) : groupOf(it, stockFilter.model) !== stockFilter.group)) return false;
     return !q || nameMatchesQuery(it.name, q) || (it.code && it.code.toLowerCase().includes(q)) || keysMatchQuery(it, q);
   }).sort((a, b) => {
     // «Остаток» в заголовке: по убыванию → по возрастанию → по названию (без остатка — в конце)
@@ -498,7 +498,7 @@ $("zkGroupBtn").addEventListener("click", (e) => {
   const p = $("zkGroupPanel");
   if (!p.classList.contains("open")) {
     const base = catalog.parts.filter((it) => (it.wh || !catalog.parts.some((x) => x.wh)) && stockVisible(it) && whCatOf(it) === "scooter" && hasModel(it, stockFilter.model));
-    const n = (g) => base.filter((it) => !g || (g === "none" ? !it.group : it.group === g)).length;
+    const n = (g) => base.filter((it) => !g || (g === "none" ? !groupOf(it, stockFilter.model) : groupOf(it, stockFilter.model) === g)).length;
     const btn = (g, t) => `<button class="util${(stockFilter.group || "") === g ? " primary" : ""}" data-group="${esc(g)}">${esc(t)}<span class="cat-n">${n(g)}</span></button>`;
     p.innerHTML = btn("", "Все узлы") + whGroupsFor(stockFilter.model).map((g) => btn(g, g)).join("") + (n("none") ? btn("none", "Без узла") : "");
   }
@@ -532,7 +532,7 @@ async function loadOrders() {
 async function loadCatalog() {
   const r = await Auth.withTimeout(sb().from("sklad_kv").select("value").eq("key", "potreblenie_catalog_v1").maybeSingle(), 15000);
   if (r.error || !r.data || !r.data.value || !Array.isArray(r.data.value.parts)) return;
-  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, group: it.group || "" })) };
+  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, groups: it.groups || {} })) };
   saveLocal(CATALOG_KEY, catalog);
   renderStock();   // «Склад» открыт — показать свежие остатки
 }

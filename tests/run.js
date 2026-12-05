@@ -359,11 +359,12 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
-  async "склад (вариант Б): узлы у YGW 5.0"() {
+  async "склад (вариант Б): узлы у моделей, у позиции — свой узел в каждой модели"() {
     const s = seededServer();
     s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.push(
       { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", qty: 0, cat: "scooter", kind: "cons" },
-      { code: "164ZD50-01-0", name: "Внешняя водонепроницаемая станция", model: "YGW 5.0", qty: 0, cat: "scooter", group: "Контроллер" });
+      { code: "164ZD50-01-0", name: "Внешняя водонепроницаемая станция", model: "YGW 5.0", qty: 0, cat: "scooter", groups: { "YGW 5.0": "Контроллер" } },
+      { code: "817YX12-01-0", name: "Гайка M12", model: "YGW 5.0", model2: "YGW 4.0", qty: 0, cat: "scooter", groups: { "YGW 5.0": "Ступица", "YGW 4.0": "Мотор" } });
     const d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 5.0"]'); await p.waitForTimeout(150);
     eq(await p.isVisible("#whGroupBtn"), true, "у 5.0 — кнопка узлов");
@@ -377,10 +378,17 @@ const tests = {
     await p.click('#whGroupPanel [data-group="none"]'); await p.waitForTimeout(100);
     eq(await names(), ["Мотор-колесо", "Винт M4x11"], "без узла (пока такие есть)");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
-    await p.selectOption("#whEditGroup", "Мотор"); await p.click("#whEditSave"); await p.waitForTimeout(150);
-    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").group), "Мотор", "узел в окне правки");
+    eq(await p.$$eval("#whEditGroups select", (a) => a.length), 1, "у позиции одной модели — один выбор узла");
+    await p.selectOption('#whEditGroups select[data-model="YGW 5.0"]', "Мотор"); await p.click("#whEditSave"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").groups), { "YGW 5.0": "Мотор" }, "узел в окне правки");
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "817YX12-01-0")));
+    eq(await p.$$eval("#whEditGroups select", (a) => a.map((x) => x.dataset.model + ":" + x.value)), ["YGW 4.0:Мотор", "YGW 5.0:Ступица"], "у общей позиции — узел для каждой модели");
+    await p.selectOption('#whEditGroups select[data-model="YGW 4.0"]', "Метизы"); await p.click("#whEditSave"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "817YX12-01-0").groups), { "YGW 5.0": "Ступица", "YGW 4.0": "Метизы" }, "узлы двух моделей сохранены");
     await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 4.0"]'); await p.waitForTimeout(100);
-    eq(await p.isVisible("#whGroupBtn"), false, "у 4.0 узлов пока нет");
+    eq(await p.isVisible("#whGroupBtn"), true, "у 4.0 — свои узлы");
+    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Метизы"]'); await p.waitForTimeout(100);
+    eq(await names(), ["Гайка M12"], "в 4.0 позиция — в своём узле");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
@@ -651,7 +659,7 @@ const tests = {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true }))
       .concat([{ code: "999", name: "Только в 1С", ocqty: 3 }, { code: "234JY35-01-0-02", name: "Обод заднего колеса", model: "YGW 5.0", ocqty: 466, wh: true },
-        { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", cat: "scooter", kind: "cons", ocqty: 1650, wh: true }]).map((x) => x.code === "333" ? { ...x, group: "Мотор" } : x), consumables: [] });
+        { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", cat: "scooter", kind: "cons", ocqty: 1650, wh: true }]).map((x) => x.code === "333" ? { ...x, groups: { "YGW 5.0": "Мотор" } } : x), consumables: [] });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
     await p.waitForTimeout(300);
     await p.tap("#zkTabStock"); await p.waitForTimeout(200);

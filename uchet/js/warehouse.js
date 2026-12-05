@@ -50,7 +50,7 @@ function whMatches(item) {
   if (whFilter.cat === "all") return true;
   if (whCatOf(item) !== whFilter.cat) return false;
   // выбран узел — только детали этого узла (расходников в узлах нет)
-  if (whGroupOn() && whFilter.group && (whFilter.group === "none" ? !!item.group : item.group !== whFilter.group)) return false;
+  if (whGroupOn() && whFilter.group && (whFilter.group === "none" ? !!groupOf(item, whFilter.model) : groupOf(item, whFilter.model) !== whFilter.group)) return false;
   if (whFilter.cat !== "scooter" || whFilter.model === "all") return true;
   if (whFilter.model === "none") return modelsOf(item).length === 0;
   return hasModel(item, whFilter.model);
@@ -112,13 +112,16 @@ function renderWarehouseAll() {
   if (typeof applyWhSearch === "function") applyWhSearch();
 }
 // окно правки: узел — у деталей самоката, если у его модели есть узлы (вариант Б)
+// узел — отдельно для каждой модели позиции, у которой есть узлы
 function whEditGroupFill(cur) {
-  const models = getModelsSwitch(document.getElementById("whEditModel"));
-  const groups = [...new Set(models.flatMap((m) => whGroupsFor(m) || []))];
-  const sel = document.getElementById("whEditGroup");
-  const keep = cur !== undefined ? cur : sel.value;
-  sel.innerHTML = `<option value="">— без узла —</option>` + groups.map((g) => `<option${g === keep ? " selected" : ""}>${escapeHtml(g)}</option>`).join("");
-  document.getElementById("whEditGroupWrap").hidden = !groups.length || getModelSwitch(document.getElementById("whEditCat")) !== "scooter";
+  const box = document.getElementById("whEditGroups");
+  const keep = cur || {};
+  if (!cur) box.querySelectorAll("select[data-model]").forEach((s) => { keep[s.dataset.model] = s.value; });
+  const models = getModelsSwitch(document.getElementById("whEditModel")).filter((m) => whGroupsFor(m));
+  box.innerHTML = models.map((m) => `<div class="field-label">Узел${models.length > 1 ? " " + escapeHtml(m.replace(/^YGW /, "")) : ""}</div>` +
+    `<select class="wh-edit-group" data-model="${escapeHtml(m)}"><option value="">— без узла —</option>` +
+    whGroupsFor(m).map((g) => `<option${g === keep[m] ? " selected" : ""}>${escapeHtml(g)}</option>`).join("") + `</select>`).join("");
+  document.getElementById("whEditGroupWrap").hidden = !models.length || getModelSwitch(document.getElementById("whEditCat")) !== "scooter";
 }
 ["whEditModel"].forEach((id) => document.getElementById(id).addEventListener("click", () => setTimeout(() => whEditGroupFill(), 0)));
 // окно правки: категория — раскрывающимся списком; «Деталь / Расходник» — под моделью, только у «Самокатов»
@@ -142,7 +145,7 @@ document.getElementById("whEditOverlay").addEventListener("click", (e) => { if (
 function renderWhGroupPanel() {
   const groups = whGroupsFor(whFilter.model) || [];
   const base = warehouse.parts.filter((it) => whCatOf(it) === "scooter" && hasModel(it, whFilter.model));
-  const n = (g) => base.filter((it) => g === "" ? true : g === "none" ? !it.group : it.group === g).length;
+  const n = (g) => base.filter((it) => g === "" ? true : g === "none" ? !groupOf(it, whFilter.model) : groupOf(it, whFilter.model) === g).length;
   const btn = (g, t) => `<button class="util${whFilter.group === g ? " primary" : ""}" data-group="${escapeHtml(g)}">${escapeHtml(t)}<span class="cat-n">${n(g)}</span></button>`;
   // «Без узла» — только если такие есть (новые позиции, ещё не разнесённые)
   document.getElementById("whGroupPanel").innerHTML = btn("", "Все узлы") + groups.map((g) => btn(g, g)).join("") + (n("none") || whFilter.group === "none" ? btn("none", "Без узла") : "");
@@ -410,7 +413,7 @@ function openWhEdit(section, index) {
   document.getElementById("whEditQty").value = item.qty || 0;
   setModelsSwitch(document.getElementById("whEditModel"), modelsOf(item));
   setWhEditCat(whCatOf(item));
-  whEditGroupFill(item.group || "");
+  whEditGroupFill(Object.assign({}, item.groups));
   document.getElementById("whEditCat").classList.remove("open");
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
@@ -464,8 +467,11 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   }
   const cat = getModelSwitch(document.getElementById("whEditCat"));
   if (WH_CATS[cat]) newItem.cat = cat;
-  const grp = document.getElementById("whEditGroupWrap").hidden ? "" : document.getElementById("whEditGroup").value;
-  if (grp) newItem.group = grp; else delete newItem.group;
+  const groups = {};
+  if (!document.getElementById("whEditGroupWrap").hidden)
+    document.querySelectorAll("#whEditGroups select[data-model]").forEach((s) => { if (s.value) groups[s.dataset.model] = s.value; });
+  if (Object.keys(groups).length) newItem.groups = groups; else delete newItem.groups;
+  delete newItem.group;
   const wasPicked = selectedWH[section].has(oldKey);
   warehouse[section][index] = newItem;
   selectedWH[section].delete(oldKey);
