@@ -38,7 +38,7 @@ function saveWhFilter() {
 // ВАРИАНТ Б: узлы модели (как в 1С). Поле group у позиции; пока узлы только у YGW 5.0, у деталей.
 const WH_GROUPS = {
   "YGW 5.0": ["Батарейный отсек", "Держатель телефона", "Заднее крыло", "Зарядное устройство", "Контроллер", "Мотор",
-              "Номерной знак", "Подножка", "Рама", "Стойка", "Ступица"]
+              "Номерной знак", "Подножка", "Рама", "Стойка", "Ступица", "Остальное"]
 };
 function whGroupsFor(model) { return WH_GROUPS[model] || null; }
 function whGroupOn() { return whFilter.cat === "scooter" && !!whGroupsFor(whFilter.model); }
@@ -149,7 +149,8 @@ function renderWhGroupPanel() {
   const base = warehouse.parts.filter((it) => whCatOf(it) === "scooter" && hasModel(it, whFilter.model));
   const n = (g) => base.filter((it) => g === "" ? true : g === "none" ? !it.group : it.group === g).length;
   const btn = (g, t) => `<button class="util${whFilter.group === g ? " primary" : ""}" data-group="${escapeHtml(g)}">${escapeHtml(t)}<span class="cat-n">${n(g)}</span></button>`;
-  document.getElementById("whGroupPanel").innerHTML = btn("", "Все узлы") + groups.map((g) => btn(g, g)).join("") + btn("none", "Без узла");
+  // «Без узла» — только если такие есть (новые позиции, ещё не разнесённые)
+  document.getElementById("whGroupPanel").innerHTML = btn("", "Все узлы") + groups.map((g) => btn(g, g)).join("") + (n("none") || whFilter.group === "none" ? btn("none", "Без узла") : "");
 }
 document.getElementById("whGroupBtn").addEventListener("click", (e) => {
   e.stopPropagation();

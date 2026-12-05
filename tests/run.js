@@ -372,8 +372,10 @@ const tests = {
     eq(await names(), ["Внешняя водонепроницаемая станция"], "узел «Контроллер»");
     eq(await p.textContent("#whGroupBtn"), "Контроллер", "название узла на кнопке");
     eq(await p.$$eval("#whKindSwitch", (a) => a.length), 0, "«Детали | Расходники» в варианте Б нет");
-    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="none"]'); await p.waitForTimeout(100);
-    eq(await names(), ["Мотор-колесо", "Винт M4x11"], "без узла");
+    await p.click("#whGroupBtn"); await p.waitForTimeout(100);
+    eq(await p.$$eval('#whGroupPanel [data-group="Остальное"]', (a) => a.length), 1, "есть узел «Остальное»");
+    await p.click('#whGroupPanel [data-group="none"]'); await p.waitForTimeout(100);
+    eq(await names(), ["Мотор-колесо", "Винт M4x11"], "без узла (пока такие есть)");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
     await p.selectOption("#whEditGroup", "Мотор"); await p.click("#whEditSave"); await p.waitForTimeout(150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").group), "Мотор", "узел в окне правки");
