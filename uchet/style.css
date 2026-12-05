@@ -1707,3 +1707,7 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
   .wh-kind .ms-opt { flex: 1 1 0; font-size: 13px; }
 }
 #whEditKind .ms-opt { flex: 1 1 0; }
+/* число позиций в конце строки списка категорий */
+.menu-panel.list button .cat-n { margin-left: auto; padding-left: 12px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.menu-panel.list button.primary .cat-n { color: inherit; opacity: .85; }
+.menu-panel.list button .wh-caret + .cat-n { margin-left: auto; }

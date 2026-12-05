@@ -459,6 +459,15 @@ document.getElementById("ocTitle").addEventListener("click", (e) => {
   e.stopPropagation();
   const open = document.getElementById("ocFilterPanel").classList.toggle("open");
   if (open) document.getElementById("ocScooterSub").hidden = ocFilter.cat !== "scooter";
+  if (open) {
+    rebuildCrossIndexes();
+    fillCatCounts(document.getElementById("ocFilterPanel"), (cat, model) => onec.parts.filter((it) => {   // без «Остаток <»
+      if (cat === "nowh") return !(it.code && warehouseInfoFor(it.code, it.name));
+      if (cat !== "all" && ocCatOf(it) !== cat) return false;
+      if (cat !== "scooter" || model === "all") return true;
+      return model === "none" ? ocModelsOf(it).length === 0 : ocModelsOf(it).indexOf(model) !== -1;
+    }).length);
+  }
 });
 document.querySelectorAll("#ocFilterPanel [data-cat]").forEach((btn) => {
   btn.addEventListener("click", (e) => {

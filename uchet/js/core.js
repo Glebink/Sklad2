@@ -130,6 +130,16 @@ function formatCodeDisplay(code) {
 // Пока открыто окно, страница под ним не прокручивается (на iPhone прокрутка длинного окна
 // уезжала на фон, а само окно стояло на месте).
 function syncModalLock() { document.documentElement.classList.toggle("modal-lock", !!document.querySelector(".modal-overlay.open")); }
+// Счётчики в списке категорий: в конце каждой кнопки [data-cat] — число позиций (count(cat, model));
+// у «Самокаты ▸» (data-model="") — все самокаты.
+function fillCatCounts(panel, count) {
+  if (!panel) return;
+  panel.querySelectorAll("[data-cat]").forEach((b) => {
+    let n = b.querySelector(".cat-n");
+    if (!n) { n = document.createElement("span"); n.className = "cat-n"; b.appendChild(n); }
+    n.textContent = count(b.dataset.cat, b.dataset.model || "all");
+  });
+}
 function openModal(idOrEl) {
   const el = typeof idOrEl === "string" ? document.getElementById(idOrEl) : idOrEl;
   if (el) el.classList.add("open");

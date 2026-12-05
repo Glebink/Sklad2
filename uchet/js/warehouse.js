@@ -37,6 +37,13 @@ function saveWhFilter() {
 }
 // У самокатов: «Детали» / «Расходники» (поле kind = "cons" ставится вручную в окне правки; нет — деталь)
 function whKindOf(item) { return item.kind === "cons" ? "cons" : "parts"; }
+// позиция в категории (и модели самоката) — для счётчиков списка категорий, без «Детали | Расходники»
+function whInCat(item, cat, model) {
+  if (cat === "all") return true;
+  if (whCatOf(item) !== cat) return false;
+  if (cat !== "scooter" || model === "all") return true;
+  return model === "none" ? modelsOf(item).length === 0 : hasModel(item, model);
+}
 function whMatches(item) {
   if (whFilter.cat === "all") return true;
   if (whCatOf(item) !== whFilter.cat) return false;
@@ -133,6 +140,7 @@ document.getElementById("whTitle").addEventListener("click", (e) => {
   const panel = document.getElementById("whFilterPanel");
   const open = panel.classList.toggle("open");
   if (open) document.getElementById("whScooterSub").hidden = whFilter.cat !== "scooter";
+  if (open) fillCatCounts(panel, (cat, model) => warehouse.parts.filter((it) => whInCat(it, cat, model)).length);
 });
 document.querySelectorAll("#whFilterPanel [data-cat]").forEach((btn) => {
   btn.addEventListener("click", (e) => {

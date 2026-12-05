@@ -458,7 +458,19 @@ document.addEventListener("click", (e) => {
 });
 $("zkStockTitle").addEventListener("click", (e) => {
   e.stopPropagation();
-  if ($("zkStockPanel").classList.toggle("open")) $("zkStockSub").hidden = stockFilter.cat !== "scooter";
+  if ($("zkStockPanel").classList.toggle("open")) {
+    $("zkStockSub").hidden = stockFilter.cat !== "scooter";
+    // число позиций в конце строки каждой категории
+    const all = (catalog.parts.some((it) => it.wh) ? catalog.parts.filter((it) => it.wh) : catalog.parts).filter((it) => !STOCK_HIDDEN.includes(whCatOf(it)));
+    $("zkStockPanel").querySelectorAll("[data-cat]").forEach((b) => {
+      const cat = b.dataset.cat, model = b.dataset.model || "all";
+      const n = all.filter((it) => cat === "all" || (whCatOf(it) === cat && (cat !== "scooter" || model === "all"
+        || (model === "none" ? !modelsOf(it).length : hasModel(it, model))))).length;
+      let el = b.querySelector(".cat-n");
+      if (!el) { el = document.createElement("span"); el.className = "cat-n"; b.appendChild(el); }
+      el.textContent = n;
+    });
+  }
 });
 $("zkStockPanel").addEventListener("click", (e) => {
   const b = e.target.closest("[data-cat]");

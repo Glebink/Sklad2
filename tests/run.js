@@ -366,6 +366,9 @@ const tests = {
     await p.click("#tabWarehouseBtn"); await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="all"]'); await p.waitForTimeout(150);
     const names = () => p.$$eval("#wh-body-parts tr[data-index] .main-name", (a) => a.map((x) => x.textContent));
     eq(await names(), ["Мотор-колесо", "Винт M4x11"], "самокаты — всё");
+    await p.click("#whTitle"); await p.waitForTimeout(100);
+    eq(await p.$$eval("#whFilterPanel [data-cat] .cat-n", (a) => a.map((x) => x.textContent)), ["5", "2", "2", "0", "2", "0", "0", "1", "1", "1", "0"], "счётчики в списке категорий");
+    await p.click("#whTitle");
     await p.click('#whKindSwitch [data-model="cons"]'); await p.waitForTimeout(100);
     eq(await names(), ["Винт M4x11"], "расходники");
     await p.click('#whKindSwitch [data-model="parts"]'); await p.waitForTimeout(100);
