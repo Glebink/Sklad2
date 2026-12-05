@@ -8,7 +8,7 @@
     --ok: #2E9E4F; --ok-ink: #14602B; --warn: #E0A800; --bad: #D64535; --bad-ink: #8C1D18;
     --hl-1: #FFF1C2; --hl-2: #FFE69A; --hl-3: #FFD7A0;
     --solid-fg: #FFFFFF; --overlay: rgba(22, 26, 34, .45);
-    --danger: #D64535; --border: var(--line); --row-alt: var(--surface-2);
+    --danger: #D64535; --border: var(--line); --row-alt: var(--surface-2); --suggest-bg: #FFFFFF; --suggest-hover: var(--surface-2);
     --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --mono: 'IBM Plex Mono', ui-monospace, monospace;
     color-scheme: light;
@@ -24,7 +24,7 @@
       --ok: #3DB866; --ok-ink: #8EE0A9; --warn: #E8B413; --bad: #F0614F; --bad-ink: #FFB4AD;
       --hl-1: #433512; --hl-2: #5A4818; --hl-3: #5C3A14;
       --solid-fg: #0E1424; --overlay: rgba(0, 0, 0, .6);
-      --danger: #F0614F;
+      --danger: #F0614F; --suggest-bg: #2A313E; --suggest-hover: #353D4C;   /* подсказки светлее фона, чтобы не сливались */
       color-scheme: dark;
     }
   }
@@ -361,8 +361,8 @@
   .suggest-box {
     position: absolute;
     top: 100%; left: 12px; right: 12px;
-    background:var(--surface);
-    border:1px solid var(--border);
+    background:var(--suggest-bg);
+    border:1px solid var(--line-strong);
     border-radius:8px;
     margin-top: 4px;
     max-height: 220px;
@@ -379,7 +379,7 @@
     border-bottom:1px solid var(--line);
   }
   .suggest-item:last-child { border-bottom:none; }
-  .suggest-item:active, .suggest-item:hover { background:var(--surface-2); }
+  .suggest-item:active, .suggest-item:hover { background:var(--suggest-hover); }
   .suggest-item .code { font-family: monospace; font-size: 12px; color:var(--muted); }
   /* Версия модели в конце строки подсказки — просто серый текст, без
      рамок и подложки. */

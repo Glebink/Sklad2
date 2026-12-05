@@ -40,7 +40,7 @@ function matchRank(item, q) {
   if (keysMatchQuery(item, q)) return 3;
   return -1;
 }
-function searchStore(store, query) {
+function searchStore(store, query, qtyOf) {   // qtyOf(r) — остаток: нулевые уходят в конец подсказок
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const results = [];
@@ -55,10 +55,11 @@ function searchStore(store, query) {
     }
   });
   // Порядок в подсказках: сначала совпадения по коду, потом по названию, потом по ключевым словам; внутри — YGW 4.0 → YGW 5.0 → 9Bot →
-  // остальные (без серии), дальше — как в списке. Показываются первые 12.
+  // остальные (без серии), дальше — как в списке. Позиции с нулевым остатком (qtyOf) — в самом конце. Показываются первые 12.
   const rank = (m) => { const i = SUGGEST_MODEL_ORDER.indexOf(String(m || "").trim()); return i === -1 ? SUGGEST_MODEL_ORDER.length : i; };
-  return results.map((r, i) => ({ r, i }))
-    .sort((a, b) => (a.r.match - b.r.match) || (rank(a.r.model) - rank(b.r.model)) || (a.i - b.i))
+  const zero = (r) => { if (!qtyOf) return 0; const q = qtyOf(r); return q !== undefined && q !== null && Number(q) <= 0 ? 1 : 0; };
+  return results.map((r, i) => ({ r, i, z: zero(r) }))
+    .sort((a, b) => (a.z - b.z) || (a.r.match - b.r.match) || (rank(a.r.model) - rank(b.r.model)) || (a.i - b.i))
     .map((x) => x.r).slice(0, 12);
 }
 const SUGGEST_MODEL_ORDER = ["YGW 4.0", "YGW 5.0", "9Bot"];

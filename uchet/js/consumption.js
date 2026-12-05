@@ -321,22 +321,23 @@ document.getElementById("confirmYes").addEventListener("click", () => {
 
 /* ==================== Подсказки в строках добавления (поиск — js/search.js) ==================== */
 function renderSuggestionsFrom(box, query, onPick, store, emptyText, opts) {
-  const results = searchStore(store, query);
+  const withOcQty = !!(opts && opts.ocQty);
+  // свой остаток у позиции (каталог сменщика, снимок инвентаризации) — он; иначе из «1С»
+  const qtyOf = (r) => !r.code ? undefined : r.ocqty !== undefined ? r.ocqty : isShift() ? shiftOcQty(r) : (oneCInfoFor(r.code, r) || {}).qty;
+  const results = searchStore(store, query, withOcQty ? qtyOf : null);   // нулевые остатки — в конце
   if (!query.trim()) { box.classList.remove("open"); box.innerHTML = ""; return; }
   if (results.length === 0) {
     box.innerHTML = `<div class="suggest-empty">${emptyText}</div>`;
     box.classList.add("open");
     return;
   }
-  const withOcQty = !!(opts && opts.ocQty);
   box.innerHTML = results.map((r, idx) => {
     // Остаток из «1С» в конце строки: сразу видно, есть ли деталь в наличии,
     // не выходя из формы добавления. Позиции без пары в «1С» остатка не
     // получают — там пусто, а не ноль: это разные вещи.
     let ocQty = "";
     if (withOcQty && r.code) {
-      // свой остаток у позиции (каталог сменщика, снимок инвентаризации) — он; иначе из «1С»
-      const q = r.ocqty !== undefined ? r.ocqty : isShift() ? shiftOcQty(r) : (oneCInfoFor(r.code, r) || {}).qty;
+      const q = qtyOf(r);
       if (q !== undefined && q !== null) ocQty = `<span class="suggest-oc-qty">${q}</span>`;
     }
     // Остаток стоит ПЕРВЫМ в разметке: он прижат к правому краю через float,

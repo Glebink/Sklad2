@@ -431,6 +431,20 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "подсказки учёта: нулевые остатки 1С — в конце"() {
+    const s = seededServer();
+    const kv = (k) => s.db.sklad_kv.find((r) => r.key === k).value.parts;
+    [["R1", 0], ["R2", 3], ["R3", 0], ["R4", null]].forEach(([code, q]) => {
+      kv("potreblenie_warehouse_v1").push({ code, name: "Ролик " + code, model: "", qty: 0 });
+      if (q !== null) kv("potreblenie_onec_v1").push({ code, name: "Ролик " + code, qty: q });
+    });
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.fill("#newItemName", "ролик"); await p.waitForTimeout(100);
+    eq(await p.$$eval("#addSuggestBox .suggest-item .code", (a) => a.map((e) => e.textContent)), ["R2", "R4", "R1", "R3"], "сначала с остатком и без пары в 1С, нулевые — в конце");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "ключевые слова позиции склада: правка hleb, поиск везде"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
