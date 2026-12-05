@@ -98,3 +98,9 @@ function guessWhCat(item) {
 }
 function whCatOf(item) { return WH_CATS[item.cat] ? item.cat : guessWhCat(item); }
 
+// ВАРИАНТ Б: узлы модели (как в 1С). Поле group у позиции; пока узлы только у YGW 5.0, у деталей.
+const WH_GROUPS = {
+  "YGW 5.0": ["Батарейный отсек", "Держатель телефона", "Заднее крыло", "Зарядное устройство", "Контроллер", "Мотор",
+              "Номерной знак", "Подножка", "Рама", "Стойка", "Ступица", "Остальное"]
+};
+function whGroupsFor(model) { return WH_GROUPS[model] || null; }

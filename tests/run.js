@@ -651,28 +651,31 @@ const tests = {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true }))
       .concat([{ code: "999", name: "Только в 1С", ocqty: 3 }, { code: "234JY35-01-0-02", name: "Обод заднего колеса", model: "YGW 5.0", ocqty: 466, wh: true },
-        { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", cat: "scooter", kind: "cons", ocqty: 1650, wh: true }]), consumables: [] });
+        { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", cat: "scooter", kind: "cons", ocqty: 1650, wh: true }]).map((x) => x.code === "333" ? { ...x, group: "Мотор" } : x), consumables: [] });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
     await p.waitForTimeout(300);
     await p.tap("#zkTabStock"); await p.waitForTimeout(200);
     const rows = () => p.$$eval("#zkStockBody tr", (a) => a.map((t) => t.cells.length > 1 ? t.cells[0].textContent + "|" + t.querySelector(".zk-stock-qty").textContent : t.textContent));
     await p.tap("#zkStockSort"); await p.waitForTimeout(100);
-    eq((await rows()).map((r) => r.split("|")[1]), ["466", "12", "5", "2"], "сортировка по остатку ↓");
+    eq((await rows()).map((r) => r.split("|")[1]), ["1650", "466", "12", "5", "2"], "сортировка по остатку ↓");
     await p.tap("#zkStockSort"); await p.waitForTimeout(100);
-    eq((await rows()).map((r) => r.split("|")[1]), ["2", "5", "12", "466"], "по остатку ↑");
+    eq((await rows()).map((r) => r.split("|")[1]), ["2", "5", "12", "466", "1650"], "по остатку ↑");
     await p.tap("#zkStockSort"); await p.waitForTimeout(100);
     await p.tap('#zkStockBody .code-text[data-code="333"]'); await p.waitForTimeout(100);
     eq(await p.$$eval("#zkStockBody .code-copied", (a) => a.map((x) => x.dataset.code)), ["333"], "код скопирован и подсвечен");
-    eq((await rows()).length, 4, "только позиции «Склада», без 1С-only, одежды и расходников самокатов");
-    eq(await p.$$eval('#zkStockBody .code-text[data-code="804YX04-06-0"]', (a) => a.length), 0, "винт (расходник самоката) скрыт");
+    eq((await rows()).length, 5, "все позиции «Склада», кроме 1С-only и одежды");
     eq(await p.$eval('#zkStockBody .code-text[data-code="234JY35-01-0-02"]', (el) => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right), true, "длинный код помещается в ячейку");
-    eq((await rows()).length, 4, "одежды нет (куртка скрыта)");
+    eq((await rows()).length, 5, "одежды нет (куртка скрыта)");
     eq(await p.$$eval('#zkStockPanel [data-cat="cloth"], #zkStockPanel [data-cat="other"]', (a) => a.length), 0, "в списке нет «Одежды» и «Остального»");
     await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="tool"]'); await p.waitForTimeout(100);
     eq(await rows(), ["444|2"], "фильтр «Инструменты» с остатком");
     await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="scooter"][data-model=""]'); await p.tap('#zkStockPanel [data-model="YGW 5.0"]'); await p.waitForTimeout(100);
     eq(await p.textContent("#zkStockTitle"), "Самокаты · YGW 5.0", "заголовок списка");
-    eq(await rows(), ["333|12", "234JY35-01-0-02|466"], "самокаты 5.0");
+    eq(await rows(), ["804YX04-06-0|1650", "333|12", "234JY35-01-0-02|466"], "самокаты 5.0");
+    eq(await p.isVisible("#zkGroupBtn"), true, "у 5.0 — узлы");
+    await p.tap("#zkGroupBtn"); await p.tap('#zkGroupPanel [data-group="Мотор"]'); await p.waitForTimeout(100);
+    eq(await rows(), ["333|12"], "узел «Мотор»");
+    await p.tap("#zkGroupBtn"); await p.tap('#zkGroupPanel [data-group=""]'); await p.waitForTimeout(100);
     await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="all"]'); await p.fill("#zkStockSearch", "болт"); await p.waitForTimeout(100);
     eq(await rows(), ["111|5"], "поиск");
     eq(await p.$$eval("#zkStock input.zk-qty, #zkStock button.zk-del", (a) => a.length), 0, "без правки");

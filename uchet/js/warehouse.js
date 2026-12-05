@@ -35,12 +35,7 @@ let whFilter = (function () {
 function saveWhFilter() {
   try { localStorage.setItem(WH_FILTER_KEY, JSON.stringify(whFilter)); } catch (e) {}
 }
-// ВАРИАНТ Б: узлы модели (как в 1С). Поле group у позиции; пока узлы только у YGW 5.0, у деталей.
-const WH_GROUPS = {
-  "YGW 5.0": ["Батарейный отсек", "Держатель телефона", "Заднее крыло", "Зарядное устройство", "Контроллер", "Мотор",
-              "Номерной знак", "Подножка", "Рама", "Стойка", "Ступица", "Остальное"]
-};
-function whGroupsFor(model) { return WH_GROUPS[model] || null; }
+// ВАРИАНТ Б: узлы модели — WH_GROUPS и whGroupsFor в js/search.js (общие с приложением ремонтника)
 function whGroupOn() { return whFilter.cat === "scooter" && !!whGroupsFor(whFilter.model); }
 // У самокатов: «Детали» / «Расходники» (поле kind = "cons" ставится вручную в окне правки; нет — деталь)
 function whKindOf(item) { return item.kind === "cons" ? "cons" : "parts"; }

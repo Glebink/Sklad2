@@ -168,3 +168,7 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
   transform: rotate(45deg); opacity: .7; transition: transform .15s; }
 #zkStock .wh-filter-wrap:has(#zkStockPanel.open) #zkStockTitle::after { transform: rotate(-135deg); margin-top: 3px; }
 .zk-stock-table td.code .code-text { display: inline-block; white-space: nowrap; }   /* одной строкой; не влезает — мельче (fitCodes) */
+/* узлы модели — как на «Складе» у hleb (стили кнопки — .wh-group-btn в ../uchet/style.css) */
+#zkGroupPanel { left: 0; right: auto; min-width: 220px; max-height: 70vh; overflow-y: auto; }
+.zk-stock-head { flex-wrap: wrap; }
+.zk-stock-head .menu-wrap:has(.menu-panel.open) { z-index: 40; }   /* открытый список — поверх соседней кнопки */

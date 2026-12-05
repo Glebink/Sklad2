@@ -390,7 +390,9 @@ $("zkTabStock").addEventListener("click", (e) => { e.preventDefault(); setMode(t
 const STOCK_CATS = { scooter: "Самокаты", tool: "Инструменты", cons: "Расходники" };
 const STOCK_HIDDEN = ["cloth", "other"];
 // ремонтникам не показываем одежду, «Остальное» и расходники самокатов (болты, гайки, винты — kind "cons")
-function stockVisible(it) { const c = whCatOf(it); return !STOCK_HIDDEN.includes(c) && !(c === "scooter" && it.kind === "cons"); }
+function stockVisible(it) { return !STOCK_HIDDEN.includes(whCatOf(it)); }
+// узлы модели (как на «Складе» у hleb): кнопка «Все узлы ▾» у самокатов той модели, где узлы есть
+function stockGroupOn() { return stockFilter.cat === "scooter" && !!whGroupsFor(stockFilter.model); }
 if (!STOCK_CATS[stockFilter.cat] && stockFilter.cat !== "all") stockFilter = { cat: "all", model: "all" };   // был выбран скрытый раздел
 function stockTitle() {
   if (stockFilter.cat === "all") return "Все";
@@ -400,6 +402,8 @@ function stockTitle() {
 function renderStock() {
   if (!stockMode) return;
   $("zkStockTitle").textContent = stockTitle();
+  $("zkGroupWrap").hidden = !stockGroupOn();
+  $("zkGroupBtn").textContent = !stockFilter.group ? "Все узлы" : stockFilter.group === "none" ? "Без узла" : stockFilter.group;
   document.querySelectorAll("#zkStockPanel [data-cat]").forEach((b) => {
     const on = b.dataset.cat === stockFilter.cat && (!b.dataset.model || b.dataset.model === stockFilter.model || b.dataset.cat !== "scooter");
     b.classList.toggle("primary", b.dataset.model ? on : b.dataset.cat === stockFilter.cat);
@@ -412,6 +416,7 @@ function renderStock() {
     if (stockFilter.cat !== "all" && whCatOf(it) !== stockFilter.cat) return false;
     if (stockFilter.cat === "scooter" && stockFilter.model === "none" && modelsOf(it).length) return false;
     if (stockFilter.cat === "scooter" && !["all", "none"].includes(stockFilter.model) && !hasModel(it, stockFilter.model)) return false;
+    if (stockGroupOn() && stockFilter.group && (stockFilter.group === "none" ? !!it.group : it.group !== stockFilter.group)) return false;
     return !q || nameMatchesQuery(it.name, q) || (it.code && it.code.toLowerCase().includes(q)) || keysMatchQuery(it, q);
   }).sort((a, b) => {
     // «Остаток» в заголовке: по убыванию → по возрастанию → по названию (без остатка — в конце)
@@ -479,12 +484,35 @@ $("zkStockPanel").addEventListener("click", (e) => {
   if (!b) return;
   e.stopPropagation();
   if (!b.dataset.model) { $("zkStockSub").hidden = !$("zkStockSub").hidden; return; }   // «Самокаты ▸» — выбор модели
-  stockFilter = { cat: b.dataset.cat, model: b.dataset.model };
+  stockFilter = { cat: b.dataset.cat, model: b.dataset.model, group: "" };
   saveLocal(STOCK_FILTER_KEY, stockFilter);
   $("zkStockPanel").classList.remove("open");
   renderStock();
 });
-document.addEventListener("click", (e) => { if (!e.target.closest("#zkStock .wh-filter-wrap")) $("zkStockPanel").classList.remove("open"); });
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#zkStock .wh-filter-wrap")) $("zkStockPanel").classList.remove("open");
+  if (!e.target.closest("#zkGroupWrap")) $("zkGroupPanel").classList.remove("open");
+});
+$("zkGroupBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const p = $("zkGroupPanel");
+  if (!p.classList.contains("open")) {
+    const base = catalog.parts.filter((it) => (it.wh || !catalog.parts.some((x) => x.wh)) && stockVisible(it) && whCatOf(it) === "scooter" && hasModel(it, stockFilter.model));
+    const n = (g) => base.filter((it) => !g || (g === "none" ? !it.group : it.group === g)).length;
+    const btn = (g, t) => `<button class="util${(stockFilter.group || "") === g ? " primary" : ""}" data-group="${esc(g)}">${esc(t)}<span class="cat-n">${n(g)}</span></button>`;
+    p.innerHTML = btn("", "Все узлы") + whGroupsFor(stockFilter.model).map((g) => btn(g, g)).join("") + (n("none") ? btn("none", "Без узла") : "");
+  }
+  p.classList.toggle("open");
+});
+$("zkGroupPanel").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-group]");
+  if (!b) return;
+  e.stopPropagation();
+  stockFilter.group = b.dataset.group;
+  saveLocal(STOCK_FILTER_KEY, stockFilter);
+  $("zkGroupPanel").classList.remove("open");
+  renderStock();
+});
 $("zkStockSearch").addEventListener("input", renderStock);
 $("zkStockClear").addEventListener("click", () => { $("zkStockSearch").value = ""; renderStock(); $("zkStockSearch").blur(); });
 
@@ -504,7 +532,7 @@ async function loadOrders() {
 async function loadCatalog() {
   const r = await Auth.withTimeout(sb().from("sklad_kv").select("value").eq("key", "potreblenie_catalog_v1").maybeSingle(), 15000);
   if (r.error || !r.data || !r.data.value || !Array.isArray(r.data.value.parts)) return;
-  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, kind: it.kind || "" })) };
+  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, group: it.group || "" })) };
   saveLocal(CATALOG_KEY, catalog);
   renderStock();   // «Склад» открыт — показать свежие остатки
 }
