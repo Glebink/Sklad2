@@ -1711,3 +1711,7 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .menu-panel.list button .cat-n { margin-left: auto; padding-left: 12px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .menu-panel.list button.primary .cat-n { color: inherit; opacity: .85; }
 .menu-panel.list button .wh-caret + .cat-n { margin-left: auto; }
+/* «Самокаты ▸» — заметная стрелка-уголок; раскрыт выбор модели — смотрит вниз */
+.menu-panel.list .wh-caret { display: inline-block; width: 0; height: 0; margin-left: 10px; font-size: 0; opacity: 1;
+  border-left: 7px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; transition: transform .15s; }
+.menu-panel.list:has(.wh-sub:not([hidden])) .wh-caret { transform: rotate(90deg); }
