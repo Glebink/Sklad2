@@ -359,31 +359,7 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
-  async "склад: самокаты — «Детали | Расходники»"() {
-    const s = seededServer();
-    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.push({ code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", qty: 0, cat: "scooter", kind: "cons" });
-    const d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="all"]'); await p.waitForTimeout(150);
-    const names = () => p.$$eval("#wh-body-parts tr[data-index] .main-name", (a) => a.map((x) => x.textContent));
-    eq(await names(), ["Мотор-колесо", "Винт M4x11"], "самокаты — всё");
-    await p.click("#whTitle"); await p.waitForTimeout(100);
-    eq(await p.$$eval("#whFilterPanel [data-cat] .cat-n", (a) => a.map((x) => x.textContent)), ["5", "2", "2", "0", "2", "0", "0", "1", "1", "1", "0"], "счётчики в списке категорий");
-    await p.click("#whTitle");
-    await p.click('#whKindSwitch [data-model="cons"]'); await p.waitForTimeout(100);
-    eq(await names(), ["Винт M4x11"], "расходники");
-    await p.click('#whKindSwitch [data-model="parts"]'); await p.waitForTimeout(100);
-    eq(await names(), ["Мотор-колесо"], "детали");
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
-    eq(await p.textContent("#whEditCatLabel"), "Самокаты", "категория — в раскрывающейся кнопке");
-    await p.click('#whEditKind [data-model="cons"]'); await p.click("#whEditSave"); await p.waitForTimeout(150);
-    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").kind), "cons", "вручную — в расходники");
-    eq(await names(), [], "из «Деталей» ушла");
-    await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="tool"]'); await p.waitForTimeout(100);
-    eq(await p.isVisible("#whKindSwitch"), false, "у других категорий переключателя нет");
-    eq(d.errors, [], "ошибки страницы"); await d.close();
-  },
-
-  async "склад (вариант Б): узлы у деталей YGW 5.0"() {
+  async "склад (вариант Б): узлы у YGW 5.0"() {
     const s = seededServer();
     s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.push(
       { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", qty: 0, cat: "scooter", kind: "cons" },
@@ -395,10 +371,9 @@ const tests = {
     await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Контроллер"]'); await p.waitForTimeout(100);
     eq(await names(), ["Внешняя водонепроницаемая станция"], "узел «Контроллер»");
     eq(await p.textContent("#whGroupBtn"), "Контроллер", "название узла на кнопке");
-    await p.click('#whKindSwitch [data-model="cons"]'); await p.waitForTimeout(100);
-    eq(await p.isVisible("#whGroupBtn"), false, "у расходников узлов нет");
-    await p.click('#whKindSwitch [data-model="cons"]'); await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="none"]'); await p.waitForTimeout(100);
-    eq(await names(), ["Мотор-колесо"], "без узла");
+    eq(await p.$$eval("#whKindSwitch", (a) => a.length), 0, "«Детали | Расходники» в варианте Б нет");
+    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="none"]'); await p.waitForTimeout(100);
+    eq(await names(), ["Мотор-колесо", "Винт M4x11"], "без узла");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
     await p.selectOption("#whEditGroup", "Мотор"); await p.click("#whEditSave"); await p.waitForTimeout(150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").group), "Мотор", "узел в окне правки");
