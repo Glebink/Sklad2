@@ -153,6 +153,7 @@ function renderWhGroupPanel() {
 document.getElementById("whGroupBtn").addEventListener("click", (e) => {
   e.stopPropagation();
   const p = document.getElementById("whGroupPanel");
+  document.getElementById("whFilterPanel").classList.remove("open");   // открыт список категорий — закрыть
   if (!p.classList.contains("open")) renderWhGroupPanel();
   p.classList.toggle("open");
 });
@@ -182,6 +183,7 @@ function updateWhFilterUI() {
 }
 document.getElementById("whTitle").addEventListener("click", (e) => {
   e.stopPropagation();
+  document.getElementById("whGroupPanel").classList.remove("open");   // список узлов закрываем
   const panel = document.getElementById("whFilterPanel");
   const open = panel.classList.toggle("open");
   if (open) document.getElementById("whScooterSub").hidden = whFilter.cat !== "scooter";
@@ -196,6 +198,7 @@ document.querySelectorAll("#whFilterPanel [data-cat]").forEach((btn) => {
       return;
     }
     whFilter = { cat: btn.dataset.cat, model: btn.dataset.model, kind: btn.dataset.cat === "scooter" ? whFilter.kind || "" : "", group: "" };
+    document.getElementById("whGroupPanel").classList.remove("open");
     saveWhFilter();
     document.getElementById("whFilterPanel").classList.remove("open");
     renderWarehouseAll();      // только перерисовка, без синхронизации

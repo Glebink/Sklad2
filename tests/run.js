@@ -389,6 +389,10 @@ const tests = {
     eq(await p.isVisible("#whGroupBtn"), true, "у 4.0 — свои узлы");
     await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Метизы"]'); await p.waitForTimeout(100);
     eq(await names(), ["Гайка M12"], "в 4.0 позиция — в своём узле");
+    await p.click("#whGroupBtn"); await p.click("#whTitle"); await p.waitForTimeout(100);
+    eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [false, true], "открыли категории — список узлов закрылся");
+    await p.click("#whGroupBtn"); await p.waitForTimeout(100);
+    eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [true, false], "открыли узлы — список категорий закрылся");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

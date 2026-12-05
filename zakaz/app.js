@@ -465,6 +465,7 @@ document.addEventListener("click", (e) => {
 });
 $("zkStockTitle").addEventListener("click", (e) => {
   e.stopPropagation();
+  $("zkGroupPanel").classList.remove("open");   // список узлов закрываем
   if ($("zkStockPanel").classList.toggle("open")) {
     $("zkStockSub").hidden = stockFilter.cat !== "scooter";
     // число позиций в конце строки каждой категории
@@ -485,6 +486,7 @@ $("zkStockPanel").addEventListener("click", (e) => {
   e.stopPropagation();
   if (!b.dataset.model) { $("zkStockSub").hidden = !$("zkStockSub").hidden; return; }   // «Самокаты ▸» — выбор модели
   stockFilter = { cat: b.dataset.cat, model: b.dataset.model, group: "" };
+  $("zkGroupPanel").classList.remove("open");
   saveLocal(STOCK_FILTER_KEY, stockFilter);
   $("zkStockPanel").classList.remove("open");
   renderStock();
@@ -496,6 +498,7 @@ document.addEventListener("click", (e) => {
 $("zkGroupBtn").addEventListener("click", (e) => {
   e.stopPropagation();
   const p = $("zkGroupPanel");
+  $("zkStockPanel").classList.remove("open");   // открыт список категорий — закрыть
   if (!p.classList.contains("open")) {
     const base = catalog.parts.filter((it) => (it.wh || !catalog.parts.some((x) => x.wh)) && stockVisible(it) && whCatOf(it) === "scooter" && hasModel(it, stockFilter.model));
     const n = (g) => base.filter((it) => !g || (g === "none" ? !groupOf(it, stockFilter.model) : groupOf(it, stockFilter.model) === g)).length;
