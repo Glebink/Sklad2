@@ -108,10 +108,23 @@ function renderWarehouseAll() {
   whAfterRender();
   if (typeof applyWhSearch === "function") applyWhSearch();
 }
-// в окне правки «Деталь / Расходник» — только когда категория «Самокаты»
-document.getElementById("whEditCat").addEventListener("click", () => setTimeout(() => {
-  document.getElementById("whEditKindWrap").hidden = getModelSwitch(document.getElementById("whEditCat")) !== "scooter";
-}, 0));
+// окно правки: категория — раскрывающимся списком; «Деталь / Расходник» — под моделью, только у «Самокатов»
+function setWhEditCat(cat) {
+  const el = document.getElementById("whEditCat");
+  setModelSwitch(el, cat);
+  el.querySelectorAll(".ms-opt").forEach((b) => b.classList.toggle("primary", b.dataset.model === cat));
+  document.getElementById("whEditCatLabel").textContent = WH_CATS[cat] || "—";
+  document.getElementById("whEditKind").hidden = cat !== "scooter";
+}
+document.getElementById("whEditCatBtn").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("whEditCat").classList.toggle("open"); });
+document.getElementById("whEditCat").addEventListener("click", (e) => {
+  const b = e.target.closest(".ms-opt");
+  if (!b) return;
+  e.stopPropagation();
+  setWhEditCat(b.dataset.model);
+  document.getElementById("whEditCat").classList.remove("open");
+});
+document.getElementById("whEditOverlay").addEventListener("click", (e) => { if (!e.target.closest(".wh-edit-cat-wrap")) document.getElementById("whEditCat").classList.remove("open"); });
 // «Детали | Расходники» — только у самокатов; нажатие на выбранную снимает выбор (снова всё)
 document.getElementById("whKindSwitch").addEventListener("click", (e) => {
   const b = e.target.closest(".ms-opt");
@@ -367,9 +380,9 @@ function openWhEdit(section, index) {
   document.getElementById("whEditName").value = item.name;
   document.getElementById("whEditQty").value = item.qty || 0;
   setModelsSwitch(document.getElementById("whEditModel"), modelsOf(item));
-  setModelSwitch(document.getElementById("whEditCat"), whCatOf(item));
   setModelSwitch(document.getElementById("whEditKind"), whKindOf(item));
-  document.getElementById("whEditKindWrap").hidden = whCatOf(item) !== "scooter";
+  setWhEditCat(whCatOf(item));
+  document.getElementById("whEditCat").classList.remove("open");
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
   const box = document.getElementById("whEditSuggestBox");

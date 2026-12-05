@@ -1715,3 +1715,14 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .menu-panel.list .wh-caret { display: inline-block; width: 0; height: 0; margin-left: 10px; font-size: 0; opacity: 1;
   border-left: 7px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; transition: transform .15s; }
 .menu-panel.list:has(.wh-sub:not([hidden])) .wh-caret { transform: rotate(90deg); }
+/* окно правки позиции склада: «Деталь / Расходник» вплотную под моделью; категория — раскрывающейся кнопкой */
+#whEditModel:has(+ .wh-edit-kind:not([hidden])) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.wh-edit-kind { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.wh-edit-kind[hidden] { display: none; }
+.wh-edit-kind .ms-opt { flex: 1 1 0; }
+.wh-edit-cat-wrap { position: relative; margin-bottom: 12px; }
+.modal-box .wh-edit-cat-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 0 12px; font-weight: 700; }
+.wh-edit-cat-btn::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); transition: transform .15s; }
+.wh-edit-cat-wrap:has(#whEditCat.open) .wh-edit-cat-btn::after { transform: rotate(-135deg); margin-top: 4px; }
+#whEditCat { left: 0; right: 0; min-width: 0; }

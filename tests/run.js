@@ -374,6 +374,7 @@ const tests = {
     await p.click('#whKindSwitch [data-model="parts"]'); await p.waitForTimeout(100);
     eq(await names(), ["Мотор-колесо"], "детали");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
+    eq(await p.textContent("#whEditCatLabel"), "Самокаты", "категория — в раскрывающейся кнопке");
     await p.click('#whEditKind [data-model="cons"]'); await p.click("#whEditSave"); await p.waitForTimeout(150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").kind), "cons", "вручную — в расходники");
     eq(await names(), [], "из «Деталей» ушла");
