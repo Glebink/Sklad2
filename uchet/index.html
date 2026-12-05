@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612050832">
-<link rel="stylesheet" href="../auth.css?v=2612050832">
+<link rel="stylesheet" href="style.css?v=2612050844">
+<link rel="stylesheet" href="../auth.css?v=2612050844">
 </head>
 <body>
 
@@ -180,10 +180,16 @@
         <button class="util" data-cat="other" data-model="all">Остальное</button>
       </div>
     </div>
-    <!-- ВАРИАНТ Б: узлы модели (пока только YGW 5.0, детали) — раскрывающейся кнопкой -->
-    <div class="menu-wrap wh-group-wrap" id="whGroupWrap" hidden>
-      <h2 class="section-title wh-title-btn wh-group-btn" id="whGroupBtn" role="button" tabindex="0" title="Узел">Все узлы</h2>
-      <div class="menu-panel list" id="whGroupPanel"></div>
+    <!-- ВАРИАНТ Б: узлы модели (4.0, 5.0) — раскрывающейся кнопкой; рядом у hleb — правка списка узлов -->
+    <div class="wh-group-wrap" id="whGroupWrap" hidden>
+      <div class="menu-wrap wh-group-menu">
+        <h2 class="section-title wh-title-btn wh-group-btn" id="whGroupBtn" role="button" tabindex="0" title="Узел">Узлы</h2>
+        <div class="menu-panel list" id="whGroupPanel"></div>
+      </div>
+      <div class="menu-wrap wh-gedit-wrap" id="whGroupEditWrap" hidden>
+        <button type="button" class="iconbtn wh-gedit-btn" id="whGroupEditBtn" title="Править узлы: переименовать, добавить, удалить">✎</button>
+        <div class="menu-panel wh-gedit-panel" id="whGroupEditPanel"></div>
+      </div>
     </div>
     <button class="iconbtn" id="whUndoBtn" disabled title="Отменить последнее действие">↶</button>
     <button class="iconbtn" id="whRedoBtn" disabled title="Повторить действие">↷</button>
@@ -746,22 +752,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612050832"></script>
+<script src="../auth.js?v=2612050844"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612050832"></script>
-<script src="js/search.js?v=2612050832"></script>
-<script src="js/consumption.js?v=2612050832"></script>
-<script src="js/tickets.js?v=2612050832"></script>
-<script src="js/warehouse.js?v=2612050832"></script>
-<script src="js/tabs.js?v=2612050832"></script>
-<script src="js/stock-import.js?v=2612050832"></script>
-<script src="js/onec.js?v=2612050832"></script>
-<script src="js/ui.js?v=2612050832"></script>
-<script src="js/sync.js?v=2612050832"></script>
-<script src="js/inventory.js?v=2612050832"></script>
-<script src="js/orders.js?v=2612050832"></script>
-<script src="js/accounts.js?v=2612050832"></script>
-<script src="js/start.js?v=2612050832"></script>
+<script src="js/core.js?v=2612050844"></script>
+<script src="js/search.js?v=2612050844"></script>
+<script src="js/consumption.js?v=2612050844"></script>
+<script src="js/tickets.js?v=2612050844"></script>
+<script src="js/warehouse.js?v=2612050844"></script>
+<script src="js/tabs.js?v=2612050844"></script>
+<script src="js/stock-import.js?v=2612050844"></script>
+<script src="js/onec.js?v=2612050844"></script>
+<script src="js/ui.js?v=2612050844"></script>
+<script src="js/sync.js?v=2612050844"></script>
+<script src="js/inventory.js?v=2612050844"></script>
+<script src="js/orders.js?v=2612050844"></script>
+<script src="js/accounts.js?v=2612050844"></script>
+<script src="js/start.js?v=2612050844"></script>
 
 </body>
 </html>

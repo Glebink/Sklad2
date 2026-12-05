@@ -392,6 +392,7 @@ const STOCK_HIDDEN = ["cloth", "other"];
 // ремонтникам не показываем одежду, «Остальное» и расходники самокатов (болты, гайки, винты — kind "cons")
 function stockVisible(it) { return !STOCK_HIDDEN.includes(whCatOf(it)); }
 // узлы модели (как на «Складе» у hleb): кнопка «Все узлы ▾» у самокатов той модели, где узлы есть
+whGroupListsSrc = () => catalog && catalog.groupLists;   // списки узлов, правленые hleb, — в каталоге
 function stockGroupOn() { return stockFilter.cat === "scooter" && !!whGroupsFor(stockFilter.model); }
 if (!STOCK_CATS[stockFilter.cat] && stockFilter.cat !== "all") stockFilter = { cat: "all", model: "all" };   // был выбран скрытый раздел
 function stockTitle() {
@@ -538,7 +539,7 @@ async function loadOrders() {
 async function loadCatalog() {
   const r = await Auth.withTimeout(sb().from("sklad_kv").select("value").eq("key", "potreblenie_catalog_v1").maybeSingle(), 15000);
   if (r.error || !r.data || !r.data.value || !Array.isArray(r.data.value.parts)) return;
-  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, groups: it.groups || {} })) };
+  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, groups: it.groups || {} })), groupLists: r.data.value.groupLists || null };
   saveLocal(CATALOG_KEY, catalog);
   renderStock();   // «Склад» открыт — показать свежие остатки
 }

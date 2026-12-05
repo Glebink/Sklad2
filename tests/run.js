@@ -389,6 +389,26 @@ const tests = {
     eq(await p.isVisible("#whGroupBtn"), true, "у 4.0 — свои узлы");
     await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Метизы"]'); await p.waitForTimeout(100);
     eq(await names(), ["Гайка M12"], "в 4.0 позиция — в своём узле");
+    // правка списка узлов (hleb): переименовать, порядок, добавить, удалить пустой
+    await p.click("#whGroupEditBtn"); await p.waitForTimeout(100);
+    const ge = () => p.$$eval("#whGroupEditPanel .wge-row[data-i] .wge-name", (a) => a.map((x) => x.value));
+    eq((await ge()).slice(0, 3), ["АКБ", "Биты", "Задняя вилка"], "список узлов 4.0 в окне правки");
+    eq(await p.$eval('#whGroupEditPanel .wge-row[data-i="3"] .wge-del', (b) => b.disabled), true, "узел с позициями удалить нельзя");
+    await p.fill('#whGroupEditPanel .wge-row[data-i="3"] .wge-name', "Крепёж"); await p.press('#whGroupEditPanel .wge-row[data-i="3"] .wge-name', "Enter"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => [warehouse.parts.find((x) => x.code === "817YX12-01-0").groups["YGW 4.0"], whFilter.group, warehouse.groupLists["YGW 4.0"][3]]), ["Крепёж", "Крепёж", "Крепёж"], "переименование — у позиций и в фильтре");
+    eq(await p.textContent("#whGroupBtn"), "Крепёж", "на кнопке — новое название");
+    await p.click('#whGroupEditPanel .wge-move[data-i="3"][data-d="-1"]'); await p.waitForTimeout(100);
+    eq((await ge()).slice(2, 4), ["Крепёж", "Задняя вилка"], "узел поднят выше");
+    await p.fill("#wgeNew", "Колёса"); await p.click("#wgeAdd"); await p.waitForTimeout(100);
+    eq((await ge()).slice(-2), ["Колёса", "Прочее"], "новый узел — перед «Прочее»");
+    await p.fill("#wgeNew", "колёса"); await p.click("#wgeAdd"); await p.waitForTimeout(100);
+    eq((await ge()).filter((x) => x === "Колёса").length, 1, "повтор не добавляется");
+    const last = (await ge()).length - 2;
+    eq(await p.$eval(`#whGroupEditPanel .wge-row[data-i="${last}"] .wge-del`, (b) => b.disabled), false, "пустой узел можно удалить");
+    await p.click(`#whGroupEditPanel .wge-row[data-i="${last}"] .wge-del`); await p.waitForTimeout(100);
+    eq((await ge()).includes("Колёса"), false, "узел удалён");
+    await p.click("#whUndoBtn"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => warehouse.groupLists["YGW 4.0"].includes("Колёса")), true, "удаление узла отменяется");
     await p.click("#whGroupBtn"); await p.click("#whTitle"); await p.waitForTimeout(100);
     eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [false, true], "открыли категории — список узлов закрылся");
     await p.click("#whGroupBtn"); await p.waitForTimeout(100);
@@ -663,7 +683,8 @@ const tests = {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true }))
       .concat([{ code: "999", name: "Только в 1С", ocqty: 3 }, { code: "234JY35-01-0-02", name: "Обод заднего колеса", model: "YGW 5.0", ocqty: 466, wh: true },
-        { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", cat: "scooter", kind: "cons", ocqty: 1650, wh: true }]).map((x) => x.code === "333" ? { ...x, groups: { "YGW 5.0": "Мотор" } } : x), consumables: [] });
+        { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", cat: "scooter", kind: "cons", ocqty: 1650, wh: true }]).map((x) => x.code === "333" ? { ...x, groups: { "YGW 5.0": "Мотор" } } : x), consumables: [],
+      groupLists: { "YGW 5.0": ["Мотор", "Колёса"] } });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
     await p.waitForTimeout(300);
     await p.tap("#zkTabStock"); await p.waitForTimeout(200);
@@ -687,6 +708,9 @@ const tests = {
     eq(await p.isVisible("#zkGroupBtn"), true, "у 5.0 — узлы");
     await p.tap("#zkGroupBtn"); await p.tap('#zkGroupPanel [data-group="Мотор"]'); await p.waitForTimeout(100);
     eq(await rows(), ["333|12"], "узел «Мотор»");
+    await p.tap("#zkGroupBtn"); await p.waitForTimeout(100);
+    eq(await p.$$eval("#zkGroupPanel [data-group]", (a) => a.map((x) => x.dataset.group)), ["", "Мотор", "Колёса", "none"], "узлы — из списка hleb в каталоге");
+    await p.tap("#zkGroupBtn"); await p.waitForTimeout(100);
     await p.tap("#zkGroupBtn"); await p.tap('#zkGroupPanel [data-group=""]'); await p.waitForTimeout(100);
     await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="all"]'); await p.fill("#zkStockSearch", "болт"); await p.waitForTimeout(100);
     eq(await rows(), ["111|5"], "поиск");

@@ -98,12 +98,17 @@ function guessWhCat(item) {
 }
 function whCatOf(item) { return WH_CATS[item.cat] ? item.cat : guessWhCat(item); }
 
-// ВАРИАНТ Б: узлы модели (как в 1С). У позиции groups = { "YGW 5.0": "Мотор", "YGW 4.0": "Метизы" } — свой узел в каждой модели.
+// ВАРИАНТ Б: узлы модели (как в 1С; списки ниже — начальные, hleb правит их на «Складе»). У позиции groups = { "YGW 5.0": "Мотор", "YGW 4.0": "Метизы" } — свой узел в каждой модели.
 const WH_GROUPS = {
   "YGW 4.0": ["АКБ", "Биты", "Задняя вилка", "Метизы", "Мотор", "Наклейки", "Передняя ступица",
               "Рама", "Стойка", "Тормозная система", "Электрика", "Прочее"],
   "YGW 5.0": ["Батарейный отсек", "Держатель телефона", "Заднее крыло", "Зарядное устройство", "Контроллер", "Мотор",
               "Номерной знак", "Подножка", "Рама", "Стойка", "Ступица", "Прочее"]
 };
-function whGroupsFor(model) { return WH_GROUPS[model] || null; }
+// списки узлов, заданные hleb («Склад» → кнопка правки узлов): у учёта — warehouse.groupLists, у ремонтника — catalog.groupLists
+let whGroupListsSrc = () => null;
+function whGroupsFor(model) {
+  const o = whGroupListsSrc(), l = o && o[model];
+  return Array.isArray(l) ? l : (WH_GROUPS[model] || null);
+}
 function groupOf(item, model) { return (item.groups && item.groups[model]) || ""; }

@@ -36,6 +36,7 @@ function saveWhFilter() {
   try { localStorage.setItem(WH_FILTER_KEY, JSON.stringify(whFilter)); } catch (e) {}
 }
 // ВАРИАНТ Б: узлы модели — WH_GROUPS и whGroupsFor в js/search.js (общие с приложением ремонтника)
+whGroupListsSrc = () => warehouse && warehouse.groupLists;   // списки узлов, правленые hleb, — в данных склада
 function whGroupOn() { return whFilter.cat === "scooter" && !!whGroupsFor(whFilter.model); }
 // У самокатов: «Детали» / «Расходники» (поле kind = "cons" ставится вручную в окне правки; нет — деталь)
 function whKindOf(item) { return item.kind === "cons" ? "cons" : "parts"; }
@@ -117,7 +118,7 @@ function whEditGroupFill(cur) {
   const box = document.getElementById("whEditGroups");
   const keep = cur || {};
   if (!cur) box.querySelectorAll("select[data-model]").forEach((s) => { keep[s.dataset.model] = s.value; });
-  const models = getModelsSwitch(document.getElementById("whEditModel")).filter((m) => whGroupsFor(m));
+  const models = getModelsSwitch(document.getElementById("whEditModel")).filter((m) => (whGroupsFor(m) || []).length);
   box.innerHTML = models.map((m) => `<div class="field-label">Узел${models.length > 1 ? " " + escapeHtml(m.replace(/^YGW /, "")) : ""}</div>` +
     `<select class="wh-edit-group" data-model="${escapeHtml(m)}"><option value="">— без узла —</option>` +
     whGroupsFor(m).map((g) => `<option${g === keep[m] ? " selected" : ""}>${escapeHtml(g)}</option>`).join("") + `</select>`).join("");
@@ -154,6 +155,7 @@ document.getElementById("whGroupBtn").addEventListener("click", (e) => {
   e.stopPropagation();
   const p = document.getElementById("whGroupPanel");
   document.getElementById("whFilterPanel").classList.remove("open");   // открыт список категорий — закрыть
+  document.getElementById("whGroupEditPanel").classList.remove("open");
   if (!p.classList.contains("open")) renderWhGroupPanel();
   p.classList.toggle("open");
 });
@@ -166,11 +168,112 @@ document.getElementById("whGroupPanel").addEventListener("click", (e) => {
   document.getElementById("whGroupPanel").classList.remove("open");
   renderWarehouseAll();
 });
-document.addEventListener("click", (e) => { if (!e.target.closest(".wh-group-wrap")) document.getElementById("whGroupPanel").classList.remove("open"); });
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".wh-group-menu")) document.getElementById("whGroupPanel").classList.remove("open");
+  if (!e.target.closest(".wh-gedit-wrap")) document.getElementById("whGroupEditPanel").classList.remove("open");
+});
+
+/* --- Правка списка узлов модели (только hleb): переименовать, порядок ↑↓, добавить, удалить пустой --- */
+function whGroupCount(model, g) { return warehouse.parts.filter((it) => groupOf(it, model) === g).length; }
+function whGroupListEdit(model) {   // свой список модели в данных склада (первый раз — копия начального)
+  warehouse.groupLists = Object.assign({}, warehouse.groupLists);
+  warehouse.groupLists[model] = (whGroupsFor(model) || []).slice();
+  return warehouse.groupLists[model];
+}
+function renderWhGroupEdit() {
+  const model = whFilter.model, list = whGroupsFor(model) || [];
+  document.getElementById("whGroupEditPanel").innerHTML =
+    `<div class="wge-title">Узлы ${escapeHtml(model)}</div>` +
+    list.map((g, i) => {
+      const n = whGroupCount(model, g);
+      return `<div class="wge-row" data-i="${i}">` +
+        `<button type="button" class="iconbtn wge-move" data-i="${i}" data-d="-1"${i ? "" : " disabled"} title="Выше">↑</button>` +
+        `<button type="button" class="iconbtn wge-move" data-i="${i}" data-d="1"${i < list.length - 1 ? "" : " disabled"} title="Ниже">↓</button>` +
+        `<input type="text" class="wge-name" value="${escapeHtml(g)}" maxlength="40">` +
+        `<span class="cat-n">${n}</span>` +
+        `<button type="button" class="iconbtn wge-del" data-i="${i}"${n ? ` disabled title="В узле есть позиции — удалить нельзя"` : ` title="Удалить узел"`}>✕</button></div>`;
+    }).join("") +
+    `<div class="wge-row wge-add"><input type="text" id="wgeNew" placeholder="Новый узел" maxlength="40"><button type="button" class="util primary" id="wgeAdd">Добавить</button></div>`;
+}
+function whGroupNameOk(name, list, skip) {
+  if (!name) return false;
+  if (list.some((g, i) => i !== skip && g.toLowerCase() === name.toLowerCase())) { alert(`Узел «${name}» уже есть.`); return false; }
+  return true;
+}
+function whGroupChanged() {
+  saveWarehouse();
+  renderWarehouseAll();
+  renderWhGroupEdit();
+}
+function whGroupRename(i, name) {
+  const model = whFilter.model, cur = whGroupsFor(model) || [], old = cur[i];
+  name = name.replace(/\s+/g, " ").trim();
+  if (old === undefined || name === old) return;
+  if (!whGroupNameOk(name, cur, i)) { renderWhGroupEdit(); return; }
+  pushWhHistory();
+  whGroupListEdit(model)[i] = name;
+  warehouse.parts = warehouse.parts.map((it) => groupOf(it, model) === old ? Object.assign({}, it, { groups: Object.assign({}, it.groups, { [model]: name }) }) : it);
+  if (whFilter.group === old) { whFilter.group = name; saveWhFilter(); }
+  whGroupChanged();
+}
+function whGroupAdd() {
+  const inp = document.getElementById("wgeNew"), name = inp.value.replace(/\s+/g, " ").trim(), model = whFilter.model;
+  if (!whGroupNameOk(name, whGroupsFor(model) || [], -1)) return;
+  pushWhHistory();
+  const list = whGroupListEdit(model), other = list.indexOf("Прочее");
+  if (other >= 0) list.splice(other, 0, name); else list.push(name);   // «Прочее» остаётся последним
+  whGroupChanged();
+  document.getElementById("wgeNew").focus();
+}
+function whGroupMove(i, d) {   // порядок узлов в списке
+  const model = whFilter.model, cur = whGroupsFor(model) || [], j = i + d;
+  if (j < 0 || j >= cur.length) return;
+  pushWhHistory();
+  const list = whGroupListEdit(model);
+  [list[i], list[j]] = [list[j], list[i]];
+  whGroupChanged();
+}
+function whGroupDelete(i) {
+  const model = whFilter.model, g = (whGroupsFor(model) || [])[i];
+  if (g === undefined || whGroupCount(model, g)) return;   // в узле есть позиции — нельзя
+  pushWhHistory();
+  whGroupListEdit(model).splice(i, 1);
+  if (whFilter.group === g) { whFilter.group = ""; saveWhFilter(); }
+  whGroupChanged();
+}
+document.getElementById("whGroupEditBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const p = document.getElementById("whGroupEditPanel");
+  document.getElementById("whGroupPanel").classList.remove("open");
+  document.getElementById("whFilterPanel").classList.remove("open");
+  if (!p.classList.contains("open")) renderWhGroupEdit();
+  p.style.left = "";
+  if (p.classList.toggle("open")) {   // не вылезать за правый край экрана
+    const over = p.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+    if (over > 0) p.style.left = -Math.min(over, p.parentElement.getBoundingClientRect().left - 8) + "px";
+  }
+});
+document.getElementById("whGroupEditPanel").addEventListener("change", (e) => {
+  const row = e.target.closest(".wge-row[data-i]");
+  if (row && e.target.classList.contains("wge-name")) whGroupRename(+row.dataset.i, e.target.value);
+});
+document.getElementById("whGroupEditPanel").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  if (e.target.id === "wgeNew") whGroupAdd(); else if (e.target.classList.contains("wge-name")) e.target.blur();
+});
+document.getElementById("whGroupEditPanel").addEventListener("click", (e) => {
+  e.stopPropagation();   // окно перерисовывается — нажатая кнопка уже не в окне, иначе оно закроется
+  if (e.target.id === "wgeAdd") whGroupAdd();
+  const mv = e.target.closest(".wge-move");
+  if (mv && !mv.disabled) whGroupMove(+mv.dataset.i, +mv.dataset.d);
+  const d = e.target.closest(".wge-del");
+  if (d && !d.disabled) whGroupDelete(+d.dataset.i);
+});
 function updateWhFilterUI() {
   const gw = document.getElementById("whGroupWrap");
   gw.hidden = !whGroupOn();
-  document.getElementById("whGroupBtn").textContent = !whFilter.group ? "Все узлы" : whFilter.group === "none" ? "Без узла" : whFilter.group;
+  document.getElementById("whGroupEditWrap").hidden = !canEditKeys();   // правка узлов — только hleb
+  document.getElementById("whGroupBtn").textContent = !whFilter.group ? "Узлы" : whFilter.group === "none" ? "Без узла" : whFilter.group;
   const shown = document.querySelectorAll("#wh-body-parts tr[data-index]").length;
   const label = document.getElementById("whFilterLabel");
   if (label) label.textContent = String(shown);

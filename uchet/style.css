@@ -1727,7 +1727,22 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .wh-edit-cat-wrap:has(#whEditCat.open) .wh-edit-cat-btn::after { transform: rotate(-135deg); margin-top: 4px; }
 #whEditCat { left: 0; right: 0; min-width: 0; }
 /* ВАРИАНТ Б: узлы модели — раскрывающейся кнопкой со стрелкой */
-.wh-group-wrap[hidden] { display: none; }
+.wh-group-wrap { display: flex; align-items: center; gap: 6px; }
+.wh-group-wrap[hidden], .wh-gedit-wrap[hidden] { display: none; }
+/* правка узлов (hleb): кнопка ✎ справа от «Узлы» и раскрывающееся окно */
+.wh-gedit-btn { width: 34px; height: 34px; font-size: 16px; }
+.wh-gedit-panel { left: 0; right: auto; width: 340px; max-width: calc(100vw - 16px); max-height: 70vh; overflow-y: auto; padding: 8px; box-sizing: border-box; }
+.wh-gedit-panel.open { display: block; }
+.wh-gedit-panel .wge-title { font-size: 13px; font-weight: 700; color: var(--muted); padding: 2px 4px 8px; }
+.wh-gedit-panel .wge-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.wh-gedit-panel .wge-row input { flex: 1; min-width: 0; height: 34px; box-sizing: border-box; padding: 0 8px; font: inherit; font-size: 14px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); }
+.wh-gedit-panel .wge-row .cat-n { min-width: 22px; text-align: right; font-size: 12px; font-weight: 700; color: var(--muted); }
+.wh-gedit-panel .wge-del, .wh-gedit-panel .wge-move { width: 30px; height: 30px; flex: none; font-size: 13px; padding: 0; }
+.wh-gedit-panel .wge-move { width: 26px; }
+.wh-gedit-panel .wge-del:disabled, .wh-gedit-panel .wge-move:disabled { opacity: .3; cursor: not-allowed; }
+.wh-gedit-panel .wge-add { margin: 10px 0 2px; padding-top: 8px; border-top: 1px solid var(--border); }
+.wh-gedit-panel .wge-add .util { flex: none; width: auto; height: 34px; padding: 0 12px; font-size: 14px; }
 .wh-group-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; -webkit-user-select: none; }
 .wh-group-btn::after { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; margin: -3px 0 0 2px; box-sizing: border-box;
   border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); opacity: .7; }
