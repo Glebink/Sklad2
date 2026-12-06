@@ -125,7 +125,9 @@ function renderView() {
     const issued = issuedOf(o, it), cls = !done || issued >= it.qty ? "" : issued <= 0 ? "zk-short" : "zk-part";
     return `<tr data-i="${i}"${cls ? ` class="${cls}"` : ""}><td class="zk-n">${i + 1}</td>`
       + `<td class="code">${it.code ? esc(it.code) : "—"}</td>`
-      + `<td class="name">${it.photo ? `<button class="zk-photo" data-photo="${esc(it.photo)}" aria-label="Фото детали"><img alt=""><span>${esc(it.name || "Фото")}</span></button>` : esc(it.name)}</td>`
+      + `<td class="name">${it.photo ? `<button class="zk-photo" data-photo="${esc(it.photo)}" aria-label="Фото детали"><img alt=""><span>${esc(it.name || "Фото")}</span></button>` : esc(it.name)}`
+      // кладовщик заменил деталь — прежняя мелко
+      + `${it.was ? `<div class="zk-was">вместо: ${esc((it.was.code ? it.was.code + " — " : "") + it.was.name)}</div>` : ""}</td>`
       // ✕ «убрать» — снаружи таблицы справа от строки (держится за ячейку «Шт»)
       + `<td class="zk-num zk-qty-cell">${can ? `<input type="text" class="zk-qty" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${it.qty}" aria-label="Количество">` : it.qty}`
       + `${can ? `<button class="zk-del" title="Убрать из заявки" aria-label="Убрать">✕</button>` : ""}</td>`

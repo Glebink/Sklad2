@@ -796,6 +796,45 @@ const tests = {
     eq(r.errors, [], "ошибки страницы"); await r.close();
   },
 
+  async "заказ у hleb: замена детали в строке"() {
+    const s = seededServer(), t = new Date().toISOString();
+    s.db.parts_orders.push({ id: "ord1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, accounted_at: null,
+      items: [{ code: "111", name: "Болт М6", qty: 3 }, { code: "", name: "Шайба 8", qty: 2 }] });
+    const h = await device(s), q = await h.open("/uchet/"); await sync(q); await q.waitForTimeout(200);
+    await q.click("#tabOrdersBtn"); await q.waitForTimeout(150); await q.click("#ordCards .t-card"); await q.waitForTimeout(150);
+    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await q.waitForTimeout(100);
+    eq(await q.textContent("#ordIdentTitle"), "Заменить деталь", "окно замены");
+    eq(await q.inputValue("#ordIdentName"), "Болт М6", "в поле — текущая деталь");
+    await q.click("#ordIdentCancel");
+    eq(s.db.parts_orders[0].items[0].code, "111", "«Отмена» — без изменений");
+    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await q.waitForTimeout(100);
+    await q.fill("#ordIdentName", "отвертка"); await q.waitForTimeout(150);
+    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await q.waitForTimeout(200);
+    eq(s.db.parts_orders[0].items[0], { code: "444", name: "Отвертка крестовая", qty: 3, was: { code: "111", name: "Болт М6" } }, "строка заменена, прежняя — в was");
+    eq(s.db.parts_orders[0].status, "new", "замена сборку не начинает");
+    eq(await q.textContent('#ordBody tr[data-i="0"] .ord-was'), "было: 111 — Болт М6", "у hleb — «было»");
+    // ремонтник видит замену
+    const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true }), p = await r.open("/zakaz/");
+    await p.waitForTimeout(300); await p.evaluate(() => selectOrder("ord1")); await p.waitForTimeout(150);
+    eq(await p.textContent('#zkBody tr[data-i="0"] td.name'), "Отвертка крестовая" + "вместо: 111 — Болт М6", "у ремонтника — новая и «вместо»");
+    // сборка: правка ремонтника принимается — замена не теряется
+    await q.click('#ordBody tr[data-i="1"] .chk-toggle'); await q.waitForTimeout(150);
+    eq(s.db.parts_orders[0].status, "picking", "сборка");
+    await p.evaluate(() => loadOrders()); await p.waitForTimeout(100);
+    const zq = '#zkBody tr[data-i="1"] .zk-qty';
+    await p.fill(zq, "4"); await p.press(zq, "Tab"); await p.waitForTimeout(800);
+    await q.evaluate(() => loadOrders()); await q.click("#ordRefreshBtn"); await q.waitForTimeout(100);
+    await q.click("#ordChAccept"); await q.waitForTimeout(150);
+    eq(s.db.parts_orders[0].hleb_items.map((it) => [it.code, it.name, it.qty]), [["444", "Отвертка крестовая", 3], ["", "Шайба 8", 4]], "после «Принять» замена на месте");
+    // во время сборки — снова заменить и вернуть как было
+    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await q.waitForTimeout(100);
+    eq(await q.textContent("#ordIdentHelp"), "Ремонтник просил: 111 — Болт М6.", "в окне — что просил ремонтник");
+    await q.fill("#ordIdentName", "болт"); await q.waitForTimeout(150);
+    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await q.waitForTimeout(200);
+    eq(s.db.parts_orders[0].hleb_items[0], { code: "111", name: "Болт М6", qty: 3 }, "вернули как было — «было» убрано");
+    eq(h.errors.concat(r.errors), [], "ошибки страницы"); await h.close(); await r.close();
+  },
+
   async "ремонтник: «+» на «Складе» — деталь в сегодняшнюю заявку"() {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true })), consumables: [] });

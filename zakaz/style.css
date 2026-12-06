@@ -227,3 +227,5 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
 .zk-step { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font: inherit; font-size: 24px; font-weight: 700; cursor: pointer; }
 .zk-toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; max-width: calc(100% - 32px);
   padding: 10px 16px; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+/* кладовщик заменил деталь — прежняя мелко */
+.zk-was { margin-top: 2px; font-size: 12px; color: var(--muted); }

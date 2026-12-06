@@ -1812,3 +1812,6 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .wh-ph-grid.no-ph { grid-template-rows: 40px auto; }
 .wh-ph-grid.no-ph .wh-ph-name { grid-column: 1 / 5; border-right: none; min-height: 40px; }
 @media (min-width: 900px) { .wh-ph-grid.no-ph { grid-template-rows: 44px auto; } }
+/* «Заказы»: нажатие на название — заменить деталь; прежняя — мелко */
+.ord-name-edit { cursor: pointer; }
+.ord-was { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }

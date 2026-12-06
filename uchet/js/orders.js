@@ -163,7 +163,8 @@ function renderOrderView() {
               ? `<div class="main-name ord-photo-stack"><span>${escapeHtml(it.name)}</span><span class="ord-photo-sep">—</span>`
                 + `<button class="util ord-photo-btn" data-photo="${escapeHtml(it.photo)}">Изображение</button></div>${ordModelTags(it)}`
               : `<button class="util ord-photo-btn" data-photo="${escapeHtml(it.photo)}">Изображение</button><span class="main-name"></span>`)
-          : `<div class="main-name">${escapeHtml(it.name)}</div>${ordModelTags(it)}`}`
+          // нажатие на название — заменить деталь (ремонтник ошибся); прежняя — мелко «было: …»
+          : `<div class="main-name${locked ? "" : " ord-name-edit"}" title="${locked ? "" : "Заменить деталь"}">${escapeHtml(it.name)}${it.was ? `<div class="ord-was">было: ${escapeHtml((it.was.code ? it.was.code + " — " : "") + it.was.name)}</div>` : ""}</div>${ordModelTags(it)}`}`
       + `<button class="chk-toggle ord-chk${it.done ? " on" : ""}" title="Собрано"${locked ? " disabled" : ""}>${it.done ? "✓" : ""}</button></div></td>`
       // «Шт» — сколько выдаём: сначала сколько просили, нет столько — вписываем, сколько есть (в углу — сколько просили)
       + `<td class="ord-num ord-iss"><input type="text" class="ord-iss-input${iss !== it.qty ? " has-ask" : ""}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${iss}"${locked ? " disabled" : ""} aria-label="Шт, выдаём">`
@@ -329,7 +330,9 @@ document.getElementById("ordChAccept").addEventListener("click", () => {
   closeModal("ordChangesOverlay");
   if (!o || !ordPending(o)) return;
   // список сборки — по новому списку ремонтника; уже поставленное «выдано» сохраняется (не больше, чем просят)
-  const had = new Map(ordItems(o).map((it) => [ordKey(it), it]));
+  // заменённая hleb деталь ищется и по новой, и по прежней (у ремонтника может быть ещё прежняя)
+  const had = new Map();
+  ordItems(o).forEach((it) => { had.set(ordKey(it), it); if (it.was) had.set(ordKey({ ...it, ...it.was }), it); });
   const next = ordBare(o.items).map((it) => {
     const h = had.get(ordKey(it));
     if (!h) return it;
@@ -337,6 +340,7 @@ document.getElementById("ordChAccept").addEventListener("click", () => {
     if (h.issued != null) n.issued = Math.min(h.issued, it.qty);
     if (h.done) n.done = true;
     if (it.photo && ordPhotoKnown(h)) { n.code = h.code; n.name = h.name; }   // уточнённое фото не теряется
+    if (h.was) { n.code = h.code; n.name = h.name; n.was = h.was; }            // и замена детали
     return n;
   });
   ordSave(o, { hleb_items: next, base_items: ordBare(o.items) });
@@ -384,14 +388,20 @@ document.getElementById("ordBody").addEventListener("click", async (e) => {
 document.getElementById("photoView").addEventListener("click", () => { document.getElementById("photoView").hidden = true; });
 
 /* ---------- «?» у фото: что это за деталь (подсказки — со «Склада») ---------- */
-let ordIdentRow = null, ordIdentPick = null;
+/* ---------- нажатие на название: заменить деталь (то же окно, подсказки со «Склада») ---------- */
+let ordIdentRow = null, ordIdentPick = null, ordIdentReplace = false;
 const ordIdentInput = document.getElementById("ordIdentName"), ordIdentBox = document.getElementById("ordIdentSuggest");
 document.getElementById("ordBody").addEventListener("click", (e) => {
-  const b = e.target.closest(".ord-ident"), o = ordSelected();
-  if (!b || !o) return;
+  const b = e.target.closest(".ord-ident, .ord-name-edit"), o = ordSelected();
+  if (!b || !o || (b.classList.contains("ord-name-edit") && o.accounted_at)) return;
   ordIdentRow = +b.closest("tr").dataset.i;
   const it = ordItems(o)[ordIdentRow];
-  ordIdentPick = ordPhotoKnown(it) ? { code: it.code || "", name: it.name } : null;
+  ordIdentReplace = !it.photo;
+  document.getElementById("ordIdentTitle").textContent = ordIdentReplace ? "Заменить деталь" : "Что это за деталь?";
+  document.getElementById("ordIdentHelp").textContent = ordIdentReplace
+    ? (it.was ? "Ремонтник просил: " + (it.was.code ? it.was.code + " — " : "") + it.was.name + "." : "Ремонтник увидит новую деталь и прежнюю мелко — «вместо».")
+    : "Пусто — фото снова «не уточнено» и в учёт не идёт.";
+  ordIdentPick = ordIdentReplace || ordPhotoKnown(it) ? { code: it.code || "", name: it.name } : null;
   ordIdentInput.value = ordIdentPick ? ordIdentPick.name : "";
   document.getElementById("ordIdentCode").textContent = ordIdentPick && ordIdentPick.code ? ordIdentPick.code : "";
   ordIdentBox.classList.remove("open"); ordIdentBox.innerHTML = "";
@@ -414,7 +424,18 @@ document.getElementById("ordIdentSave").addEventListener("click", () => {
   const o = ordSelected(), name = ordIdentInput.value.trim(), i = ordIdentRow;
   if (!o || i == null) { ordIdentClose(); return; }
   const pick = ordIdentPick && ordIdentPick.name === name ? ordIdentPick : { code: "", name };
+  const replace = ordIdentReplace;
   ordIdentClose();
+  if (replace) {
+    const it0 = ordItems(o)[i];
+    if (!name || !it0 || ((it0.code || "") === pick.code && it0.name === pick.name)) return;   // пусто или то же — ничего
+    ordEditItem(o, i, (it) => {
+      if (!it.was) it.was = { code: it.code || "", name: it.name };
+      it.code = pick.code; it.name = pick.name;
+      if (it.was.code === it.code && it.was.name === it.name) delete it.was;   // вернули как было
+    }, true);
+    return;
+  }
   ordEditItem(o, i, (it) => {
     if (pick.name) { it.code = pick.code; it.name = pick.name; }
     else { it.code = ""; it.name = "Фото"; }   // пусто — снова «не уточнено»
