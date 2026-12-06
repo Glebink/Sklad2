@@ -180,3 +180,26 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zk-stock-head:has(#zkGroupWrap:not([hidden])) .wh-title-btn::after { position: absolute; right: 11px; top: 50%; margin: -6px 0 0; }
 .zk-stock-head:has(#zkGroupWrap:not([hidden])) .menu-wrap:has(.menu-panel.open) .wh-title-btn::after { transform: rotate(-135deg); margin-top: -2px; }
+/* «Склад»: шапка — только «Остаток» над столбиком остатка; фон таблицы — у строк */
+.zk-stock-table { background: transparent; border: none; border-radius: 0; overflow: visible; }
+.zk-stock-table tbody { background: var(--surface); outline: 1px solid var(--border); outline-offset: -1px; }
+.zk-stock-table thead th { background: transparent; border: none; padding: 0; height: 30px; }
+.zk-stock-table th.zk-stock-name-th { padding-right: 0; }
+.zk-stock-table thead .zk-sort { right: 0; top: auto; bottom: 0; transform: none; width: 84px; height: 30px; padding: 0; border-radius: 8px 8px 0 0; border-bottom: none;
+  background: var(--surface-2); }
+.zk-stock-table thead .zk-sort.on { background: var(--accent); }
+/* строка с фото: сверху код | модель | остаток, снизу название | фото */
+.zk-stock-table td.zk-ph { padding: 0; }
+.zk-ph-grid { display: grid; grid-template-columns: minmax(0, 1fr) 52px 84px; grid-template-rows: 40px 92px; }
+.zk-ph-grid > div { box-sizing: border-box; min-width: 0; }
+.zk-ph-code { grid-column: 1; grid-row: 1; display: flex; align-items: center; padding: 0 10px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.zk-ph-code .code-text { font-family: var(--mono); font-weight: 700; font-size: 15px; letter-spacing: .02em; color: var(--fg); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-ph-model { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--muted);
+  border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; line-height: 1.1; }
+.zk-ph-qty { grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; border-bottom: 1px solid var(--border); }
+.zk-ph-qty.zero { color: var(--bad-ink); }
+.zk-ph-name { grid-column: 1; grid-row: 2; padding: 8px 10px; border-right: 1px solid var(--border); line-height: 1.3; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+.zk-ph-photo { grid-column: 2 / 4; grid-row: 2; padding: 6px; display: flex; }
+.zk-ph-img { flex: 1; min-width: 0; border-radius: 8px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: zoom-in; }
+.zk-ph-img img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+@media (min-width: 900px) { .zk-ph-grid { grid-template-columns: minmax(0, 1fr) 70px 96px; grid-template-rows: 44px 110px; } .zk-stock-table thead .zk-sort { width: 96px; } }

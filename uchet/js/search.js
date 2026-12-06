@@ -113,3 +113,46 @@ function whGroupsFor(model) {
   return Array.isArray(l) ? l : (WH_GROUPS[model] || null);
 }
 function groupOf(item, model) { return (item.groups && item.groups[model]) || ""; }
+
+/* ---------- фото деталей «Склада»: закрытый бакет part_photos, у позиции photo — путь (каталог 5.0 — «cat5/<код>.jpg»).
+   Ссылки — временные (createSignedUrls, пачкой), кэш на 5 ч. <img data-part-photo="путь"> заполняет fillPartPhotos. ---------- */
+const PART_PHOTOS = "part_photos";
+const partPhotoUrls = {};   // путь → { url, until }
+async function partPhotoUrlsFor(client, paths) {
+  const now = Date.now(), need = [...new Set(paths)].filter((p) => p && !(partPhotoUrls[p] && partPhotoUrls[p].until > now));
+  if (need.length && client) {
+    const r = await client.storage.from(PART_PHOTOS).createSignedUrls(need, 6 * 3600);
+    if (r.error) throw r.error;
+    (r.data || []).forEach((x) => { if (x && x.signedUrl && x.path) partPhotoUrls[x.path] = { url: x.signedUrl, until: now + 5 * 3600e3 }; });
+  }
+  return paths.map((p) => (partPhotoUrls[p] || {}).url || "");
+}
+function fillPartPhotos(root, client) {
+  const imgs = Array.from((root || document).querySelectorAll("img[data-part-photo]"));
+  if (!imgs.length) return;
+  partPhotoUrlsFor(client, imgs.map((i) => i.dataset.partPhoto)).then((urls) => {
+    imgs.forEach((img, k) => { if (urls[k] && img.getAttribute("src") !== urls[k]) img.src = urls[k]; });
+  }).catch(() => {});   // нет связи — без картинок, строка остаётся
+}
+// фото на весь экран (#photoView — общий с фото заказов)
+async function openPartPhoto(path, client) {
+  const v = document.getElementById("photoView"), img = v.querySelector("img");
+  v.hidden = false; img.removeAttribute("src");
+  try { const [u] = await partPhotoUrlsFor(client, [path]); if (!u) throw new Error("нет ссылки"); img.src = u; }
+  catch (e) { v.hidden = true; alert("Фото не загрузилось (нет связи?): " + ((e && e.message) || e)); }
+}
+// картинка из файла → JPEG не больше max px по большей стороне
+function shrinkImage(file, max) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error("не удалось сжать фото"))), "image/jpeg", 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("не удалось прочитать фото")); };
+    img.src = url;
+  });
+}

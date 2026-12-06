@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612060750">
-<link rel="stylesheet" href="../auth.css?v=2612060750">
+<link rel="stylesheet" href="style.css?v=2612060816">
+<link rel="stylesheet" href="../auth.css?v=2612060816">
 </head>
 <body>
 
@@ -199,8 +199,9 @@
   <table>
     <thead>
       <tr>
-        <th class="sortable" data-table="wh" data-section="parts" data-col="code">Код <span class="sort-arrow">↕</span></th>
-        <th class="sortable" data-table="wh" data-section="parts" data-col="name">Наименование <span class="sort-arrow">↕</span><span class="sortable wh-oc-sort" data-table="wh" data-section="parts" data-col="ocqty" title="Сортировать по остатку 1С">1С <span class="sort-arrow">↕</span></span></th>
+        <!-- шапка — только «1С» над столбиком остатка (сортировка); «Код» / «Наименование» убраны -->
+        <th class="wh-th-blank"></th>
+        <th class="wh-th-oc"><span class="sortable wh-oc-sort" data-table="wh" data-section="parts" data-col="ocqty" title="Сортировать по остатку 1С">1С <span class="sort-arrow">↕</span></span></th>
       </tr>
     </thead>
     <tbody id="wh-body-parts"></tbody>
@@ -467,6 +468,16 @@
     <div id="whEditKeysWrap">
       <div class="field-label">Ключевые слова для поиска (через запятую)</div>
       <input type="text" id="whEditKeys" autocomplete="off" placeholder="шина, покрышка, резина передняя">
+    </div>
+    <!-- фото детали (только hleb): показывается в строке «Склада» и у ремонтников -->
+    <div id="whEditPhotoWrap">
+      <div class="field-label">Фото</div>
+      <div class="wh-edit-photo">
+        <span class="wh-edit-photo-prev" id="whEditPhotoPrev" hidden><img alt=""></span>
+        <button type="button" class="util" id="whEditPhotoAdd">Загрузить</button>
+        <button type="button" class="util" id="whEditPhotoDel" hidden>Убрать</button>
+        <input type="file" id="whEditPhotoFile" accept="image/*" hidden>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="confirm-no" id="whEditCancel">Отмена</button>
@@ -752,22 +763,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612060750"></script>
+<script src="../auth.js?v=2612060816"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612060750"></script>
-<script src="js/search.js?v=2612060750"></script>
-<script src="js/consumption.js?v=2612060750"></script>
-<script src="js/tickets.js?v=2612060750"></script>
-<script src="js/warehouse.js?v=2612060750"></script>
-<script src="js/tabs.js?v=2612060750"></script>
-<script src="js/stock-import.js?v=2612060750"></script>
-<script src="js/onec.js?v=2612060750"></script>
-<script src="js/ui.js?v=2612060750"></script>
-<script src="js/sync.js?v=2612060750"></script>
-<script src="js/inventory.js?v=2612060750"></script>
-<script src="js/orders.js?v=2612060750"></script>
-<script src="js/accounts.js?v=2612060750"></script>
-<script src="js/start.js?v=2612060750"></script>
+<script src="js/core.js?v=2612060816"></script>
+<script src="js/search.js?v=2612060816"></script>
+<script src="js/consumption.js?v=2612060816"></script>
+<script src="js/tickets.js?v=2612060816"></script>
+<script src="js/warehouse.js?v=2612060816"></script>
+<script src="js/tabs.js?v=2612060816"></script>
+<script src="js/stock-import.js?v=2612060816"></script>
+<script src="js/onec.js?v=2612060816"></script>
+<script src="js/ui.js?v=2612060816"></script>
+<script src="js/sync.js?v=2612060816"></script>
+<script src="js/inventory.js?v=2612060816"></script>
+<script src="js/orders.js?v=2612060816"></script>
+<script src="js/accounts.js?v=2612060816"></script>
+<script src="js/start.js?v=2612060816"></script>
 
 </body>
 </html>

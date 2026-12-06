@@ -1760,3 +1760,40 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
   #whGroupBtn { display: flex; box-sizing: border-box; min-width: var(--wh-title-w, 0px); }   /* «Узлы» не уже кнопки категорий (ширину ставит warehouse.js) */
   #whGroupBtn::after { margin-left: auto; }   /* стрелка — у правого края */
 }
+
+/* ==================== «Склад»: шапка — только «1С»; строки с фото деталей ====================
+   Шапка сокращена до вкладки «1С» над столбиком остатка; фон таблицы — у строк (tbody), над ними — фон страницы. */
+#viewWarehouse table { background: transparent; border: none; border-radius: 0; overflow: visible; }
+#viewWarehouse tbody { background: var(--surface); outline: 1px solid var(--border); outline-offset: -1px; }
+#viewWarehouse thead th { background: transparent; border: none; padding: 0; height: 30px; }
+#viewWarehouse thead th.wh-th-oc { position: relative; }
+#viewWarehouse thead .wh-oc-sort { float: none; position: absolute; right: 40px; bottom: 0; width: 60px; height: 30px; margin: 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-bottom: none;
+  border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 700; }
+#viewWarehouse thead .wh-oc-sort::before { inset: -6px -8px 0; }
+@media (min-width: 900px) { #viewWarehouse thead .wh-oc-sort { right: 48px; width: 80px; } }
+/* строка с фото: сверху код | модель | остаток | ⋮, снизу наименование | фото (под моделью, остатком и ⋮) */
+#viewWarehouse td.name.wh-ph { padding: 0; height: auto; }
+.wh-ph-grid { display: grid; grid-template-columns: minmax(0, 1fr) 52px 60px 40px; grid-template-rows: 40px 92px; }
+.wh-ph-grid > div { box-sizing: border-box; min-width: 0; }
+.wh-ph-code { grid-column: 1; grid-row: 1; display: flex; align-items: center; padding: 0 10px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.wh-ph-code .code-text { font-family: var(--mono); font-weight: 700; font-size: 15px; letter-spacing: .02em; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wh-ph-model { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--muted);
+  border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; line-height: 1.1; }
+.wh-ph-qty { grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; border-bottom: 1px solid var(--border); }
+.wh-ph-qty.zero { color: var(--bad); }
+.wh-ph-menu { grid-column: 4; grid-row: 1; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--border); }
+.wh-ph-menu .iconbtn { width: 30px; height: 30px; }
+.wh-ph-name { grid-column: 1; grid-row: 2; padding: 8px 10px; border-right: 1px solid var(--border); line-height: 1.3; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+.wh-ph-name .alt-name { margin-top: 4px; }
+.wh-ph-photo { grid-column: 2 / 5; grid-row: 2; padding: 6px; display: flex; }
+.wh-ph-img { flex: 1; min-width: 0; border-radius: 8px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: zoom-in; }
+.wh-ph-img img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+@media (min-width: 900px) { .wh-ph-grid { grid-template-columns: minmax(0, 1fr) 70px 80px 48px; grid-template-rows: 44px 110px; } }
+/* фото в окне правки позиции */
+.wh-edit-photo { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.wh-edit-photo .util { flex: none; width: auto; height: 36px; padding: 0 12px; margin-top: 0; }
+.wh-edit-photo-prev { width: 96px; height: 72px; border-radius: 8px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+  overflow: hidden; cursor: zoom-in; }
+.wh-edit-photo-prev[hidden] { display: none; }
+.wh-edit-photo-prev img { max-width: 100%; max-height: 100%; object-fit: contain; }

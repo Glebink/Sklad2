@@ -429,6 +429,13 @@ function renderStock() {
   $("zkStockBody").innerHTML = list.length ? list.map((it) => {
     const ms = modelsOf(it).map((m) => `<span>${esc(m.replace(/^YGW\s*/i, ""))}</span>`).join("");
     const n = it.ocqty;
+    // с фото — в две строки: сверху код | модель | остаток, снизу название | фото (нажатие — на весь экран)
+    if (it.photo) return `<tr class="zk-ph-row${n === 0 ? " zk-zero" : ""}"><td class="zk-ph" colspan="2"><div class="zk-ph-grid">`
+      + `<div class="zk-ph-code">${it.code ? `<span class="code-text" data-code="${esc(it.code)}">${esc(it.code)}</span>` : "—"}</div>`
+      + `<div class="zk-ph-model">${esc(modelsOf(it).map((m) => m.replace(/^YGW\s*/i, "")).join(" · "))}</div>`
+      + `<div class="zk-ph-qty${n === 0 ? " zero" : ""}">${n == null ? "—" : n}</div>`
+      + `<div class="zk-ph-name">${esc(it.name)}</div>`
+      + `<div class="zk-ph-photo"><span class="zk-ph-img" data-photo="${esc(it.photo)}"><img data-part-photo="${esc(it.photo)}" alt="" loading="lazy"></span></div></div></td></tr>`;
     // как на «Складе» у hleb: в углу названия — модели сверху, остаток 1С снизу; код — нажатием копируется
     return `<tr${n === 0 ? ` class="zk-zero"` : ""}><td class="code">${it.code ? `<span class="code-text" data-code="${esc(it.code)}">${esc(it.code)}</span>` : "—"}</td>`
       + `<td class="name"><span class="zk-stock-n">${esc(it.name)}</span><span class="zk-stock-corner">${ms ? `<span class="zk-stock-models-tag">${ms}</span>` : ""}`
@@ -436,6 +443,7 @@ function renderStock() {
   }).join("") : `<tr><td colspan="2" class="wh-empty">Ничего не найдено.</td></tr>`;
   markCopied();
   fitCodes();
+  fillPartPhotos($("zkStockBody"), sb());
 }
 // раскрывающийся список категорий — как на «Складе» учёта
 // длинный код, не влезающий в ячейку, — мельче шрифт, чтобы помещался целиком (не меньше 8 px)
@@ -454,6 +462,8 @@ $("zkStockSort").addEventListener("click", () => { stockSort = stockSort === "" 
 let copiedCode = "";
 function markCopied() { document.querySelectorAll("#zkStockBody .code-text").forEach((el) => el.classList.toggle("code-copied", !!copiedCode && el.dataset.code === copiedCode)); }
 document.addEventListener("click", (e) => {
+  const ph = e.target.closest("#zkStockBody .zk-ph-img");
+  if (ph) { openPartPhoto(ph.dataset.photo, sb()); return; }
   const span = e.target.closest("#zkStockBody .code-text");
   if (span) {
     const t = span.dataset.code;
@@ -539,7 +549,7 @@ async function loadOrders() {
 async function loadCatalog() {
   const r = await Auth.withTimeout(sb().from("sklad_kv").select("value").eq("key", "potreblenie_catalog_v1").maybeSingle(), 15000);
   if (r.error || !r.data || !r.data.value || !Array.isArray(r.data.value.parts)) return;
-  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, groups: it.groups || {} })), groupLists: r.data.value.groupLists || null };
+  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, groups: it.groups || {}, photo: it.photo || "" })), groupLists: r.data.value.groupLists || null };
   saveLocal(CATALOG_KEY, catalog);
   renderStock();   // «Склад» открыт — показать свежие остатки
 }

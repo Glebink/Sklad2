@@ -77,13 +77,21 @@ function renderWhRows(section) {
   tbody.innerHTML = whFilteredPairs(section).map(({ item, i }) => {
     const key = countKey(section, item);
     const ocInfo = oneCInfoFor(item.code, item);
+    if (item.photo) return whPhotoRowHtml(section, item, i, key, ocInfo, picked.has(key));
     return `<tr data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}"${picked.has(key) ? ' class="row-picked"' : ""}>
       <td class="code">${item.code ? `<span class="code-text" data-code="${escapeHtml(item.code)}">${formatCodeDisplay(item.code)}</span>` : "—"}</td>
       <td class="name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}
         <span class="oc-side">
         <span class="wh-corner">${modelBadgesHtml(modelsOf(item), true)}<span class="wh-oc-qty" title="Остаток 1С">${ocInfo ? ocInfo.qty : "—"}</span></span>
-        <span class="oc-btns">
-        <div class="menu-wrap wh-menu-wrap">
+        <span class="oc-btns">${whRowMenuHtml(section, i)}</span>
+        </span>
+      </td>
+    </tr>`;
+  }).join("");
+  fillPartPhotos(tbody, window.Auth && Auth.sb);
+}
+function whRowMenuHtml(section, i) {
+  return `<div class="menu-wrap wh-menu-wrap">
           <button class="iconbtn wh-menu-btn" data-section="${section}" data-index="${i}" title="Действия">⋮</button>
           <div class="menu-panel wh-menu-panel">
             <button class="wh-edit" data-section="${section}" data-index="${i}" title="Редактировать">✎</button>
@@ -91,12 +99,23 @@ function renderWhRows(section) {
             <button class="wh-print" data-section="${section}" data-index="${i}" title="Печать этикеток">🖨️</button>
             <button class="wh-del danger" data-section="${section}" data-index="${i}" title="Удалить со склада">✕</button>
           </div>
-        </div>
-        </span>
-        </span>
-      </td>
-    </tr>`;
-  }).join("");
+        </div>`;
+}
+// Строка с фото — в две строки: сверху код | модель | остаток 1С | ⋮, снизу наименование | фото (нажатие — на весь экран).
+// Ячейка — td.name: нажатие по строке отмечает её, как у обычной.
+function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
+  const models = modelsOf(item).map((m) => m.replace(/^YGW\s*/i, "")).join(" · ");
+  const q = ocInfo ? ocInfo.qty : null;
+  return `<tr class="wh-ph-row${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
+    <td class="name wh-ph" colspan="2"><div class="wh-ph-grid">
+      <div class="wh-ph-code">${item.code ? `<span class="code-text" data-code="${escapeHtml(item.code)}">${formatCodeDisplay(item.code)}</span>` : "—"}</div>
+      <div class="wh-ph-model">${escapeHtml(models)}</div>
+      <div class="wh-ph-qty${q === 0 ? " zero" : ""}" title="Остаток 1С">${q === null ? "—" : q}</div>
+      <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
+      <div class="wh-ph-name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}</div>
+      <div class="wh-ph-photo"><span class="wh-ph-img" data-photo="${escapeHtml(item.photo)}" title="Фото на весь экран"><img data-part-photo="${escapeHtml(item.photo)}" alt="" loading="lazy"></span></div>
+    </div></td>
+  </tr>`;
 }
 // Пустое состояние и заголовок фильтра.
 function whAfterRender() {
@@ -441,6 +460,8 @@ function handleWarehouseClick(e) {
     runWhRowAction(section, index, btn);
     return;
   }
+  const ph = e.target.closest(".wh-ph-img");
+  if (ph) { openPartPhoto(ph.dataset.photo, window.Auth && Auth.sb); return; }
   const link = e.target.closest(".alt-link");
   if (link) {
     // Индекс берём из самой строки, а НЕ из её позиции среди отрисованных:
@@ -516,6 +537,34 @@ function normKeys(s) {
     .filter((k) => k && !seen.has(k.toLowerCase()) && seen.add(k.toLowerCase())).join(", ");
 }
 let whEditingTarget = null;
+/* фото в окне правки: путь в бакете part_photos; «Загрузить» — сжатие до 1200 px, файл в «wh/…»; «Убрать» — только ссылка
+   (файл остаётся: фото каталога может быть у нескольких позиций) */
+let whEditPhoto = "";
+function whEditPhotoShow() {
+  const prev = document.getElementById("whEditPhotoPrev"), img = prev.querySelector("img");
+  prev.hidden = !whEditPhoto;
+  img.removeAttribute("src");
+  if (whEditPhoto) { img.dataset.partPhoto = whEditPhoto; fillPartPhotos(prev, window.Auth && Auth.sb); } else delete img.dataset.partPhoto;
+  document.getElementById("whEditPhotoDel").hidden = !whEditPhoto;
+  document.getElementById("whEditPhotoAdd").textContent = whEditPhoto ? "Заменить" : "Загрузить";
+}
+document.getElementById("whEditPhotoAdd").addEventListener("click", () => document.getElementById("whEditPhotoFile").click());
+document.getElementById("whEditPhotoDel").addEventListener("click", () => { whEditPhoto = ""; whEditPhotoShow(); });
+document.getElementById("whEditPhotoPrev").addEventListener("click", () => { if (whEditPhoto) openPartPhoto(whEditPhoto, window.Auth && Auth.sb); });
+document.getElementById("whEditPhotoFile").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0], btn = document.getElementById("whEditPhotoAdd");
+  e.target.value = "";
+  if (!f) return;
+  btn.disabled = true; btn.textContent = "Загружаю…";
+  try {
+    const blob = await shrinkImage(f, 1200);
+    const path = "wh/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+    const r = await Auth.sb.storage.from(PART_PHOTOS).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    if (r.error) throw r.error;
+    whEditPhoto = path;
+  } catch (err) { alert("Не удалось загрузить фото (нет связи?): " + ((err && err.message) || err)); }
+  finally { btn.disabled = false; whEditPhotoShow(); }
+});
 function openWhEdit(section, index) {
   whEditingTarget = { section, index };
   const item = warehouse[section][index];
@@ -528,6 +577,9 @@ function openWhEdit(section, index) {
   document.getElementById("whEditCat").classList.remove("open");
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
+  document.getElementById("whEditPhotoWrap").hidden = !canEditKeys();
+  whEditPhoto = item.photo || "";
+  whEditPhotoShow();
   const box = document.getElementById("whEditSuggestBox");
   if (box) { box.classList.remove("open"); box.innerHTML = ""; }
   openModal("whEditOverlay");
@@ -569,6 +621,7 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   if (canEditKeys()) {
     const keys = normKeys(document.getElementById("whEditKeys").value);
     if (keys) newItem.keys = keys; else delete newItem.keys;
+    if (whEditPhoto) newItem.photo = whEditPhoto; else delete newItem.photo;
   }
   // Код-заглушка: при переименовании запоминаем название 1С, иначе пара потеряется
   if (!newItem.ocName && name !== oldItem.name && code === oldItem.code && isAmbiguousCode(code)) {

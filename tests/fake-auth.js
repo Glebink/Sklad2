@@ -27,6 +27,7 @@
   const storage = { from(bucket) { return {
     async upload(path, file) { return srv("upload", { bucket, path, data: await toDataUrl(file) }); },
     async download(path) { const r = await srv("download", { path }); return r.error ? r : { data: await (await fetch(r.data)).blob() }; },
+    async createSignedUrls(paths) { const out = []; for (const path of paths) { const r = await this.createSignedUrl(path); out.push({ path, signedUrl: r.error ? null : r.data.signedUrl, error: r.error || null }); } return { data: out }; },
     async createSignedUrl(path) { const r = await srv("download", { path }); return r.error ? r : { data: { signedUrl: URL.createObjectURL(await (await fetch(r.data)).blob()) } }; },
     async remove(paths) { return srv("remove", { paths }); }
   }; } };
