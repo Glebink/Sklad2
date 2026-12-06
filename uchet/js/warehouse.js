@@ -131,9 +131,9 @@ function whEditGroupFill(cur) {
   const keep = cur || {};
   if (!cur) box.querySelectorAll("select[data-model]").forEach((s) => { keep[s.dataset.model] = s.value; });
   const models = getModelsSwitch(document.getElementById("whEditModel")).filter((m) => (whGroupsFor(m) || []).length);
-  box.innerHTML = models.map((m) => `<div class="field-label">Узел${models.length > 1 ? " " + escapeHtml(m.replace(/^YGW /, "")) : ""}</div>` +
+  box.innerHTML = models.map((m) => `<div class="wh-edit-row"><div class="field-label">Узел ${escapeHtml(m.replace(/^YGW /, ""))}</div>` +
     `<select class="wh-edit-group" data-model="${escapeHtml(m)}"><option value="">— без узла —</option>` +
-    whGroupsFor(m).map((g) => `<option${g === keep[m] ? " selected" : ""}>${escapeHtml(g)}</option>`).join("") + `</select>`).join("");
+    whGroupsFor(m).map((g) => `<option${g === keep[m] ? " selected" : ""}>${escapeHtml(g)}</option>`).join("") + `</select></div>`).join("");
   document.getElementById("whEditGroupWrap").hidden = !models.length || getModelSwitch(document.getElementById("whEditCat")) !== "scooter";
 }
 ["whEditModel"].forEach((id) => document.getElementById(id).addEventListener("click", () => setTimeout(() => whEditGroupFill(), 0)));
@@ -593,9 +593,7 @@ function closeWhEdit() {
   closeModal("whEditOverlay");
 }
 document.getElementById("whEditCancel").addEventListener("click", closeWhEdit);
-document.getElementById("whEditOverlay").addEventListener("click", (e) => {
-  if (e.target.id === "whEditOverlay") closeWhEdit();
-});
+// нажатие мимо окна его не закрывает — только «Отмена» / «Сохранить» (защита от случайных нажатий)
 document.getElementById("whEditSave").addEventListener("click", () => {
   if (!whEditingTarget) return;
   const { section, index } = whEditingTarget;

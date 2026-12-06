@@ -129,7 +129,14 @@ function formatCodeDisplay(code) {
 /* ==================== Модалки: открыть/закрыть (по id или по элементу) ==================== */
 // Пока открыто окно, страница под ним не прокручивается (на iPhone прокрутка длинного окна
 // уезжала на фон, а само окно стояло на месте).
-function syncModalLock() { document.documentElement.classList.toggle("modal-lock", !!document.querySelector(".modal-overlay.open")); }
+// iPhone не слушает overflow:hidden у body — страницу на время окна фиксируем на месте и потом возвращаем прокрутку.
+let modalLockY = 0;
+function syncModalLock() {
+  const on = !!document.querySelector(".modal-overlay.open"), html = document.documentElement;
+  if (on === html.classList.contains("modal-lock")) return;
+  if (on) { modalLockY = window.pageYOffset; document.body.style.top = -modalLockY + "px"; html.classList.add("modal-lock"); }
+  else { html.classList.remove("modal-lock"); document.body.style.top = ""; window.scrollTo({ top: modalLockY, behavior: "instant" }); }
+}
 // Счётчики в списке категорий: в конце каждой кнопки [data-cat] — число позиций (count(cat, model));
 // у «Самокаты ▸» (data-model="") — все самокаты.
 function fillCatCounts(panel, count) {

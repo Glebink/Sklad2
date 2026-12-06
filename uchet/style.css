@@ -443,6 +443,9 @@
   .modal-overlay.open { display: flex; }
   /* окно открыто — фон не прокручивается; прокрутка окна не передаётся странице */
   html.modal-lock, html.modal-lock body { overflow: hidden; }
+  html.modal-lock body { position: fixed; left: 0; right: 0; width: 100%; }   /* iPhone: фон стоит (прокрутку возвращает syncModalLock) */
+  /* высокое окно прокручивается само, а не страница под ним */
+  .modal-box { max-height: calc(100dvh - 64px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   .modal-overlay { overscroll-behavior: contain; }
   .modal-box.wide { overscroll-behavior: contain; touch-action: pan-y; }
   /* Окна, которые открываются ПОВЕРХ другого окна (сравнение и вставка
@@ -1821,3 +1824,12 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .ord-was { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
 /* «1С»: на телефоне «+ Позиция» — просто «+», чтобы рядом с «Импортом» влезало в строку */
 @media (max-width: 600px) { .oc-add-txt { display: none; } button.util.oc-add-btn { min-width: 36px; font-size: 18px; font-weight: 700; padding-left: 10px; padding-right: 10px; } }
+/* окно правки позиции «Склада»: категория и узлы — подпись слева, поле справа (компактно) */
+#whEditOverlay .wh-edit-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+#whEditOverlay .wh-edit-row > .field-label { flex: 0 0 84px; margin: 0; text-align: left; }
+#whEditOverlay .wh-edit-row > .wh-edit-cat-wrap, #whEditOverlay .wh-edit-row > .wh-edit-group { flex: 1 1 auto; min-width: 0; margin: 0; }
+#whEditOverlay .wh-edit-row .wh-edit-cat-btn { min-height: 40px; font-size: 16px; }
+#whEditOverlay .wh-edit-row select.wh-edit-group { height: 40px; padding: 0 10px; line-height: normal; font-weight: 700; }
+#whEditOverlay .wh-edit-models { margin-bottom: 8px; }
+#whEditOverlay .wh-edit-models .ms-opt { min-height: 40px; }
+#whEditGroupWrap { margin-bottom: 4px; }

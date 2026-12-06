@@ -819,6 +819,24 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "склад: окно правки — компактно, мимо не закрывается, фон стоит"() {
+    const s = seededServer(), d = await device(s, { width: 390, height: 500, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
+    await p.waitForTimeout(100);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(200);
+    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Узел 5.0"], "категория и узел — подпись слева");
+    const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
+    assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
+    await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await p.waitForTimeout(200);
+    await p.mouse.click(5, 5); await p.waitForTimeout(100);
+    eq(await p.isVisible("#whEditOverlay .modal-box"), true, "нажатие мимо окна его не закрывает");
+    await p.click("#whEditCancel"); await p.waitForTimeout(150);
+    eq(await p.isVisible("#whEditOverlay .modal-box"), false, "«Отмена» закрывает");
+    eq(await p.evaluate(() => pageYOffset), 400, "страница под окном не прокрутилась");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
