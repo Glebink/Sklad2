@@ -339,8 +339,23 @@ $("zkBody").addEventListener("click", (e) => {
   if (ph) { openPhoto(ph.dataset.photo); return; }
   const del = e.target.closest(".zk-del"), o = current();
   if (!del || !editable(o)) return;
-  const gone = o.items.splice(+del.closest("tr").dataset.i, 1)[0];
-  if (gone && gone.photo) sb().storage.from(PHOTO_BUCKET).remove([gone.photo]).catch(() => {});
+  const it = o.items[+del.closest("tr").dataset.i];
+  if (!it) return;
+  delAsk = { o, it };
+  $("zkDelName").textContent = it.photo && !it.name ? "Фото детали" : (it.code ? it.code + " — " : "") + (it.name || "Фото детали") + " · " + it.qty + " шт.";
+  openModal("zkDelAsk");
+});
+// подтверждение удаления позиции: нажатие мимо окна его не закрывает
+let delAsk = null;
+$("zkDelNo").addEventListener("click", () => { delAsk = null; closeModal("zkDelAsk"); });
+$("zkDelYes").addEventListener("click", () => {
+  closeModal("zkDelAsk");
+  if (!delAsk) return;
+  const { o, it } = delAsk; delAsk = null;
+  const i = o.items.indexOf(it);
+  if (i < 0 || !editable(o)) return;
+  o.items.splice(i, 1);
+  if (it.photo) sb().storage.from(PHOTO_BUCKET).remove([it.photo]).catch(() => {});
   scheduleSave(o);
   render();
 });

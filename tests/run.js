@@ -653,7 +653,11 @@ const tests = {
     await q.click("#ordChAccept"); await q.waitForTimeout(150);
     eq(s.db.parts_orders[0].hleb_items.map((it) => [it.qty, it.issued]), [[3, 2], [1, undefined], [5, undefined]], "принято, «выдано» сохранилось");
     // убрал деталь — hleb отказывает: список ремонтника возвращается
-    await p.tap('#zkBody tr[data-i="1"] .zk-del'); await p.waitForTimeout(800);
+    await p.tap('#zkBody tr[data-i="1"] .zk-del'); await p.waitForTimeout(150);
+    eq(await p.textContent("#zkDelName"), "333 — Мотор-колесо · 1 шт.", "подтверждение удаления: что удаляем");
+    await p.mouse.click(5, 5); await p.tap("#zkDelNo"); await p.waitForTimeout(100);
+    eq(await p.$$eval("#zkBody tr[data-i]", (a) => a.length), 3, "«Нет» — позиция на месте");
+    await p.tap('#zkBody tr[data-i="1"] .zk-del'); await p.waitForTimeout(150); await p.tap("#zkDelYes"); await p.waitForTimeout(800);
     await q.evaluate(() => loadOrders()); await q.click("#ordRefreshBtn"); await q.waitForTimeout(100);
     eq(await q.$$eval("#ordChList li", (a) => a.map((x) => x.textContent)), ["− Мотор-колесо 333 — убрал"], "удаление в окне");
     await q.click("#ordChReject"); await q.waitForTimeout(150);
