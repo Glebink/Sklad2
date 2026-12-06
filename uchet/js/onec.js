@@ -257,7 +257,10 @@ function altNameHtml(selfCode, info, clickable) {
 function scrollRowIntoView(tr) {
   if (!tr || !tr.getBoundingClientRect) return;
   const head = document.getElementById("stickyTop");
-  const top = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+  let top = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+  // на «Складе» под шапкой ещё прилипшая строка фильтров
+  const sh = tr.closest && tr.closest("#viewWarehouse") && document.querySelector("#viewWarehouse .section-head");
+  if (sh) top += sh.offsetHeight;
   const vv = window.visualViewport;
   const vh = (vv && vv.height) || window.innerHeight;
   const free = Math.max(60, vh - top);            // сколько видно под шапкой

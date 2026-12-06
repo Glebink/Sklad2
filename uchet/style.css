@@ -1858,3 +1858,8 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 #whEditOverlay .modal-box { background: var(--suggest-bg); border: 1px solid var(--line-strong); }
 #whEditOverlay .modal-box input[type="text"], #whEditOverlay .modal-box select, #whEditOverlay .wh-edit-cat-btn, #whEditOverlay .modal-actions .confirm-no { background: var(--surface); }
 #whEditPhotoWrap { margin-top: 10px; }
+/* «Склад»: строка фильтров (категория, узел, ✎, ↶ ↷) прилипает под строкой поиска, как и она.
+   body — overflow-x: clip, а не hidden: hidden делает body прокручиваемым блоком, и sticky не работает. */
+html body { overflow-x: clip; }
+#viewWarehouse .section-head { position: sticky; top: var(--sticky-bottom, 0px); z-index: 140; background: var(--bg); margin-top: 14px; padding: 8px 0; }
+

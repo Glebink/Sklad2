@@ -914,6 +914,24 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "склад: строка фильтров прилипает под поиском"() {
+    for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 760, touch: true }]) {
+      const s = seededServer(), d = await device(s, size), p = await d.open("/uchet/"); await sync(p);
+      await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.querySelector("#viewWarehouse .table-scroll").style.minHeight = "4000px"; });
+      await p.waitForTimeout(200);
+      await p.evaluate(() => window.scrollTo(0, 1200)); await p.waitForTimeout(200);
+      const r = await p.evaluate(() => ({ head: Math.round(document.querySelector("#viewWarehouse .section-head").getBoundingClientRect().top),
+        search: Math.round(document.getElementById("stickyTop").getBoundingClientRect().bottom), y: window.scrollY }));
+      assert(r.y > 1000, "страница прокрутилась");
+
+      assert(Math.abs(r.head - r.search) <= 1, `${size.width}: фильтры сразу под поиском (${r.head} / ${r.search})`);
+      eq(await p.evaluate(() => { const b = document.getElementById("whUndoBtn").getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === document.getElementById("whUndoBtn"); }), true, "↶ видна и нажимается");
+      await p.click("#whTitle"); await p.waitForTimeout(150);
+      eq(await p.isVisible("#whFilterPanel"), true, "список категорий открывается");
+      eq(d.errors, [], "ошибки страницы"); await d.close();
+    }
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);

@@ -116,6 +116,8 @@ function syncStickyTopHeight(force) {
   if (!force && isTypingNow()) return; // не пересчитываем во время анимации клавиатуры
   const tb = document.getElementById("topbar");
   stickyTopPlaceholder.style.height = (stickyTopEl.offsetHeight + (tb ? tb.offsetHeight : 0)) + "px";
+  // низ закреплённой шапки — под ним прилипает строка фильтров «Склада» (#viewWarehouse .section-head)
+  document.documentElement.style.setProperty("--sticky-bottom", Math.max(0, Math.round(stickyTopEl.getBoundingClientRect().bottom)) + "px");
 }
 window.addEventListener("resize", syncStickyTopHeight);
 // Оставлено под старым именем, чтобы не переписывать остальные места
