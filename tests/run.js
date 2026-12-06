@@ -796,6 +796,29 @@ const tests = {
     eq(r.errors, [], "ошибки страницы"); await r.close();
   },
 
+  async "1С: «+ Позиция» — новая позиция вручную"() {
+    const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabOneCBtn"); await p.waitForTimeout(150);
+    const n0 = await p.evaluate(() => onec.parts.length);
+    await p.click("#ocAddBtn"); await p.waitForTimeout(100);
+    eq(await p.textContent("#ocEditTitle"), "Новая позиция 1C:", "окно новой позиции");
+    eq(await p.isVisible("#ocEditQty"), true, "поле остатка");
+    await p.fill("#ocEditCode", "111"); await p.fill("#ocEditName", "Дубль");
+    await p.click("#ocEditSave"); await p.waitForTimeout(100);   // alert «код уже есть» принимается сам
+    eq(await p.evaluate(() => onec.parts.length), n0, "дубль кода не добавлен");
+    await p.fill("#ocEditCode", "555"); await p.fill("#ocEditName", "Гайка М8"); await p.fill("#ocEditQty", "40");
+    await p.click('#ocEditModel [data-model="YGW 5.0"]'); await p.click('#ocEditCat [data-model="scooter"]');
+    await p.click("#ocEditSave"); await p.waitForTimeout(300);
+    eq(await p.evaluate(() => onec.parts[onec.parts.length - 1]), { code: "555", name: "Гайка М8", qty: 40, model: "YGW 5.0", cat: "scooter" }, "позиция добавлена");
+    eq(await p.isVisible("#ocEditOverlay"), false, "окно закрыто");
+    eq(await p.$$eval("#oc-body-parts tr.row-flash", (a) => a.length), 1, "новая строка подсвечена");
+    await sync(p);
+    assert(s.kv("potreblenie_onec_v1").parts.some((x) => x.code === "555"), "сохранено на сервере");
+    await p.click("#ocUndoBtn"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => onec.parts.length), n0, "↶ убирает добавленную");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);

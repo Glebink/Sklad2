@@ -571,13 +571,19 @@ function openConfirmOneC(section, index) {
 let ocEditingTarget = null;
 function openOcEdit(section, index) {
   ocEditingTarget = { section, index };
-  const item = onec[section][index];
+  const item = index < 0 ? { code: "", name: "" } : onec[section][index];   // index < 0 — новая позиция
+  document.getElementById("ocEditTitle").textContent = index < 0 ? "Новая позиция 1C:" : "Изменить позицию 1C:";
+  document.getElementById("ocEditQtyWrap").hidden = index >= 0;
+  document.getElementById("ocEditQty").value = "";
   document.getElementById("ocEditCode").value = item.code || "";
   document.getElementById("ocEditName").value = item.name;
   setModelsSwitch(document.getElementById("ocEditModel"), ocModelsOf(item));
-  setModelSwitch(document.getElementById("ocEditCat"), ocCatOf(item));
+  setModelSwitch(document.getElementById("ocEditCat"), index < 0 ? "" : ocCatOf(item));
   openModal("ocEditOverlay");
+  if (index < 0) setTimeout(() => document.getElementById("ocEditCode").focus(), 50);
 }
+document.getElementById("ocAddBtn").addEventListener("click", () => openOcEdit("parts", -1));
+document.getElementById("ocEditQty").addEventListener("input", (e) => { const d = e.target.value.replace(/\D+/g, ""); if (d !== e.target.value) e.target.value = d; });
 function closeOcEdit() {
   ocEditingTarget = null;
   closeModal("ocEditOverlay");
@@ -591,12 +597,27 @@ document.getElementById("ocEditSave").addEventListener("click", () => {
   const { section, index } = ocEditingTarget;
   const code = document.getElementById("ocEditCode").value.trim();
   const name = document.getElementById("ocEditName").value.trim();
-  if (!name) { closeOcEdit(); return; }
+  if (!name) { if (index < 0) { alert("Впишите наименование."); return; } closeOcEdit(); return; }
   // проверка дубля кода
   if (code && onec[section].some((it, i) => i !== index && it.code === code)) {
     alert("Позиция с таким кодом уже есть в 1C."); return;
   }
   const [model = "", model2 = ""] = getModelsSwitch(document.getElementById("ocEditModel"));
+  if (index < 0) {   // новая позиция — в конец справочника, сразу показать
+    const item = { code, name, qty: parseInt(document.getElementById("ocEditQty").value, 10) || 0 };
+    if (model) item.model = model;
+    if (model2) item.model2 = model2;
+    const cat = getModelSwitch(document.getElementById("ocEditCat"));
+    if (WH_CATS[cat]) item.cat = cat;
+    pushOcHistory();
+    onec[section].push(item);
+    rebuildCrossIndexes();
+    saveOneC();
+    renderOneCAll();
+    closeOcEdit();
+    highlightRows([revealRow("oc", section, onec[section].length - 1)]);
+    return;
+  }
   pushOcHistory();
   // остаток не правится вручную — только импортом из 1С
   const updated = Object.assign({}, onec[section][index], { code, name, model });

@@ -1332,7 +1332,7 @@ td.wh-empty { text-align: center; color: var(--muted); padding: 18px 8px; }
   font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--muted);
   white-space: nowrap; pointer-events: none;
 }
-.oc-import-btn { margin-left: auto; }
+.oc-add-btn { margin-left: auto; }
 /* «Учёт» на ПК: строки ниже (ширина колонок не меняется) — больше строк на экране без прокрутки */
 @media (min-width: 900px) {
   #viewConsumption td { padding-top: 1px; padding-bottom: 1px; }
@@ -1819,3 +1819,5 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 /* «Заказы»: нажатие на название — заменить деталь; прежняя — мелко */
 .ord-name-edit { cursor: pointer; }
 .ord-was { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
+/* «1С»: на телефоне «+ Позиция» — просто «+», чтобы рядом с «Импортом» влезало в строку */
+@media (max-width: 600px) { .oc-add-txt { display: none; } button.util.oc-add-btn { min-width: 36px; font-size: 18px; font-weight: 700; padding-left: 10px; padding-right: 10px; } }

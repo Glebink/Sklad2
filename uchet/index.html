@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612060927">
-<link rel="stylesheet" href="../auth.css?v=2612060927">
+<link rel="stylesheet" href="style.css?v=2612060933">
+<link rel="stylesheet" href="../auth.css?v=2612060933">
 </head>
 <body>
 
@@ -241,7 +241,8 @@
     <button class="iconbtn" id="ocUndoBtn" disabled title="Отменить последнее действие">↶</button>
     <button class="iconbtn" id="ocRedoBtn" disabled title="Повторить действие">↷</button>
     <span class="oc-filter-label" id="ocFilterLabel"></span>
-    <button class="util oc-import-btn" id="ocImportBtn" title="Импорт остатков из Excel">⬆ Импорт</button>
+    <button class="util oc-add-btn" id="ocAddBtn" title="Добавить позицию в 1С вручную" aria-label="Добавить позицию">+<span class="oc-add-txt"> Позиция</span></button>
+    <button class="util" id="ocImportBtn" title="Импорт остатков из Excel">⬆ Импорт</button>
     <div class="spacer"></div>
   </div>
   <div class="table-scroll">
@@ -529,7 +530,7 @@
 <!-- Модалка редактирования позиции 1C -->
 <div class="modal-overlay" id="ocEditOverlay">
   <div class="modal-box">
-    <p>Изменить позицию 1C:</p>
+    <p id="ocEditTitle">Изменить позицию 1C:</p>
     <div class="field-label">Код</div>
     <input type="text" id="ocEditCode">
     <div class="field-label">Наименование</div>
@@ -551,6 +552,11 @@
       <button type="button" class="ms-opt" data-model="cons">Расходн.</button>
       <button type="button" class="ms-opt" data-model="cloth">Одежда</button>
       <button type="button" class="ms-opt" data-model="other">Остальн.</button>
+    </div>
+    <!-- только у новой позиции: остаток потом обновляет импорт -->
+    <div id="ocEditQtyWrap" hidden>
+      <div class="field-label">Остаток</div>
+      <input type="text" id="ocEditQty" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0">
     </div>
     <div class="modal-actions">
       <button class="confirm-no" id="ocEditCancel">Отмена</button>
@@ -770,22 +776,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612060927"></script>
+<script src="../auth.js?v=2612060933"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612060927"></script>
-<script src="js/search.js?v=2612060927"></script>
-<script src="js/consumption.js?v=2612060927"></script>
-<script src="js/tickets.js?v=2612060927"></script>
-<script src="js/warehouse.js?v=2612060927"></script>
-<script src="js/tabs.js?v=2612060927"></script>
-<script src="js/stock-import.js?v=2612060927"></script>
-<script src="js/onec.js?v=2612060927"></script>
-<script src="js/ui.js?v=2612060927"></script>
-<script src="js/sync.js?v=2612060927"></script>
-<script src="js/inventory.js?v=2612060927"></script>
-<script src="js/orders.js?v=2612060927"></script>
-<script src="js/accounts.js?v=2612060927"></script>
-<script src="js/start.js?v=2612060927"></script>
+<script src="js/core.js?v=2612060933"></script>
+<script src="js/search.js?v=2612060933"></script>
+<script src="js/consumption.js?v=2612060933"></script>
+<script src="js/tickets.js?v=2612060933"></script>
+<script src="js/warehouse.js?v=2612060933"></script>
+<script src="js/tabs.js?v=2612060933"></script>
+<script src="js/stock-import.js?v=2612060933"></script>
+<script src="js/onec.js?v=2612060933"></script>
+<script src="js/ui.js?v=2612060933"></script>
+<script src="js/sync.js?v=2612060933"></script>
+<script src="js/inventory.js?v=2612060933"></script>
+<script src="js/orders.js?v=2612060933"></script>
+<script src="js/accounts.js?v=2612060933"></script>
+<script src="js/start.js?v=2612060933"></script>
 
 </body>
 </html>
