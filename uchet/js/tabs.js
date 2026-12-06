@@ -115,6 +115,8 @@ function applySortToList(table, section) {
   list.sort((a, b) => {
     const va = getSortValue(table, section, a, state.col);
     const vb = getSortValue(table, section, b, state.col);
+    // «1С» на «Складе»: позиции без пары в 1С («—», значение -1) — всегда в конце, в обе стороны
+    if (state.col === "ocqty" && (va < 0 || vb < 0)) return (va < 0) - (vb < 0);
     const cmp = (typeof va === "string") ? va.localeCompare(vb, "ru") : (va - vb);
     return state.dir === "asc" ? cmp : -cmp;
   });

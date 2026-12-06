@@ -1268,7 +1268,10 @@ body.role-shift .tabs-strip { display: none !important; }
 .wh-corner .model-badges { position: static; }
 #viewWarehouse td.name:has(.model-badges span + span), #viewOneC td.name:has(.model-badges span + span) { height: 62px; }   /* две модели + остаток */
 .wh-corner .wh-oc-qty { margin-top: auto; font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--muted); }
-.wh-oc-sort { float: right; margin-left: 8px; text-align: right; cursor: pointer; }
+.wh-oc-sort { float: right; margin-left: 8px; text-align: right; cursor: pointer; position: relative; }
+/* «1С» мелкая — палец промахивался в «Наименование» и сортировал по названию; зона нажатия шире самой надписи */
+.wh-oc-sort::before { content: ""; position: absolute; inset: -14px -16px -14px -22px; }
+.wh-oc-sort.sort-active .sort-arrow { display: inline; font-size: 11px; margin-left: 2px; }   /* видно, куда сейчас: ↓ больше → меньше, ↑ наоборот */
 @media (min-width: 900px) {
   #viewWarehouse table { table-layout: fixed; width: 100%; }
   #viewWarehouse thead th:nth-child(1) { width: 220px; }   /* под коды 9Bot (AB.16.02.00.3903), не растягивается на широком экране */
