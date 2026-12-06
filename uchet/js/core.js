@@ -132,7 +132,7 @@ function formatCodeDisplay(code) {
 // iPhone не слушает overflow:hidden у body — страницу на время окна фиксируем на месте и потом возвращаем прокрутку.
 let modalLockY = 0;
 function syncModalLock() {
-  const on = !!document.querySelector(".modal-overlay.open"), html = document.documentElement;
+  const on = !!document.querySelector(".modal-overlay.open, .photo-view:not([hidden])"), html = document.documentElement;
   if (on === html.classList.contains("modal-lock")) return;
   if (on) { modalLockY = window.pageYOffset; document.body.style.top = -modalLockY + "px"; html.classList.add("modal-lock"); }
   else { html.classList.remove("modal-lock"); document.body.style.top = ""; window.scrollTo({ top: modalLockY, behavior: "instant" }); }

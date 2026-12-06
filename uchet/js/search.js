@@ -151,10 +151,71 @@ function cardCodeHtml(code) {
 }
 // фото на весь экран (#photoView — общий с фото заказов)
 async function openPartPhoto(path, client) {
-  const v = document.getElementById("photoView"), img = v.querySelector("img");
-  v.hidden = false; img.removeAttribute("src");
+  const img = photoViewOpen();
   try { const [u] = await partPhotoUrlsFor(client, [path]); if (!u) throw new Error("нет ссылки"); img.src = u; }
-  catch (e) { v.hidden = true; alert("Фото не загрузилось (нет связи?): " + ((e && e.message) || e)); }
+  catch (e) { photoViewClose(); alert("Фото не загрузилось (нет связи?): " + ((e && e.message) || e)); }
+}
+// Просмотр фото: фон не прокручивается (тот же замок, что у окон), колесо мыши — масштаб к курсору,
+// увеличенное фото тянется мышью или пальцем, два пальца — масштаб; нажатие без сдвига или Esc — закрыть.
+const PV = { s: 1, x: 0, y: 0, ready: false };
+function pvApply() {
+  const v = document.getElementById("photoView"), img = v.querySelector("img");
+  const mx = Math.max(0, (img.offsetWidth * PV.s - v.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * PV.s - v.clientHeight) / 2);
+  PV.x = Math.min(mx, Math.max(-mx, PV.x)); PV.y = Math.min(my, Math.max(-my, PV.y));
+  img.style.transform = PV.s === 1 ? "" : `translate(${PV.x}px, ${PV.y}px) scale(${PV.s})`;
+  v.classList.toggle("pv-zoomed", PV.s > 1);
+}
+// масштаб s вокруг точки экрана (cx, cy): точка под курсором остаётся на месте
+function pvZoom(s, cx, cy) {
+  const v = document.getElementById("photoView"), r = v.getBoundingClientRect();
+  s = Math.min(8, Math.max(1, s));
+  const px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2;
+  PV.x = px - (px - PV.x) * s / PV.s; PV.y = py - (py - PV.y) * s / PV.s; PV.s = s;
+  if (s === 1) PV.x = PV.y = 0;
+  pvApply();
+}
+function pvInit() {
+  if (PV.ready) return; PV.ready = true;
+  const v = document.getElementById("photoView"), pts = new Map();
+  let drag = null, pinch = null, moved = false;
+  v.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    pvZoom(PV.s * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025)), e.clientX, e.clientY);
+  }, { passive: false });
+  v.addEventListener("pointerdown", (e) => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { moved = false; drag = { x: e.clientX, y: e.clientY, tx: PV.x, ty: PV.y }; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: PV.s }; drag = null; moved = true; }
+  });
+  v.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pvZoom(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    } else if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+      if (PV.s > 1) { PV.x = drag.tx + dx; PV.y = drag.ty + dy; pvApply(); }
+    }
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+  v.addEventListener("pointerup", up); v.addEventListener("pointercancel", up);
+  v.addEventListener("click", () => { if (!moved) photoViewClose(); moved = false; });
+  v.addEventListener("dblclick", (e) => pvZoom(PV.s > 1 ? 1 : 2.5, e.clientX, e.clientY));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !v.hidden) photoViewClose(); });
+}
+function photoViewOpen() {
+  pvInit();
+  const v = document.getElementById("photoView"), img = v.querySelector("img");
+  PV.s = 1; PV.x = PV.y = 0; img.style.transform = ""; v.classList.remove("pv-zoomed");
+  img.removeAttribute("src"); v.hidden = false;
+  if (typeof syncModalLock === "function") syncModalLock();
+  return img;
+}
+function photoViewClose() {
+  document.getElementById("photoView").hidden = true;
+  if (typeof syncModalLock === "function") syncModalLock();
 }
 // картинка из файла → JPEG не больше max px по большей стороне
 function shrinkImage(file, max) {

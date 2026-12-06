@@ -374,8 +374,7 @@ const ordPhotoUrls = {};
 document.getElementById("ordBody").addEventListener("click", async (e) => {
   const b = e.target.closest(".ord-photo-btn");
   if (!b) return;
-  const v = document.getElementById("photoView"), img = v.querySelector("img"), path = b.dataset.photo;
-  v.hidden = false; img.removeAttribute("src");
+  const img = photoViewOpen(), path = b.dataset.photo;
   try {
     if (!ordPhotoUrls[path]) {
       const r = await Auth.sb.storage.from(ORD_PHOTOS).createSignedUrl(path, 3600);
@@ -383,9 +382,8 @@ document.getElementById("ordBody").addEventListener("click", async (e) => {
       ordPhotoUrls[path] = r.data.signedUrl;
     }
     img.src = ordPhotoUrls[path];
-  } catch (err) { v.hidden = true; alert("Фото не загрузилось (нет связи?): " + ((err && err.message) || err)); }
+  } catch (err) { photoViewClose(); alert("Фото не загрузилось (нет связи?): " + ((err && err.message) || err)); }
 });
-document.getElementById("photoView").addEventListener("click", () => { document.getElementById("photoView").hidden = true; });
 
 /* ---------- «?» у фото: что это за деталь (подсказки — со «Склада») ---------- */
 /* ---------- нажатие на название: заменить деталь (то же окно, подсказки со «Склада») ---------- */

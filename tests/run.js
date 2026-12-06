@@ -886,6 +886,34 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "фото на весь экран: фон стоит, колесо — масштаб, тянется мышью"() {
+    const s = seededServer();
+    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
+    s.db.files["cat5/333.jpg"] = png;
+    Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg" });
+    const d = await device(s, { width: 1000, height: 700 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.paddingBottom = "3000px"; });
+    await p.waitForTimeout(300);
+    await p.evaluate(() => window.scrollTo(0, 400)); const y0 = await p.evaluate(() => window.scrollY);
+    await p.evaluate(() => document.querySelector("tr.has-photo .wh-ph-img").click()); await p.waitForTimeout(300);
+    eq(await p.isVisible("#photoView img"), true, "фото открылось");
+    eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), true, "фон заперт");
+    const sc = () => p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).a);
+    await p.mouse.move(500, 350); await p.mouse.wheel(0, -1200); await p.waitForTimeout(100);
+    assert(await sc() > 1.5, "колесо вверх — фото крупнее");
+    const tx0 = await p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).e);
+    await p.mouse.down(); await p.mouse.move(560, 350, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(100);
+    eq(await p.isVisible("#photoView img"), true, "после перетаскивания фото не закрылось");
+    assert(await p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).e) !== tx0, "фото сдвинулось");
+    await p.mouse.wheel(0, 3000); await p.waitForTimeout(100);
+    eq(await sc(), 1, "колесо вниз — обратно до 1");
+    await p.mouse.click(500, 350); await p.waitForTimeout(100);
+    eq(await p.isVisible("#photoView"), false, "нажатие закрывает");
+    eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), false, "замок снят");
+    eq(await p.evaluate(() => window.scrollY), y0, "прокрутка страницы на месте");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);

@@ -24,7 +24,7 @@ function saveLocal(key, v) { try { localStorage.setItem(key, JSON.stringify(v));
 // iPhone не слушает overflow:hidden у body — страницу на время окна фиксируем на месте и потом возвращаем прокрутку.
 let modalLockY = 0;
 function syncModalLock() {
-  const on = !!document.querySelector(".modal-overlay.open"), html = document.documentElement;
+  const on = !!document.querySelector(".modal-overlay.open, .photo-view:not([hidden])"), html = document.documentElement;
   if (on === html.classList.contains("modal-lock")) return;
   if (on) { modalLockY = window.pageYOffset; document.body.style.top = -modalLockY + "px"; html.classList.add("modal-lock"); }
   else { html.classList.remove("modal-lock"); document.body.style.top = ""; window.scrollTo({ top: modalLockY, behavior: "instant" }); }
@@ -449,11 +449,9 @@ function loadPhotoThumbs() {
   });
 }
 async function openPhoto(path) {
-  const v = $("photoView");
-  v.hidden = false; v.querySelector("img").removeAttribute("src");
-  try { v.querySelector("img").src = await photoUrl(path); } catch (e) { v.hidden = true; alert("Фото не загрузилось: " + errText(e)); }
+  const img = photoViewOpen();
+  try { img.src = await photoUrl(path); } catch (e) { photoViewClose(); alert("Фото не загрузилось: " + errText(e)); }
 }
-$("photoView").addEventListener("click", () => { $("photoView").hidden = true; });
 
 /* ---------- «Склад»: позиции склада с остатком 1С — только просмотр ---------- */
 let stockMode = location.hash === "#sklad";

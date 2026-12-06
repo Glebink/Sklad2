@@ -1668,9 +1668,12 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .ticket-toast.show { opacity: 1; transform: translate(-50%, 0); }
 /* фото детали в заказе: кнопка «Изображение», просмотр на весь экран */
 .ord-photo-btn { min-height: 34px; padding: 0 14px; font-weight: 700; color: var(--accent); }
-.photo-view { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.92); cursor: zoom-out; }
+.photo-view { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.92); cursor: zoom-out; }
 .photo-view[hidden] { display: none; }
-.photo-view img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.photo-view img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: 50% 50%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.photo-view { touch-action: none; overscroll-behavior: contain; }
+.photo-view.pv-zoomed { cursor: grab; }
+.photo-view.pv-zoomed:active { cursor: grabbing; }
 .ord-table thead th { text-align: center; }   /* заголовки столбцов заказа — по центру */
 /* фото в заказе: «?» в ячейке кода, после уточнения — название, «—», «Изображение» друг под другом */
 .ord-table td.ord-code-photo { position: relative; vertical-align: middle; }
