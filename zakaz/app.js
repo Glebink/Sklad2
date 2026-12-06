@@ -188,18 +188,74 @@ function setDot(state, title) {
   d.title = title || "";
 }
 
+async function createOrder() {
+  const r = await Auth.withTimeout(sb().from("parts_orders").insert({ items: [] }).select("*").single(), 15000);
+  if (r.error) throw r.error;
+  const o = normalize(r.data);
+  orders.push(o);
+  saveLocal(ordersKey(), orders);
+  return o;
+}
 $("zkNewBtn").addEventListener("click", async () => {
   const empty = orders.find((o) => !o.sent_at && !o.items.length);   // пустой черновик уже есть — открываем его
   if (empty) { selectOrder(empty.id); return; }
   try {
-    const r = await Auth.withTimeout(sb().from("parts_orders").insert({ items: [] }).select("*").single(), 15000);
-    if (r.error) throw r.error;
-    orders.push(normalize(r.data));
-    saveLocal(ordersKey(), orders);
-    selectOrder(r.data.id);
+    const o = await createOrder();
+    selectOrder(o.id);
     setTimeout(() => { try { $("newItemName").focus(); } catch (e) {} }, 50);
   } catch (e) { alert("Не удалось создать заявку (нет связи?): " + errText(e)); }
 });
+
+/* ---------- «+» в карточке «Склада»: деталь — в последнюю сегодняшнюю заявку ---------- */
+// последняя созданная сегодня; если её уже выдали / собрали / отменили (или сегодня заявок нет) — будет новая
+function todayOrder() {
+  const day = new Date().toDateString();
+  const today = orders.filter((o) => new Date(o.created_at).toDateString() === day);
+  const last = today[today.length - 1];
+  return last && editable(last) ? last : null;
+}
+let addPart = null;
+function askAdd(it) {
+  if (!it) return;
+  addPart = it;
+  const o = todayOrder();
+  $("zkAddWhere").textContent = o ? "В заявку № " + orderNumber(o) + " · " + fmtWhen(o.created_at) : "В новую заявку";
+  $("zkAddName").textContent = (it.code ? it.code + " — " : "") + it.name;
+  $("zkAddQty").value = "1";
+  openModal("zkAddAsk");
+  setTimeout(() => { try { $("zkAddQty").focus(); $("zkAddQty").select(); } catch (e) {} }, 50);
+}
+function addQty() { return Math.max(1, parseInt($("zkAddQty").value, 10) || 1); }
+$("zkAddQty").addEventListener("input", () => { const d = $("zkAddQty").value.replace(/\D+/g, ""); if (d !== $("zkAddQty").value) $("zkAddQty").value = d; });
+$("zkAddMinus").addEventListener("click", () => { $("zkAddQty").value = Math.max(1, addQty() - 1); });
+$("zkAddPlus").addEventListener("click", () => { $("zkAddQty").value = Math.min(9999, addQty() + 1); });
+$("zkAddNo").addEventListener("click", () => closeModal("zkAddAsk"));
+$("zkAddAsk").addEventListener("click", (e) => { if (e.target.id === "zkAddAsk") closeModal("zkAddAsk"); });
+$("zkAddQty").addEventListener("keydown", (e) => { if (e.key === "Enter") $("zkAddYes").click(); });
+let adding = false;
+$("zkAddYes").addEventListener("click", async () => {
+  if (!addPart || adding) return;
+  const it = addPart, qty = addQty();
+  adding = true; $("zkAddYes").disabled = true;
+  try {
+    let o = todayOrder();
+    if (!o) o = await createOrder();
+    const same = o.items.find((x) => !x.photo && x.code === (it.code || "") && x.name === it.name);   // та же деталь — количество прибавляется
+    if (same) same.qty += qty; else o.items.push({ code: it.code || "", name: it.name, qty });
+    closeModal("zkAddAsk");
+    scheduleSave(o);
+    renderList();
+    toast("Добавлено в заявку № " + orderNumber(o) + ": " + qty + " шт.");
+  } catch (e) { alert("Не удалось создать заявку (нет связи?): " + errText(e)); }
+  finally { adding = false; $("zkAddYes").disabled = false; }
+});
+let toastTimer = 0;
+function toast(text) {
+  const t = $("zkToast");
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
+}
 
 // модель для подсказок: Все / YGW 4.0 / YGW 5.0 / 9Bot (у детали модель — model или model2)
 const MODEL_KEY = "sklad2_zakaz_model_v1";
@@ -377,6 +433,7 @@ $("photoView").addEventListener("click", () => { $("photoView").hidden = true; }
 
 /* ---------- «Склад»: позиции склада с остатком 1С — только просмотр ---------- */
 let stockMode = location.hash === "#sklad";
+let stockList = [];   // позиции, показанные на «Складе» (для «+»)
 const STOCK_FILTER_KEY = "sklad2_zakaz_stock_filter_v1";
 let stockFilter = loadLocal(STOCK_FILTER_KEY, { cat: "all", model: "all" });
 function setMode(stock) {
@@ -426,7 +483,8 @@ function renderStock() {
   });
   $("zkStockSortMark").textContent = stockSort === "desc" ? "↓" : stockSort === "asc" ? "↑" : "⇅";
   $("zkStockSort").classList.toggle("on", !!stockSort);
-  $("zkStockBody").innerHTML = list.length ? list.map((it) => {
+  stockList = list;
+  $("zkStockBody").innerHTML = list.length ? list.map((it, i) => {
     const n = it.ocqty;
     // карточка в две строки: сверху код | модель | остаток, снизу название | фото (нажатие — на весь экран); без фото — название во всю ширину
     const photos = [it.photo, it.photo2].filter(Boolean);
@@ -434,7 +492,7 @@ function renderStock() {
       + `<div class="zk-ph-code">${it.code ? `<span class="code-text" data-code="${esc(it.code)}">${esc(it.code)}</span>` : "—"}</div>`
       + `<div class="zk-ph-model">${esc(modelsOf(it).map((m) => m.replace(/^YGW\s*/i, "")).join(" · "))}</div>`
       + `<div class="zk-ph-qty${n === 0 ? " zero" : ""}">${n == null ? "—" : n}</div>`
-      + `<div class="zk-ph-name">${esc(it.name)}</div>`
+      + `<div class="zk-ph-name"><span>${esc(it.name)}</span><button type="button" class="zk-add" data-i="${i}" title="В заявку" aria-label="Добавить в заявку">+</button></div>`
       + (photos.length ? `<div class="zk-ph-photo">${photos.map((ph) => `<span class="zk-ph-img" data-photo="${esc(ph)}"><img data-part-photo="${esc(ph)}" alt="" loading="lazy"></span>`).join("")}</div>` : "") + `</div></td></tr>`;
   }).join("") : `<tr><td colspan="2" class="wh-empty">Ничего не найдено.</td></tr>`;
   markCopied();
@@ -458,6 +516,8 @@ $("zkStockSort").addEventListener("click", () => { stockSort = stockSort === "" 
 let copiedCode = "";
 function markCopied() { document.querySelectorAll("#zkStockBody .code-text").forEach((el) => el.classList.toggle("code-copied", !!copiedCode && el.dataset.code === copiedCode)); }
 document.addEventListener("click", (e) => {
+  const add = e.target.closest("#zkStockBody .zk-add");
+  if (add) { askAdd(stockList[+add.dataset.i]); return; }
   const ph = e.target.closest("#zkStockBody .zk-ph-img");
   if (ph) { openPartPhoto(ph.dataset.photo, sb()); return; }
   const span = e.target.closest("#zkStockBody .code-text");

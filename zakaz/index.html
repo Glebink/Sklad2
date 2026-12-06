@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612060828">
-<link rel="stylesheet" href="style.css?v=2612060828">
-<link rel="stylesheet" href="../auth.css?v=2612060828">
+<link rel="stylesheet" href="../uchet/style.css?v=2612060842">
+<link rel="stylesheet" href="style.css?v=2612060842">
+<link rel="stylesheet" href="../auth.css?v=2612060842">
 </head>
 <body class="has-list no-ticket">
 
@@ -170,13 +170,30 @@
     </div>
   </div>
 </div>
+<!-- «+» в карточке «Склада»: сколько добавить в заявку -->
+<div class="modal-overlay" id="zkAddAsk">
+  <div class="modal-box">
+    <p class="modal-title" id="zkAddWhere">Добавить в заявку</p>
+    <p class="zk-add-name" id="zkAddName"></p>
+    <div class="zk-add-qty">
+      <button type="button" class="zk-step" id="zkAddMinus" aria-label="Меньше">−</button>
+      <input type="text" id="zkAddQty" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="Количество">
+      <button type="button" class="zk-step" id="zkAddPlus" aria-label="Больше">+</button>
+    </div>
+    <div class="modal-actions">
+      <button class="confirm-no" id="zkAddNo">Отмена</button>
+      <button class="confirm-yes accent" id="zkAddYes">Добавить</button>
+    </div>
+  </div>
+</div>
+<div class="zk-toast" id="zkToast" hidden></div>
 <input type="file" id="zkPhotoFile" accept="image/*" capture="environment" hidden>
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612060828"></script>
-<script src="../uchet/js/search.js?v=2612060828"></script>
-<script src="app.js?v=2612060828"></script>
+<script src="../auth.js?v=2612060842"></script>
+<script src="../uchet/js/search.js?v=2612060842"></script>
+<script src="app.js?v=2612060842"></script>
 
 </body>
 </html>

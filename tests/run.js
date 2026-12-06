@@ -792,6 +792,37 @@ const tests = {
     eq(r.errors, [], "ошибки страницы"); await r.close();
   },
 
+  async "ремонтник: «+» на «Складе» — деталь в сегодняшнюю заявку"() {
+    const s = seededServer();
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true })), consumables: [] });
+    const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
+    await p.waitForTimeout(300); await p.tap("#zkTabStock"); await p.waitForTimeout(200);
+    const now = () => { const t = new Date().toISOString(); s.db.parts_orders.forEach((o) => { o.created_at = t; }); return p.evaluate((t) => orders.forEach((o) => { o.created_at = t; }), t); };
+    const add = async (code, qty) => {
+      await p.tap(`#zkStockBody tr:has(.code-text[data-code="${code}"]) .zk-add`); await p.waitForTimeout(150);
+      const where = await p.textContent("#zkAddWhere");
+      if (qty) { await p.fill("#zkAddQty", String(qty)); } else await p.tap("#zkAddPlus");
+      await p.tap("#zkAddYes"); await p.waitForTimeout(900);
+      return where;
+    };
+    eq(await add("111", 3), "В новую заявку", "сегодня заявок нет — новая");
+    eq(await p.isVisible("#zkStock"), true, "остаёмся на «Складе»");
+    eq(s.db.parts_orders.length, 1, "заявка создана");
+    eq(s.db.parts_orders[0].items, [{ code: "111", name: "Болт М6", qty: 3 }], "деталь с количеством");
+    await now();
+    assert(/^В заявку № 1/.test(await add("333")), "в ту же сегодняшнюю");
+    await add("111", 2);
+    eq(s.db.parts_orders.length, 1, "новая не создаётся");
+    eq(s.db.parts_orders[0].items, [{ code: "111", name: "Болт М6", qty: 5 }, { code: "333", name: "Мотор-колесо", qty: 2 }], "та же деталь — количество прибавилось; «+» в окне — 2");
+    s.db.parts_orders[0].status = "cancel"; await p.evaluate(() => { orders[0].status = "cancel"; });
+    eq(await add("111", 1), "В новую заявку", "сегодняшнюю отменили — новая");
+    eq(s.db.parts_orders.length, 2, "вторая заявка");
+    eq(s.db.parts_orders[1].items, [{ code: "111", name: "Болт М6", qty: 1 }], "во второй — деталь");
+    await p.tap("#zkStockBody .zk-add"); await p.waitForTimeout(150); await p.tap("#zkAddNo");
+    eq(s.db.parts_orders.length, 2, "«Отмена» ничего не добавляет");
+    eq(r.errors, [], "ошибки страницы"); await r.close();
+  },
+
   async "база знаний: ячейки, файлы, просмотр Excel с картинками, роли"() {
     const s = makeServer(), d = await device(s), p = await d.open("/baza/");
     await p.click("#kbNewBtn"); await p.fill("#kbNameInput", "Каталог"); await p.click("#kbNameYes"); await p.waitForTimeout(300);

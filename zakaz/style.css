@@ -209,3 +209,21 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
 .zk-ph-grid.no-ph { grid-template-rows: 40px auto; }
 .zk-ph-grid.no-ph .zk-ph-name { grid-column: 1 / 4; border-right: none; min-height: 40px; }
 @media (min-width: 900px) { .zk-ph-grid.no-ph { grid-template-rows: 44px auto; } }
+/* «+» в карточке «Склада» — деталь в сегодняшнюю заявку */
+.zk-ph-name { display: flex; flex-direction: column; gap: 6px; }
+.zk-add { align-self: flex-end; margin-top: auto; flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0;
+  background: var(--accent); color: #fff; font: inherit; font-size: 24px; font-weight: 600; line-height: 1; cursor: pointer; }
+.zk-add:active { filter: brightness(.9); }
+.zk-ph-grid { grid-template-rows: 40px minmax(92px, auto); }
+.zk-ph-grid.no-ph { grid-template-rows: 40px auto; }
+.zk-ph-grid.no-ph .zk-ph-name { flex-direction: row; align-items: flex-end; gap: 10px; }
+.zk-ph-grid.no-ph .zk-ph-name > span { flex: 1 1 auto; min-width: 0; align-self: center; }
+@media (min-width: 900px) { .zk-ph-grid { grid-template-rows: 44px minmax(110px, auto); } .zk-ph-grid.no-ph { grid-template-rows: 44px auto; } }
+/* окно количества */
+.zk-add-name { font-size: 14px; color: var(--muted); overflow-wrap: break-word; }
+.zk-add-qty { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 16px; }
+.zk-add-qty input#zkAddQty { flex: none; width: 90px; max-width: 90px; margin: 0; height: 48px; box-sizing: border-box; text-align: center; font: inherit; font-size: 22px; font-weight: 800;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--fg); }
+.zk-step { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font: inherit; font-size: 24px; font-weight: 700; cursor: pointer; }
+.zk-toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; max-width: calc(100% - 32px);
+  padding: 10px 16px; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
