@@ -818,7 +818,11 @@ const tests = {
     eq(await add("111", 1), "В новую заявку", "сегодняшнюю отменили — новая");
     eq(s.db.parts_orders.length, 2, "вторая заявка");
     eq(s.db.parts_orders[1].items, [{ code: "111", name: "Болт М6", qty: 1 }], "во второй — деталь");
-    await p.tap("#zkStockBody .zk-add"); await p.waitForTimeout(150); await p.tap("#zkAddNo");
+    await p.tap("#zkStockBody .zk-add"); await p.waitForTimeout(150);
+    await p.mouse.click(5, 5); await p.waitForTimeout(100);
+    eq(await p.isVisible("#zkAddAsk .modal-box"), true, "нажатие мимо окна его не закрывает");
+    await p.tap("#zkAddNo");
+    eq(await p.isVisible("#zkAddAsk .modal-box"), false, "«Отмена» закрывает");
     eq(s.db.parts_orders.length, 2, "«Отмена» ничего не добавляет");
     eq(r.errors, [], "ошибки страницы"); await r.close();
   },

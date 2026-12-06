@@ -230,7 +230,7 @@ $("zkAddQty").addEventListener("input", () => { const d = $("zkAddQty").value.re
 $("zkAddMinus").addEventListener("click", () => { $("zkAddQty").value = Math.max(1, addQty() - 1); });
 $("zkAddPlus").addEventListener("click", () => { $("zkAddQty").value = Math.min(9999, addQty() + 1); });
 $("zkAddNo").addEventListener("click", () => closeModal("zkAddAsk"));
-$("zkAddAsk").addEventListener("click", (e) => { if (e.target.id === "zkAddAsk") closeModal("zkAddAsk"); });
+// нажатие мимо окна его не закрывает — только «Отмена» (защита от случайных нажатий)
 $("zkAddQty").addEventListener("keydown", (e) => { if (e.key === "Enter") $("zkAddYes").click(); });
 let adding = false;
 $("zkAddYes").addEventListener("click", async () => {
