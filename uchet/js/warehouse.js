@@ -77,7 +77,7 @@ function renderWhRows(section) {
   tbody.innerHTML = whFilteredPairs(section).map(({ item, i }) => {
     const key = countKey(section, item);
     const ocInfo = oneCInfoFor(item.code, item);
-    if (item.photo) return whPhotoRowHtml(section, item, i, key, ocInfo, picked.has(key));
+    if (item.photo || item.photo2) return whPhotoRowHtml(section, item, i, key, ocInfo, picked.has(key));
     return `<tr data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}"${picked.has(key) ? ' class="row-picked"' : ""}>
       <td class="code">${item.code ? `<span class="code-text" data-code="${escapeHtml(item.code)}">${formatCodeDisplay(item.code)}</span>` : "—"}</td>
       <td class="name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}
@@ -102,6 +102,7 @@ function whRowMenuHtml(section, i) {
         </div>`;
 }
 // Строка с фото — в две строки: сверху код | модель | остаток 1С | ⋮, снизу наименование | фото (нажатие — на весь экран).
+// Фото два (photo — деталь на самокате, photo2 — сама деталь) — делят место пополам.
 // Ячейка — td.name: нажатие по строке отмечает её, как у обычной.
 function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
   const models = modelsOf(item).map((m) => m.replace(/^YGW\s*/i, "")).join(" · ");
@@ -113,7 +114,7 @@ function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
       <div class="wh-ph-qty${q === 0 ? " zero" : ""}" title="Остаток 1С">${q === null ? "—" : q}</div>
       <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
       <div class="wh-ph-name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}</div>
-      <div class="wh-ph-photo"><span class="wh-ph-img" data-photo="${escapeHtml(item.photo)}" title="Фото на весь экран"><img data-part-photo="${escapeHtml(item.photo)}" alt="" loading="lazy"></span></div>
+      <div class="wh-ph-photo">${[item.photo, item.photo2].filter(Boolean).map((ph) => `<span class="wh-ph-img" data-photo="${escapeHtml(ph)}" title="Фото на весь экран"><img data-part-photo="${escapeHtml(ph)}" alt="" loading="lazy"></span>`).join("")}</div>
     </div></td>
   </tr>`;
 }
@@ -537,22 +538,31 @@ function normKeys(s) {
     .filter((k) => k && !seen.has(k.toLowerCase()) && seen.add(k.toLowerCase())).join(", ");
 }
 let whEditingTarget = null;
-/* фото в окне правки: путь в бакете part_photos; «Загрузить» — сжатие до 1200 px, файл в «wh/…»; «Убрать» — только ссылка
-   (файл остаётся: фото каталога может быть у нескольких позиций) */
-let whEditPhoto = "";
+/* фото в окне правки — два места: 1 — деталь на самокате (photo), 2 — сама деталь (photo2). Путь в бакете part_photos;
+   «Загрузить» — сжатие до 1200 px, файл в «wh/…»; «Убрать» — только ссылка (файл остаётся: фото каталога может быть у нескольких позиций) */
+let whEditPhotos = ["", ""];
 function whEditPhotoShow() {
-  const prev = document.getElementById("whEditPhotoPrev"), img = prev.querySelector("img");
-  prev.hidden = !whEditPhoto;
-  img.removeAttribute("src");
-  if (whEditPhoto) { img.dataset.partPhoto = whEditPhoto; fillPartPhotos(prev, window.Auth && Auth.sb); } else delete img.dataset.partPhoto;
-  document.getElementById("whEditPhotoDel").hidden = !whEditPhoto;
-  document.getElementById("whEditPhotoAdd").textContent = whEditPhoto ? "Заменить" : "Загрузить";
+  document.querySelectorAll("#whEditPhotoWrap .wh-edit-photo").forEach((row) => {
+    const k = +row.dataset.slot, ph = whEditPhotos[k], prev = row.querySelector(".wh-edit-photo-prev"), img = prev.querySelector("img");
+    prev.hidden = !ph;
+    img.removeAttribute("src");
+    if (ph) { img.dataset.partPhoto = ph; fillPartPhotos(prev, window.Auth && Auth.sb); } else delete img.dataset.partPhoto;
+    row.querySelector(".wep-del").hidden = !ph;
+    row.querySelector(".wep-add").textContent = ph ? "Заменить" : "Загрузить";
+  });
 }
-document.getElementById("whEditPhotoAdd").addEventListener("click", () => document.getElementById("whEditPhotoFile").click());
-document.getElementById("whEditPhotoDel").addEventListener("click", () => { whEditPhoto = ""; whEditPhotoShow(); });
-document.getElementById("whEditPhotoPrev").addEventListener("click", () => { if (whEditPhoto) openPartPhoto(whEditPhoto, window.Auth && Auth.sb); });
-document.getElementById("whEditPhotoFile").addEventListener("change", async (e) => {
-  const f = e.target.files && e.target.files[0], btn = document.getElementById("whEditPhotoAdd");
+document.getElementById("whEditPhotoWrap").addEventListener("click", (e) => {
+  const row = e.target.closest(".wh-edit-photo");
+  if (!row) return;
+  const k = +row.dataset.slot;
+  if (e.target.closest(".wep-add")) row.querySelector("input[type=file]").click();
+  else if (e.target.closest(".wep-del")) { whEditPhotos[k] = ""; whEditPhotoShow(); }
+  else if (e.target.closest(".wh-edit-photo-prev") && whEditPhotos[k]) openPartPhoto(whEditPhotos[k], window.Auth && Auth.sb);
+});
+document.getElementById("whEditPhotoWrap").addEventListener("change", async (e) => {
+  const row = e.target.closest(".wh-edit-photo"), f = e.target.files && e.target.files[0];
+  if (!row) return;
+  const k = +row.dataset.slot, btn = row.querySelector(".wep-add");
   e.target.value = "";
   if (!f) return;
   btn.disabled = true; btn.textContent = "Загружаю…";
@@ -561,7 +571,7 @@ document.getElementById("whEditPhotoFile").addEventListener("change", async (e) 
     const path = "wh/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
     const r = await Auth.sb.storage.from(PART_PHOTOS).upload(path, blob, { contentType: "image/jpeg", upsert: false });
     if (r.error) throw r.error;
-    whEditPhoto = path;
+    whEditPhotos[k] = path;
   } catch (err) { alert("Не удалось загрузить фото (нет связи?): " + ((err && err.message) || err)); }
   finally { btn.disabled = false; whEditPhotoShow(); }
 });
@@ -578,7 +588,7 @@ function openWhEdit(section, index) {
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
   document.getElementById("whEditPhotoWrap").hidden = !canEditKeys();
-  whEditPhoto = item.photo || "";
+  whEditPhotos = [item.photo || "", item.photo2 || ""];
   whEditPhotoShow();
   const box = document.getElementById("whEditSuggestBox");
   if (box) { box.classList.remove("open"); box.innerHTML = ""; }
@@ -621,7 +631,9 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   if (canEditKeys()) {
     const keys = normKeys(document.getElementById("whEditKeys").value);
     if (keys) newItem.keys = keys; else delete newItem.keys;
-    if (whEditPhoto) newItem.photo = whEditPhoto; else delete newItem.photo;
+    const [ph1, ph2] = whEditPhotos.filter(Boolean);   // осталось одно — оно первое
+    if (ph1) newItem.photo = ph1; else delete newItem.photo;
+    if (ph2) newItem.photo2 = ph2; else delete newItem.photo2;
   }
   // Код-заглушка: при переименовании запоминаем название 1С, иначе пара потеряется
   if (!newItem.ocName && name !== oldItem.name && code === oldItem.code && isAmbiguousCode(code)) {

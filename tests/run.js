@@ -448,15 +448,15 @@ const tests = {
   async "фото деталей: строка в две строки у hleb и ремонтника, загрузка в окне правки"() {
     const s = seededServer();
     const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
-    s.db.files["cat5/333.jpg"] = png;
-    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333").photo = "cat5/333.jpg";
+    s.db.files["cat5/333.jpg"] = png; s.db.files["cat5/333b.jpg"] = png;
+    Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg", photo2: "cat5/333b.jpg" });
     const d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p);
     await p.tap("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(300);
     eq(await p.$$eval("#viewWarehouse thead th", (a) => a.map((x) => x.textContent.trim())), ["", "1С ↕"], "шапка — только «1С»");
     eq(await p.$$eval("#wh-body-parts tr.wh-ph-row", (a) => a.length), 1, "строка с фото одна");
     eq(await p.$eval("tr.wh-ph-row .wh-ph-code", (e) => e.textContent), "333", "код сверху");
     eq(await p.$eval("tr.wh-ph-row .wh-ph-qty", (e) => e.textContent), "12", "остаток 1С сверху");
-    assert(await p.$eval("tr.wh-ph-row .wh-ph-img img", (i) => /^blob:/.test(i.src)), "картинка загрузилась");
+    eq(await p.$$eval("tr.wh-ph-row .wh-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "обе картинки загрузились");
     const h = await p.$eval("tr.wh-ph-row", (e) => e.getBoundingClientRect().height), h0 = await p.$eval("#wh-body-parts tr:not(.wh-ph-row)", (e) => e.getBoundingClientRect().height);
     assert(h >= 2 * h0 * 0.9, `строка с фото примерно вдвое выше (${h} / ${h0})`);
     await p.tap("tr.wh-ph-row .wh-ph-img"); await p.waitForTimeout(300);
@@ -464,24 +464,29 @@ const tests = {
     eq(await p.evaluate(() => selectedWH.parts.size), 0, "нажатие на фото строку не отмечает");
     // окно правки: убрать фото, загрузить своё
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(200);
-    eq(await p.isVisible("#whEditPhotoPrev"), true, "в окне правки — фото");
-    await p.tap("#whEditPhotoDel"); await p.tap("#whEditSave"); await p.waitForTimeout(150);
+    eq(await p.isVisible('.wh-edit-photo[data-slot="0"] .wh-edit-photo-prev'), true, "в окне правки — фото 1");
+    eq(await p.isVisible('.wh-edit-photo[data-slot="1"] .wh-edit-photo-prev'), true, "и фото 2");
+    await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => { const it = warehouse.parts.find((x) => x.code === "333"); return [it.photo, it.photo2]; }), ["cat5/333b.jpg", undefined], "убрали первое — второе стало первым");
+    eq(await p.$$eval("tr.wh-ph-row .wh-ph-img", (a) => a.length), 1, "в строке одно фото");
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
+    await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await p.waitForTimeout(150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").photo), undefined, "фото убрано");
     eq(await p.$$eval("#wh-body-parts tr.wh-ph-row", (a) => a.length), 0, "строка — снова обычная");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await p.waitForTimeout(150);
-    await p.setInputFiles("#whEditPhotoFile", { name: "болт.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-192.png")) });
+    await p.setInputFiles('.wh-edit-photo[data-slot="1"] input[type=file]', { name: "болт.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-192.png")) });
     await p.waitForTimeout(600);
-    eq(await p.textContent("#whEditPhotoAdd"), "Заменить", "загружено — «Заменить»");
+    eq(await p.textContent('.wh-edit-photo[data-slot="1"] .wep-add'), "Заменить", "загружено — «Заменить»");
     await p.tap("#whEditSave"); await p.waitForTimeout(150);
     const ph = await p.evaluate(() => warehouse.parts.find((x) => x.code === "111").photo);
     assert(/^wh\/.+\.jpg$/.test(ph || ""), "путь своего фото: " + ph);
     assert(/^data:image\/jpeg/.test(s.db.files[ph] || ""), "своё фото — JPEG в хранилище");
     // ремонтник: фото из каталога
-    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true, ...(x.code === "333" ? { photo: "cat5/333.jpg" } : {}) })), consumables: [] });
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true, ...(x.code === "333" ? { photo: "cat5/333.jpg", photo2: "cat5/333b.jpg" } : {}) })), consumables: [] });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true }), z = await r.open("/zakaz/");
     await z.waitForTimeout(300); await z.tap("#zkTabStock"); await z.waitForTimeout(400);
     eq(await z.$$eval("#zkStockBody tr.zk-ph-row", (a) => a.length), 1, "у ремонтника строка с фото");
-    assert(await z.$eval("tr.zk-ph-row .zk-ph-img img", (i) => /^blob:/.test(i.src)), "у ремонтника картинка загрузилась");
+    eq(await z.$$eval("tr.zk-ph-row .zk-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "у ремонтника обе картинки загрузились");
     await z.tap("tr.zk-ph-row .zk-ph-img"); await z.waitForTimeout(300);
     eq(await z.isVisible("#photoView img"), true, "у ремонтника фото на весь экран");
     eq(d.errors.concat(r.errors), [], "ошибки страницы"); await d.close(); await r.close();

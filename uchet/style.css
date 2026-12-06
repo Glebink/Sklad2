@@ -1786,8 +1786,8 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .wh-ph-menu .iconbtn { width: 30px; height: 30px; }
 .wh-ph-name { grid-column: 1; grid-row: 2; padding: 8px 10px; border-right: 1px solid var(--border); line-height: 1.3; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
 .wh-ph-name .alt-name { margin-top: 4px; }
-.wh-ph-photo { grid-column: 2 / 5; grid-row: 2; padding: 6px; display: flex; }
-.wh-ph-img { flex: 1; min-width: 0; border-radius: 8px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: zoom-in; }
+.wh-ph-photo { grid-column: 2 / 5; grid-row: 2; padding: 6px; display: flex; gap: 6px; }
+.wh-ph-img { flex: 1 1 0; min-width: 0; border-radius: 8px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: zoom-in; }
 .wh-ph-img img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 @media (min-width: 900px) { .wh-ph-grid { grid-template-columns: minmax(0, 1fr) 70px 80px 48px; grid-template-rows: 44px 110px; } }
 /* фото в окне правки позиции */
@@ -1797,3 +1797,14 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
   overflow: hidden; cursor: zoom-in; }
 .wh-edit-photo-prev[hidden] { display: none; }
 .wh-edit-photo-prev img { max-width: 100%; max-height: 100%; object-fit: contain; }
+/* «Склад»: каждая позиция — отдельная карточка, между карточками — зазор (проще отличать одну от другой) */
+#viewWarehouse table { border-collapse: separate; border-spacing: 0 8px; margin-top: -8px; }
+#viewWarehouse tbody { background: transparent; outline: none; }
+#viewWarehouse tbody tr { background: none; border: none; }
+#viewWarehouse tbody td { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+#viewWarehouse tbody td:first-child { border-left: 1px solid var(--border); border-radius: 10px 0 0 10px; }
+#viewWarehouse tbody td:last-child { border-right: 1px solid var(--border); border-radius: 0 10px 10px 0; }
+#viewWarehouse tbody td:only-child { border-radius: 10px; }
+#viewWarehouse tbody tr.row-picked td { background: var(--hl-2); }
+#viewWarehouse tbody tr.row-flash td { background: var(--hl-1); }
+#viewWarehouse thead .wh-oc-sort { bottom: -9px; }   /* вкладка «1С» — вплотную к первой карточке */
