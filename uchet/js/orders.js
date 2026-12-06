@@ -3,7 +3,7 @@
    hleb собирает: у каждой детали «выдано» (по умолчанию — сколько просили), статус заказа —
    ◷ сборка / ✓ готово / ✕ отмена (ремонтник видит его у себя). «Готово», когда выдано меньше, чем просили,
    сохраняется как «~ собрано частично» (отдельной кнопки нет; правка «Шт» после — пересчитывает). «Перенести в учёт» кладёт
-   выданное в последнюю сегодняшнюю заявку на учёт (нет — создаёт) и отмечает заказ «Учтено».
+   выданное по отмеченным галочкой ✓ позициям в последнюю сегодняшнюю заявку на учёт (нет — создаёт) и отмечает заказ «Учтено».
    Сборка: hleb работает со своей копией списка (hleb_items, с «выдано»), ремонтник ещё правит свой (items).
    Его правки сами не подмешиваются: у кнопки ⟳ появляется «!», hleb смотрит изменения и принимает
    (копия обновляется, base_items := items) или отказывает (items := base_items). На ✓ / ~ / ✕ список ремонтника
@@ -171,12 +171,13 @@ function renderOrderView() {
       + (iss !== it.qty ? `<span class="ord-ask" title="Просили">из ${it.qty}</span>` : "") + `</td></tr>`;
   }).join("") : `<tr><td colspan="3" class="wh-empty">Позиций нет.</td></tr>`;   // Код, Наименование (с ✓), Шт
   // перенести можно и повторно (если с учётом что-то случилось) — с вопросом
-  const canMove = (o.status === "ready" || o.status === "partial") && o.items.some((it) => (!it.photo || ordPhotoKnown(it)) && ordIssued(o, it) > 0);
+  // переносятся только позиции с галочкой ✓
+  const canMove = (o.status === "ready" || o.status === "partial") && o.items.some((it) => it.done && (!it.photo || ordPhotoKnown(it)) && ordIssued(o, it) > 0);
   document.getElementById("ordRefreshBtn").classList.toggle("pending", ordPending(o));
   const btn = document.getElementById("ordToTicketBtn");
   btn.disabled = !canMove;
   btn.textContent = locked ? "Перенести ещё раз" : "Перенести в учёт";
-  document.getElementById("ordAccState").textContent = locked ? "✓ Учтено " + ordWhen(o.accounted_at) : (o.status === "ready" || o.status === "partial") ? "Не учтено"
+  document.getElementById("ordAccState").textContent = locked ? "✓ Учтено " + ordWhen(o.accounted_at) : (o.status === "ready" || o.status === "partial") ? (canMove ? "Не учтено" : "Отметьте галочкой ✓, что перенести в учёт.")
     : o.status === "new" ? "Нажмите «Сборка», потом «Готово» — и перенесите в учёт."
     : o.status === "picking" ? (ordPending(o) ? "Ремонтник изменил список — нажмите «!» у кнопки обновления." : "Идёт сборка. Собрали — «Готово» (выдали меньше — станет «собрано частично»).") : "";
 }
@@ -279,11 +280,14 @@ document.getElementById("ordToTicketBtn").addEventListener("click", async () => 
   const again = !!o.accounted_at;
   // позиции-фото в учёт не идут: детали по фото нет ни на «Складе», ни в 1С
   // фото без уточнения детали в учёт не идут; уточнённые («?») — как обычные позиции
-  const lines = o.items.filter((it) => !it.photo || ordPhotoKnown(it)).map((it) => ({ it, qty: ordIssued(o, it) })).filter((l) => l.qty > 0);
-  const photos = o.items.filter((it) => it.photo && !ordPhotoKnown(it)).length;
-  if (!lines.length) { if (photos) alert("В заказе только фото — в учёт переносить нечего."); return; }
+  // переносятся только отмеченные галочкой ✓
+  const lines = o.items.filter((it) => it.done && (!it.photo || ordPhotoKnown(it))).map((it) => ({ it, qty: ordIssued(o, it) })).filter((l) => l.qty > 0);
+  const photos = o.items.filter((it) => it.done && it.photo && !ordPhotoKnown(it)).length;
+  const unchecked = o.items.filter((it) => !it.done).length;
+  if (!lines.length) { alert(photos ? "Отмечены только фото без детали — в учёт переносить нечего." : "Отметьте галочкой ✓ позиции, которые перенести в учёт."); return; }
   if (!confirm((again ? "Заказ уже перенесён в учёт " + ordWhen(o.accounted_at) + ". Перенести ещё раз? Количество ПРИБАВИТСЯ к сегодняшней заявке.\n\n" : "")
     + "Перенести в учёт за сегодня: " + pluralRu(lines.length, "позицию", "позиции", "позиций") + " из заказа " + ordAuthor(o) + "?"
+    + (unchecked ? "\nБез галочки (" + unchecked + ") не переносятся." : "")
     + (photos ? "\nПозиции-фото (" + photos + ") в учёт не переносятся." : ""))) return;
   // сначала отметка на сервере — без связи перенос не выполняется, иначе можно перенести дважды
   if (!(await ordSave(o, { accounted_at: new Date().toISOString(), items: o.items })) || !o.accounted_at) return;
