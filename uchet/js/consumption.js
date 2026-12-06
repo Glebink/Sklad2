@@ -72,7 +72,7 @@ function renderSection(section) {
     tr.dataset.index = i;          // индекс в массиве: строки идут не по нему
     tr.innerHTML = `
       <td class="num">${rowNo}</td>
-      <td class="code">${item.code ? `<span class="code-text" data-code="${escapeHtml(item.code)}">${formatCodeDisplay(item.code)}</span>` : "—"}</td>
+      <td class="code">${item.code ? codeCellHtml(item.code) : "—"}</td>
       <td class="name">
         ${escapeHtml(item.name)}
         <button class="ca-del-badge" data-section="${section}" data-index="${i}" title="Удалить строку">🗑</button>

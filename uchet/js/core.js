@@ -125,6 +125,12 @@ function formatCodeDisplay(code) {
   if (parts.length <= 1) return escapeHtml(code);
   return `<span class="code-split">${parts.map((p) => `<span class="code-line">${p}</span>`).join("")}</span>`;
 }
+// Код в ячейке таблицы: каждый из кодов «A / B» (друг под другом) копируется своим нажатием — свой .code-text
+function codeCellHtml(code) {
+  const parts = String(code || "").split("/").map((s) => s.trim()).filter(Boolean);
+  if (parts.length <= 1) return `<span class="code-text" data-code="${escapeHtml(code)}">${escapeHtml(code)}</span>`;
+  return `<span class="code-split">${parts.map((p) => `<span class="code-line code-text" data-code="${escapeHtml(p)}">${escapeHtml(p)}</span>`).join("")}</span>`;
+}
 
 /* ==================== Модалки: открыть/закрыть (по id или по элементу) ==================== */
 // Пока открыто окно, страница под ним не прокручивается (на iPhone прокрутка длинного окна

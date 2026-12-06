@@ -197,7 +197,7 @@ function renderInvTable() {
     const st = invRowState(inv, i);
     const f = inv.fact[i];
     rows.push(`<tr data-index="${i}" data-section="parts" class="${st.cls}">
-      <td class="code">${it.code ? `<span class="code-text" data-code="${escapeHtml(it.code)}">${formatCodeDisplay(it.code)}</span>` : "—"}</td>
+      <td class="code">${it.code ? codeCellHtml(it.code) : "—"}</td>
       <td class="name"><div class="main-name">${escapeHtml(invShownNames[i])}</div>${modelBadgesHtml(ocModelsOf(it), true)}</td>
       <td class="inv-num inv-oc">${it.qty || 0}</td>
       <td class="inv-num inv-fact"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" class="inv-input" value="${f === undefined ? "" : f}" placeholder="${it.qty || 0}" aria-label="Фактическое количество"><span class="inv-diff">${st.diff}</span></td>

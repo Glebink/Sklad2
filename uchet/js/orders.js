@@ -154,7 +154,7 @@ function renderOrderView() {
   document.getElementById("ordBody").innerHTML = list.length ? list.map((it, i) => {
     const w = it.code ? oneCInfoFor(it.code, it) : null, iss = ordIssued(o, it);
     return `<tr data-i="${i}"${iss <= 0 ? ` class="ord-short"` : iss < it.qty ? ` class="ord-part"` : ""}>`
-      + `<td class="code${it.photo ? " ord-code-photo" : ""}">${it.code ? `<span class="code-text" data-code="${escapeHtml(it.code)}">${formatCodeDisplay(it.code)}</span>` : "—"}`
+      + `<td class="code${it.photo ? " ord-code-photo" : ""}">${it.code ? codeCellHtml(it.code) : "—"}`
       // у фото — «?»: указать, что это за деталь (тогда уйдёт в учёт)
       + (it.photo ? `<button class="ord-ident${ordPhotoKnown(it) ? " known" : ""}" title="Что это за деталь?" aria-label="Указать деталь">?</button>` : "") + `</td>`
       // ✓ «собрано» — в конце ячейки названия (без своего столбца)

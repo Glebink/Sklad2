@@ -932,6 +932,21 @@ const tests = {
     }
   },
 
+  async "учёт: двойной код в таблице — каждый копируется отдельно"() {
+    const s = seededServer();
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333").code = "531XX40-01-0 / 531SQ40-01-0";
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await d.ctx.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await addItem(p, "Мотор-колесо", 1);
+    eq(await p.$$eval("#body-parts .code-split .code-text", (a) => a.map((x) => x.dataset.code)), ["531XX40-01-0", "531SQ40-01-0"], "два отдельных кода");
+    await p.click('#body-parts .code-text[data-code="531SQ40-01-0"]'); await p.waitForTimeout(150);
+    eq(await p.$$eval("#body-parts .code-text.code-copied", (a) => a.map((x) => x.dataset.code)), ["531SQ40-01-0"], "подсвечен только нажатый");
+    const clip = await p.evaluate(() => navigator.clipboard.readText().catch(() => null));
+    if (clip !== null) eq(clip, "531SQ40-01-0", "в буфере — один код");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
