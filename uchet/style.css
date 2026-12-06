@@ -1833,3 +1833,10 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 #whEditOverlay .wh-edit-models { margin-bottom: 8px; }
 #whEditOverlay .wh-edit-models .ms-opt { min-height: 40px; }
 #whEditGroupWrap { margin-bottom: 4px; }
+/* код в карточке «Склада» (и у ремонтника): несколько кодов — в строку через «/», каждый копируется отдельно;
+   не влезает — шрифт мельче по ширине ячейки (--n — длина в знаках, моноширинный знак ≈ 0,62 em), не меньше 8 px */
+.wh-ph-code, .zk-ph-code { container-type: inline-size; }
+.code-multi { display: inline-flex; align-items: baseline; white-space: nowrap; font-family: var(--mono); font-weight: 700; letter-spacing: .02em;
+  font-size: clamp(8px, calc(100cqi / (var(--n) * 0.64)), 15px); }
+.code-multi .code-text { font-size: inherit !important; overflow: visible !important; cursor: pointer; }
+.code-multi .code-sep { margin: 0 .3em; color: var(--muted); font-weight: 400; }

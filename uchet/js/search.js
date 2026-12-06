@@ -134,6 +134,14 @@ function fillPartPhotos(root, client) {
     imgs.forEach((img, k) => { if (urls[k] && img.getAttribute("src") !== urls[k]) img.src = urls[k]; });
   }).catch(() => {});   // нет связи — без картинок, строка остаётся
 }
+// код в карточке «Склада»: несколько кодов («A / B») — в строку через «/», каждый копируется своим нажатием
+function cardCodeHtml(code) {
+  const e = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const parts = String(code || "").split("/").map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return "—";
+  const n = parts.join("").length + (parts.length - 1) * 1.6;   // ширина в знаках: по ней CSS уменьшает шрифт, чтобы код влез
+  return `<span class="code-multi" style="--n:${n}">${parts.map((p) => `<span class="code-text" data-code="${e(p)}">${e(p)}</span>`).join(`<span class="code-sep">/</span>`)}</span>`;
+}
 // фото на весь экран (#photoView — общий с фото заказов)
 async function openPartPhoto(path, client) {
   const v = document.getElementById("photoView"), img = v.querySelector("img");

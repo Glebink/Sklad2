@@ -773,7 +773,7 @@ const tests = {
     await p.tap('#zkStockBody .code-text[data-code="333"]'); await p.waitForTimeout(100);
     eq(await p.$$eval("#zkStockBody .code-copied", (a) => a.map((x) => x.dataset.code)), ["333"], "код скопирован и подсвечен");
     eq((await rows()).length, 5, "все позиции «Склада», кроме 1С-only и одежды");
-    eq(await p.$eval('#zkStockBody .code-text[data-code="234JY35-01-0-02"]', (el) => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right), true, "длинный код помещается в ячейку");
+    eq(await p.$eval('#zkStockBody .code-text[data-code="234JY35-01-0-02"]', (el) => el.getBoundingClientRect().right <= el.closest(".zk-ph-code").getBoundingClientRect().right - 8), true, "длинный код помещается в ячейку");
     eq((await rows()).length, 5, "одежды нет (куртка скрыта)");
     eq(await p.$$eval('#zkStockPanel [data-cat="cloth"], #zkStockPanel [data-cat="other"]', (a) => a.length), 0, "в списке нет «Одежды» и «Остального»");
     await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="tool"]'); await p.waitForTimeout(100);
@@ -834,6 +834,28 @@ const tests = {
     await p.click("#whEditCancel"); await p.waitForTimeout(150);
     eq(await p.isVisible("#whEditOverlay .modal-box"), false, "«Отмена» закрывает");
     eq(await p.evaluate(() => pageYOffset), 400, "страница под окном не прокрутилась");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "склад: два кода в карточке — в строку через «/», копируются по отдельности"() {
+    const s = seededServer();
+    s.seed("potreblenie_warehouse_v1", { parts: [{ code: "531XX40-01-0 / 531SQ40-01-0", name: "Левый защитный кожух тормоза", model: "YGW 5.0", cat: "scooter", qty: 0 }], consumables: [] });
+    s.seed("potreblenie_onec_v1", { parts: [{ code: "531XX40-01-0", name: "Левый защитный кожух тормоза", qty: 7 }], consumables: [] });
+    const d = await device(s, { width: 390, height: 700, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(150);
+    eq(await p.textContent("#wh-body-parts .wh-ph-code"), "531XX40-01-0/531SQ40-01-0", "оба кода через «/»");
+    const r = await p.$$eval("#wh-body-parts .wh-ph-code .code-text", (a) => a.map((e) => e.getBoundingClientRect()));
+    const box = await p.$eval("#wh-body-parts .wh-ph-code", (e) => e.getBoundingClientRect());
+    assert(Math.abs(r[0].top - r[1].top) < 2, "в одну строку");
+    assert(r[1].right <= box.right, "влезают в ячейку");
+    await p.tap('#wh-body-parts .code-text[data-code="531SQ40-01-0"]'); await p.waitForTimeout(100);
+    eq(await p.$$eval("#wh-body-parts .code-copied", (a) => a.map((x) => x.dataset.code)), ["531SQ40-01-0"], "скопирован второй код");
+    await p.tap('#wh-body-parts .code-text[data-code="531XX40-01-0"]'); await p.waitForTimeout(100);
+    eq(await p.$$eval("#wh-body-parts .code-copied", (a) => a.map((x) => x.dataset.code)), ["531XX40-01-0"], "скопирован первый код");
+    eq(await p.evaluate(() => selectedWH.parts.size), 0, "нажатие на код карточку не отмечает");
+    eq(await p.$$eval("#wh-body-parts .alt-code", (a) => a.length), 0, "код 1С (один из двух) повторно не пишется");
+    eq(await p.$eval("#wh-body-parts .wh-ph-qty", (e) => e.textContent), "7", "остаток 1С по одному из кодов");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

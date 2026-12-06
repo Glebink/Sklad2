@@ -240,7 +240,9 @@ function altNameHtml(selfCode, info, clickable) {
   if (!info) return "";
   const a = codeVariants(selfCode).join("/");
   const b = codeVariants(info.code).join("/");
-  const codePart = (a === b) ? "" : `<span class="alt-code">${escapeHtml(info.code)}</span> `;
+  // код 1С — один из кодов позиции («A / B») — повторно не пишем
+  const self = codeVariants(selfCode);
+  const codePart = (a === b || codeVariants(info.code).every((c) => self.includes(c))) ? "" : `<span class="alt-code">${escapeHtml(info.code)}</span> `;
   const cls = "alt-name" + (clickable ? " alt-link" : "");
   // Зелёный дубль названия печатаем сокращённо — только первое слово и
   // многоточие, чтобы не раздувать строку. Полное название остаётся в

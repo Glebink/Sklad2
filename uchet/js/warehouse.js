@@ -101,7 +101,7 @@ function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
   const photos = [item.photo, item.photo2].filter(Boolean);
   return `<tr class="wh-ph-row${photos.length ? " has-photo" : ""}${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
     <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}">
-      <div class="wh-ph-code">${item.code ? `<span class="code-text" data-code="${escapeHtml(item.code)}">${formatCodeDisplay(item.code)}</span>` : "—"}</div>
+      <div class="wh-ph-code">${cardCodeHtml(item.code)}</div>
       <div class="wh-ph-model">${escapeHtml(models)}</div>
       <div class="wh-ph-qty${q === 0 ? " zero" : ""}" title="Остаток 1С">${q === null ? "—" : q}</div>
       <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
@@ -453,6 +453,7 @@ function handleWarehouseClick(e) {
     runWhRowAction(section, index, btn);
     return;
   }
+  if (e.target.closest(".code-text")) return;   // нажатие на код — только копирование, карточку не отмечает
   const ph = e.target.closest(".wh-ph-img");
   if (ph) { openPartPhoto(ph.dataset.photo, window.Auth && Auth.sb); return; }
   const link = e.target.closest(".alt-link");

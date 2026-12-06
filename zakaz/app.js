@@ -513,27 +513,16 @@ function renderStock() {
     // карточка в две строки: сверху код | модель | остаток, снизу название | фото (нажатие — на весь экран); без фото — название во всю ширину
     const photos = [it.photo, it.photo2].filter(Boolean);
     return `<tr class="zk-ph-row${photos.length ? " has-photo" : ""}${n === 0 ? " zk-zero" : ""}"><td class="zk-ph" colspan="2"><div class="zk-ph-grid${photos.length ? "" : " no-ph"}">`
-      + `<div class="zk-ph-code">${it.code ? `<span class="code-text" data-code="${esc(it.code)}">${esc(it.code)}</span>` : "—"}</div>`
+      + `<div class="zk-ph-code">${cardCodeHtml(it.code)}</div>`
       + `<div class="zk-ph-model">${esc(modelsOf(it).map((m) => m.replace(/^YGW\s*/i, "")).join(" · "))}</div>`
       + `<div class="zk-ph-qty${n === 0 ? " zero" : ""}">${n == null ? "—" : n}</div>`
       + `<div class="zk-ph-name"><span>${esc(it.name)}</span><button type="button" class="zk-add" data-i="${i}" title="В заявку" aria-label="Добавить в заявку">+</button></div>`
       + (photos.length ? `<div class="zk-ph-photo">${photos.map((ph) => `<span class="zk-ph-img" data-photo="${esc(ph)}"><img data-part-photo="${esc(ph)}" alt="" loading="lazy"></span>`).join("")}</div>` : "") + `</div></td></tr>`;
   }).join("") : `<tr><td colspan="2" class="wh-empty">Ничего не найдено.</td></tr>`;
   markCopied();
-  fitCodes();
   fillPartPhotos($("zkStockBody"), sb());
 }
 // раскрывающийся список категорий — как на «Складе» учёта
-// длинный код, не влезающий в ячейку, — мельче шрифт, чтобы помещался целиком (не меньше 8 px)
-function fitCodes() {
-  document.querySelectorAll("#zkStockBody .zk-ph-code .code-text").forEach((el) => {
-    el.style.fontSize = "";
-    const td = el.parentElement, cs = getComputedStyle(td);
-    const room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    if (el.scrollWidth > room && room > 0) el.style.fontSize = Math.max(8, parseFloat(getComputedStyle(el).fontSize) * room / el.scrollWidth - 0.3) + "px";
-  });
-}
-window.addEventListener("resize", () => { if (stockMode) fitCodes(); });
 let stockSort = "";   // "", "desc", "asc"
 $("zkStockSort").addEventListener("click", () => { stockSort = stockSort === "" ? "desc" : stockSort === "desc" ? "asc" : ""; renderStock(); });
 // код — нажатием в буфер; подсветка держится до нажатия в другом месте или копирования другого кода
