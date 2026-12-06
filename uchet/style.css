@@ -1808,3 +1808,7 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 #viewWarehouse tbody tr.row-picked td { background: var(--hl-2); }
 #viewWarehouse tbody tr.row-flash td { background: var(--hl-1); }
 #viewWarehouse thead .wh-oc-sort { bottom: -9px; }   /* вкладка «1С» — вплотную к первой карточке */
+/* карточка без фото: наименование во всю ширину, высота — по тексту */
+.wh-ph-grid.no-ph { grid-template-rows: 40px auto; }
+.wh-ph-grid.no-ph .wh-ph-name { grid-column: 1 / 5; border-right: none; min-height: 40px; }
+@media (min-width: 900px) { .wh-ph-grid.no-ph { grid-template-rows: 44px auto; } }

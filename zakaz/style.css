@@ -138,13 +138,6 @@ body.zk-stock-mode #zkList, body.zk-stock-mode #zkEmpty, body.zk-stock-mode #zkV
 /* у заявки 2-й столбец — «Код»; здесь — «Деталь», ей вся оставшаяся ширина */
 .zk-table.zk-stock-table thead th:first-child { width: 27%; }   /* было 30% — на 10% уже */
 .zk-table.zk-stock-table thead th:nth-child(2) { width: auto; }
-/* как «Склад» у hleb: справа в ячейке названия — модели сверху, остаток 1С снизу */
-.zk-stock-table td.name { display: flex; align-items: stretch; gap: 8px; min-height: 44px; box-sizing: border-box; }
-.zk-stock-n { flex: 1 1 auto; min-width: 0; align-self: center; }
-.zk-stock-corner { flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; }
-.zk-stock-models-tag { display: flex; flex-direction: column; align-items: flex-end; font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.15; }
-.zk-stock-qty { margin-top: auto; font-size: 16px; font-weight: 800; color: var(--fg); }
-.zk-stock-table tr.zk-zero .zk-stock-qty { color: var(--bad-ink); }
 /* код — ярче, нажатием копируется */
 .zk-stock-table td.code, .zk-stock-table td.code .code-text { color: var(--fg); font-weight: 700; letter-spacing: .02em; }
 .zk-stock-table td.code .code-text { cursor: pointer; }
@@ -212,3 +205,7 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
 .zk-stock-table tbody td:last-child { border-right: 1px solid var(--border); border-radius: 0 10px 10px 0; }
 .zk-stock-table tbody td:only-child { border-radius: 10px; }
 .zk-stock-table thead .zk-sort { bottom: -9px; }
+/* карточка без фото: название во всю ширину */
+.zk-ph-grid.no-ph { grid-template-rows: 40px auto; }
+.zk-ph-grid.no-ph .zk-ph-name { grid-column: 1 / 4; border-right: none; min-height: 40px; }
+@media (min-width: 900px) { .zk-ph-grid.no-ph { grid-template-rows: 44px auto; } }

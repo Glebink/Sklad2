@@ -427,19 +427,15 @@ function renderStock() {
   $("zkStockSortMark").textContent = stockSort === "desc" ? "↓" : stockSort === "asc" ? "↑" : "⇅";
   $("zkStockSort").classList.toggle("on", !!stockSort);
   $("zkStockBody").innerHTML = list.length ? list.map((it) => {
-    const ms = modelsOf(it).map((m) => `<span>${esc(m.replace(/^YGW\s*/i, ""))}</span>`).join("");
     const n = it.ocqty;
-    // с фото — в две строки: сверху код | модель | остаток, снизу название | фото (нажатие — на весь экран)
-    if (it.photo || it.photo2) return `<tr class="zk-ph-row${n === 0 ? " zk-zero" : ""}"><td class="zk-ph" colspan="2"><div class="zk-ph-grid">`
+    // карточка в две строки: сверху код | модель | остаток, снизу название | фото (нажатие — на весь экран); без фото — название во всю ширину
+    const photos = [it.photo, it.photo2].filter(Boolean);
+    return `<tr class="zk-ph-row${photos.length ? " has-photo" : ""}${n === 0 ? " zk-zero" : ""}"><td class="zk-ph" colspan="2"><div class="zk-ph-grid${photos.length ? "" : " no-ph"}">`
       + `<div class="zk-ph-code">${it.code ? `<span class="code-text" data-code="${esc(it.code)}">${esc(it.code)}</span>` : "—"}</div>`
       + `<div class="zk-ph-model">${esc(modelsOf(it).map((m) => m.replace(/^YGW\s*/i, "")).join(" · "))}</div>`
       + `<div class="zk-ph-qty${n === 0 ? " zero" : ""}">${n == null ? "—" : n}</div>`
       + `<div class="zk-ph-name">${esc(it.name)}</div>`
-      + `<div class="zk-ph-photo">${[it.photo, it.photo2].filter(Boolean).map((ph) => `<span class="zk-ph-img" data-photo="${esc(ph)}"><img data-part-photo="${esc(ph)}" alt="" loading="lazy"></span>`).join("")}</div></div></td></tr>`;
-    // как на «Складе» у hleb: в углу названия — модели сверху, остаток 1С снизу; код — нажатием копируется
-    return `<tr${n === 0 ? ` class="zk-zero"` : ""}><td class="code">${it.code ? `<span class="code-text" data-code="${esc(it.code)}">${esc(it.code)}</span>` : "—"}</td>`
-      + `<td class="name"><span class="zk-stock-n">${esc(it.name)}</span><span class="zk-stock-corner">${ms ? `<span class="zk-stock-models-tag">${ms}</span>` : ""}`
-      + `<span class="zk-stock-qty">${n == null ? "—" : n}</span></span></td></tr>`;
+      + (photos.length ? `<div class="zk-ph-photo">${photos.map((ph) => `<span class="zk-ph-img" data-photo="${esc(ph)}"><img data-part-photo="${esc(ph)}" alt="" loading="lazy"></span>`).join("")}</div>` : "") + `</div></td></tr>`;
   }).join("") : `<tr><td colspan="2" class="wh-empty">Ничего не найдено.</td></tr>`;
   markCopied();
   fitCodes();
@@ -448,7 +444,7 @@ function renderStock() {
 // раскрывающийся список категорий — как на «Складе» учёта
 // длинный код, не влезающий в ячейку, — мельче шрифт, чтобы помещался целиком (не меньше 8 px)
 function fitCodes() {
-  document.querySelectorAll("#zkStockBody td.code .code-text").forEach((el) => {
+  document.querySelectorAll("#zkStockBody .zk-ph-code .code-text").forEach((el) => {
     el.style.fontSize = "";
     const td = el.parentElement, cs = getComputedStyle(td);
     const room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);

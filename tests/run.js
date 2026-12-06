@@ -453,13 +453,14 @@ const tests = {
     const d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p);
     await p.tap("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(300);
     eq(await p.$$eval("#viewWarehouse thead th", (a) => a.map((x) => x.textContent.trim())), ["", "1С ↕"], "шапка — только «1С»");
-    eq(await p.$$eval("#wh-body-parts tr.wh-ph-row", (a) => a.length), 1, "строка с фото одна");
-    eq(await p.$eval("tr.wh-ph-row .wh-ph-code", (e) => e.textContent), "333", "код сверху");
-    eq(await p.$eval("tr.wh-ph-row .wh-ph-qty", (e) => e.textContent), "12", "остаток 1С сверху");
-    eq(await p.$$eval("tr.wh-ph-row .wh-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "обе картинки загрузились");
-    const h = await p.$eval("tr.wh-ph-row", (e) => e.getBoundingClientRect().height), h0 = await p.$eval("#wh-body-parts tr:not(.wh-ph-row)", (e) => e.getBoundingClientRect().height);
-    assert(h >= 2 * h0 * 0.9, `строка с фото примерно вдвое выше (${h} / ${h0})`);
-    await p.tap("tr.wh-ph-row .wh-ph-img"); await p.waitForTimeout(300);
+    eq(await p.$$eval("#wh-body-parts tr.has-photo", (a) => a.length), 1, "строка с фото одна");
+    eq(await p.$$eval("#wh-body-parts tr:not(.wh-ph-row)", (a) => a.length), 0, "без фото — тоже карточки");
+    eq(await p.$eval("tr.has-photo .wh-ph-code", (e) => e.textContent), "333", "код сверху");
+    eq(await p.$eval("tr.has-photo .wh-ph-qty", (e) => e.textContent), "12", "остаток 1С сверху");
+    eq(await p.$$eval("tr.has-photo .wh-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "обе картинки загрузились");
+    const h = await p.$eval("tr.has-photo", (e) => e.getBoundingClientRect().height), h0 = await p.$eval("#wh-body-parts tr:not(.has-photo)", (e) => e.getBoundingClientRect().height);
+    assert(h > h0 * 1.3, `карточка с фото выше карточки без фото (${h} / ${h0})`);
+    await p.tap("tr.has-photo .wh-ph-img"); await p.waitForTimeout(300);
     eq(await p.isVisible("#photoView img"), true, "фото на весь экран"); await p.tap("#photoView");
     eq(await p.evaluate(() => selectedWH.parts.size), 0, "нажатие на фото строку не отмечает");
     // окно правки: убрать фото, загрузить своё
@@ -468,11 +469,11 @@ const tests = {
     eq(await p.isVisible('.wh-edit-photo[data-slot="1"] .wh-edit-photo-prev'), true, "и фото 2");
     await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await p.waitForTimeout(150);
     eq(await p.evaluate(() => { const it = warehouse.parts.find((x) => x.code === "333"); return [it.photo, it.photo2]; }), ["cat5/333b.jpg", undefined], "убрали первое — второе стало первым");
-    eq(await p.$$eval("tr.wh-ph-row .wh-ph-img", (a) => a.length), 1, "в строке одно фото");
+    eq(await p.$$eval("tr.has-photo .wh-ph-img", (a) => a.length), 1, "в строке одно фото");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
     await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await p.waitForTimeout(150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").photo), undefined, "фото убрано");
-    eq(await p.$$eval("#wh-body-parts tr.wh-ph-row", (a) => a.length), 0, "строка — снова обычная");
+    eq(await p.$$eval("#wh-body-parts tr.has-photo", (a) => a.length), 0, "фото в карточке больше нет");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await p.waitForTimeout(150);
     await p.setInputFiles('.wh-edit-photo[data-slot="1"] input[type=file]', { name: "болт.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-192.png")) });
     await p.waitForTimeout(600);
@@ -485,9 +486,10 @@ const tests = {
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true, ...(x.code === "333" ? { photo: "cat5/333.jpg", photo2: "cat5/333b.jpg" } : {}) })), consumables: [] });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true }), z = await r.open("/zakaz/");
     await z.waitForTimeout(300); await z.tap("#zkTabStock"); await z.waitForTimeout(400);
-    eq(await z.$$eval("#zkStockBody tr.zk-ph-row", (a) => a.length), 1, "у ремонтника строка с фото");
-    eq(await z.$$eval("tr.zk-ph-row .zk-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "у ремонтника обе картинки загрузились");
-    await z.tap("tr.zk-ph-row .zk-ph-img"); await z.waitForTimeout(300);
+    eq(await z.$$eval("#zkStockBody tr.has-photo", (a) => a.length), 1, "у ремонтника строка с фото");
+    eq(await z.$$eval("#zkStockBody tr:not(.zk-ph-row)", (a) => a.length), 0, "у ремонтника без фото — тоже карточки");
+    eq(await z.$$eval("tr.has-photo .zk-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "у ремонтника обе картинки загрузились");
+    await z.tap("tr.has-photo .zk-ph-img"); await z.waitForTimeout(300);
     eq(await z.isVisible("#photoView img"), true, "у ремонтника фото на весь экран");
     eq(d.errors.concat(r.errors), [], "ошибки страницы"); await d.close(); await r.close();
   },
@@ -758,7 +760,7 @@ const tests = {
     const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
     await p.waitForTimeout(300);
     await p.tap("#zkTabStock"); await p.waitForTimeout(200);
-    const rows = () => p.$$eval("#zkStockBody tr", (a) => a.map((t) => t.cells.length > 1 ? t.cells[0].textContent + "|" + t.querySelector(".zk-stock-qty").textContent : t.textContent));
+    const rows = () => p.$$eval("#zkStockBody tr", (a) => a.map((t) => t.querySelector(".zk-ph-code") ? t.querySelector(".zk-ph-code").textContent + "|" + t.querySelector(".zk-ph-qty").textContent : t.textContent));
     await p.tap("#zkStockSort"); await p.waitForTimeout(100);
     eq((await rows()).map((r) => r.split("|")[1]), ["1650", "466", "12", "5", "2"], "сортировка по остатку ↓");
     await p.tap("#zkStockSort"); await p.waitForTimeout(100);

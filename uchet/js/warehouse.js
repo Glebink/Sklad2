@@ -77,16 +77,7 @@ function renderWhRows(section) {
   tbody.innerHTML = whFilteredPairs(section).map(({ item, i }) => {
     const key = countKey(section, item);
     const ocInfo = oneCInfoFor(item.code, item);
-    if (item.photo || item.photo2) return whPhotoRowHtml(section, item, i, key, ocInfo, picked.has(key));
-    return `<tr data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}"${picked.has(key) ? ' class="row-picked"' : ""}>
-      <td class="code">${item.code ? `<span class="code-text" data-code="${escapeHtml(item.code)}">${formatCodeDisplay(item.code)}</span>` : "—"}</td>
-      <td class="name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}
-        <span class="oc-side">
-        <span class="wh-corner">${modelBadgesHtml(modelsOf(item), true)}<span class="wh-oc-qty" title="Остаток 1С">${ocInfo ? ocInfo.qty : "—"}</span></span>
-        <span class="oc-btns">${whRowMenuHtml(section, i)}</span>
-        </span>
-      </td>
-    </tr>`;
+    return whPhotoRowHtml(section, item, i, key, ocInfo, picked.has(key));
   }).join("");
   fillPartPhotos(tbody, window.Auth && Auth.sb);
 }
@@ -101,20 +92,21 @@ function whRowMenuHtml(section, i) {
           </div>
         </div>`;
 }
-// Строка с фото — в две строки: сверху код | модель | остаток 1С | ⋮, снизу наименование | фото (нажатие — на весь экран).
-// Фото два (photo — деталь на самокате, photo2 — сама деталь) — делят место пополам.
+// Позиция — карточка в две строки: сверху код | модель | остаток 1С | ⋮, снизу наименование | фото (нажатие — на весь экран).
+// Фото два (photo, photo2) — делят место пополам; без фото наименование — во всю ширину.
 // Ячейка — td.name: нажатие по строке отмечает её, как у обычной.
 function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
   const models = modelsOf(item).map((m) => m.replace(/^YGW\s*/i, "")).join(" · ");
   const q = ocInfo ? ocInfo.qty : null;
-  return `<tr class="wh-ph-row${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
-    <td class="name wh-ph" colspan="2"><div class="wh-ph-grid">
+  const photos = [item.photo, item.photo2].filter(Boolean);
+  return `<tr class="wh-ph-row${photos.length ? " has-photo" : ""}${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
+    <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}">
       <div class="wh-ph-code">${item.code ? `<span class="code-text" data-code="${escapeHtml(item.code)}">${formatCodeDisplay(item.code)}</span>` : "—"}</div>
       <div class="wh-ph-model">${escapeHtml(models)}</div>
       <div class="wh-ph-qty${q === 0 ? " zero" : ""}" title="Остаток 1С">${q === null ? "—" : q}</div>
       <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
       <div class="wh-ph-name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}</div>
-      <div class="wh-ph-photo">${[item.photo, item.photo2].filter(Boolean).map((ph) => `<span class="wh-ph-img" data-photo="${escapeHtml(ph)}" title="Фото на весь экран"><img data-part-photo="${escapeHtml(ph)}" alt="" loading="lazy"></span>`).join("")}</div>
+      ${photos.length ? `<div class="wh-ph-photo">${photos.map((ph) => `<span class="wh-ph-img" data-photo="${escapeHtml(ph)}" title="Фото на весь экран"><img data-part-photo="${escapeHtml(ph)}" alt="" loading="lazy"></span>`).join("")}</div>` : ""}
     </div></td>
   </tr>`;
 }
