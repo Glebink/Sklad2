@@ -283,7 +283,7 @@ $("zkModel").addEventListener("click", (e) => {
   if (nameInput.value.trim()) renderSuggest();
 });
 function catalogForModel() {
-  return model ? { parts: catalog.parts.filter((it) => it.model === model || it.model2 === model) } : catalog;
+  return model ? { parts: catalog.parts.filter((it) => hasModel(it, model)) } : catalog;
 }
 
 // строка добавления: деталь из подсказки (или своим текстом) + количество
@@ -296,7 +296,7 @@ function renderSuggest() {
   if (!q.trim()) { closeSuggest(); return; }
   const found = searchStore(catalogForModel(), q);
   box.innerHTML = found.length ? found.map((r, i) => {
-    const models = [r.model, r.model2].filter(Boolean).map((m) => `<span class="suggest-model">${esc(m)}</span>`).join("");
+    const models = modelsOf(r).map((m) => `<span class="suggest-model">${esc(m)}</span>`).join("");
     const oc = r.ocqty != null ? `<span class="suggest-oc-qty">${r.ocqty}</span>` : "";
     return `<div class="suggest-item" data-i="${i}">${oc}<span class="code">${esc(r.code || "—")}</span> — ${esc(r.name)}${models}</div>`;
   }).join("") : `<div class="suggest-empty">${model ? "У " + esc(model) + " не найдено — выберите «Все»" : "В каталоге не найдено"} или добавьте своим названием.</div>`;
@@ -514,7 +514,7 @@ function renderStock() {
     const photos = [it.photo, it.photo2].filter(Boolean);
     return `<tr class="zk-ph-row${photos.length ? " has-photo" : ""}${n === 0 ? " zk-zero" : ""}"><td class="zk-ph" colspan="2"><div class="zk-ph-grid${photos.length ? "" : " no-ph"}">`
       + `<div class="zk-ph-code">${cardCodeHtml(it.code)}</div>`
-      + `<div class="zk-ph-model">${esc(modelsOf(it).map((m) => m.replace(/^YGW\s*/i, "")).join(" · "))}</div>`
+      + `<div class="zk-ph-model">${modelsOf(it).map((m) => `<span>${esc(m.replace(/^YGW\s*/i, ""))}</span>`).join("")}</div>`
       + `<div class="zk-ph-qty${n === 0 ? " zero" : ""}">${n == null ? "—" : n}</div>`
       + `<div class="zk-ph-name"><span>${esc(it.name)}</span><button type="button" class="zk-add" data-i="${i}" title="В заявку" aria-label="Добавить в заявку">+</button></div>`
       + (photos.length ? `<div class="zk-ph-photo">${photos.map((ph) => `<span class="zk-ph-img" data-photo="${esc(ph)}"><img data-part-photo="${esc(ph)}" alt="" loading="lazy"></span>`).join("")}</div>` : "") + `</div></td></tr>`;
@@ -618,7 +618,7 @@ async function loadOrders() {
 async function loadCatalog() {
   const r = await Auth.withTimeout(sb().from("sklad_kv").select("value").eq("key", "potreblenie_catalog_v1").maybeSingle(), 15000);
   if (r.error || !r.data || !r.data.value || !Array.isArray(r.data.value.parts)) return;
-  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, groups: it.groups || {}, photo: it.photo || "", photo2: it.photo2 || "" })), groupLists: r.data.value.groupLists || null };
+  catalog = { parts: r.data.value.parts.map((it) => ({ code: it.code || "", name: it.name || "", model: it.model || "", model2: it.model2 || "", model3: it.model3 || "", ocqty: it.ocqty, keys: it.keys || "", cat: it.cat || "", wh: !!it.wh, groups: it.groups || {}, photo: it.photo || "", photo2: it.photo2 || "" })), groupLists: r.data.value.groupLists || null };
   saveLocal(CATALOG_KEY, catalog);
   renderStock();   // «Склад» открыт — показать свежие остатки
 }

@@ -47,7 +47,7 @@ function searchStore(store, query, qtyOf) {   // qtyOf(r) — остаток: н
   store.parts.forEach((item) => {
     const match = matchRank(item, q);
     if (match >= 0) {
-      const r = { section: "parts", code: item.code || "", name: item.name, model: item.model || "", model2: item.model2 || "", match };
+      const r = { section: "parts", code: item.code || "", name: item.name, model: item.model || "", model2: item.model2 || "", model3: item.model3 || "", match };
       if (item.idx !== undefined) r.idx = item.idx;         // инвентаризация: номер строки; alt — название из 1С
       if (item.ocqty !== undefined) r.ocqty = item.ocqty;   // у сменщика — остаток 1С из каталога
       if (item.ocName) r.ocName = item.ocName;              // название в 1С — для кодов-заглушек
@@ -70,11 +70,18 @@ const MODEL_DISPLAY_ORDER = ["YGW 4.0", "YGW 5.0", "9Bot"];
 function modelsOf(it) {
   const out = [];
   if (!it) return out;
-  [it.model, it.model2].forEach((m) => { if (m && out.indexOf(m) === -1) out.push(m); });
+  [it.model, it.model2, it.model3].forEach((m) => { if (m && out.indexOf(m) === -1) out.push(m); });
   const r = (m) => { const k = MODEL_DISPLAY_ORDER.indexOf(m); return k === -1 ? 99 : k; };
   return out.sort((a, b) => r(a) - r(b));
 }
 function hasModel(it, m) { return modelsOf(it).indexOf(m) !== -1; }
+// модели позиции (сколько угодно из 4.0 / 5.0 / 9Bot) → поля model, model2, model3
+function setItemModels(it, list) {
+  const ms = modelsOf({ model: list[0], model2: list[1], model3: list[2] });
+  it.model = ms[0] || "";
+  ["model2", "model3"].forEach((f, k) => { if (ms[k + 1]) it[f] = ms[k + 1]; else delete it[f]; });
+  return it;
+}
 const WH_CATS = { scooter: "Самокаты", tool: "Инструменты", cons: "Расходники", cloth: "Одежда", other: "Остальное" };
 // Правила по порядку: первое сработавшее решает. [категория, поле, выражение]
 const WH_CAT_RULES = [

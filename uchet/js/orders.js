@@ -135,7 +135,7 @@ function renderOrdersList() {
 // Модель детали (со «Склада», по коду): 4.0 / 5.0 / 9Bot — пометкой перед ✓
 function ordModelTags(it) {
   const w = it.code ? warehouseInfoFor(it.code, it.name) : null;
-  const ms = w ? [w.model, w.model2].filter(Boolean) : [];
+  const ms = w ? modelsOf(w) : [];
   return ms.length ? `<span class="ord-models">${ms.map((m) => escapeHtml(m.replace(/^YGW\s*/i, ""))).join(" ")}</span>` : "";
 }
 const ORD_TRASH = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>`;

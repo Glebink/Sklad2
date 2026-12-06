@@ -1840,3 +1840,14 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
   font-size: clamp(8px, calc(100cqi / (var(--n) * 0.64)), 15px); }
 .code-multi .code-text { font-size: inherit !important; overflow: visible !important; cursor: pointer; }
 .code-multi .code-sep { margin: 0 .3em; color: var(--muted); font-weight: 400; }
+/* окно правки «Склада»: модель — раскрывающимся списком (как категория), отмеченные — с галочкой, можно все */
+#whEditModel.menu-panel { display: none; left: 0; right: 0; min-width: 0; height: auto; margin-bottom: 0; overflow: visible; background: var(--surface); }
+#whEditModel.menu-panel.open { display: grid; }
+#whEditModel.menu-panel .ms-opt { flex: none; height: auto; padding: 10px 14px; font-size: 15px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; justify-content: space-between; }
+#whEditModel.menu-panel .ms-opt + .ms-opt { border-left: 1px solid var(--border); }
+#whEditModel.menu-panel .ms-opt::after { content: ""; }
+#whEditModel.menu-panel .ms-opt.active { background: var(--accent); border-color: var(--accent); color: var(--solid-fg); }
+#whEditModel.menu-panel .ms-opt.active::after { content: "✓"; }
+.wh-edit-model-wrap:has(#whEditModel.open) .wh-edit-cat-btn::after { transform: rotate(-135deg); margin-top: 4px; }
+/* модели в карточке — по одной; не влезают в строку (три) — переносятся */
+.wh-ph-model, .zk-ph-model { flex-wrap: wrap; align-content: center; gap: 0 5px; line-height: 1.15; text-align: center; }

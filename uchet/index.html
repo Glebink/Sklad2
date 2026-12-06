@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612061048">
-<link rel="stylesheet" href="../auth.css?v=2612061048">
+<link rel="stylesheet" href="style.css?v=2612061216">
+<link rel="stylesheet" href="../auth.css?v=2612061216">
 </head>
 <body>
 
@@ -453,11 +453,17 @@
         </div>
       </div>
     </div>
-    <div class="field-label">Модель</div>
-    <div class="model-switch wh-edit-models" id="whEditModel" data-value="" data-multi="2" title="Можно выбрать одну или две модели; повторное нажатие снимает выбор">
-      <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
-      <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
-      <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
+    <!-- модель — раскрывающимся списком, можно отметить сколько угодно (повторное нажатие снимает) -->
+    <div class="wh-edit-row">
+      <div class="field-label">Модель</div>
+      <div class="menu-wrap wh-edit-cat-wrap wh-edit-model-wrap">
+        <button type="button" class="util wh-edit-cat-btn" id="whEditModelBtn"><span id="whEditModelLabel">—</span></button>
+        <div class="menu-panel list model-switch wh-edit-model-panel" id="whEditModel" data-value="" data-multi="1">
+          <button type="button" class="util ms-opt" data-model="YGW 4.0">4.0</button>
+          <button type="button" class="util ms-opt" data-model="YGW 5.0">5.0</button>
+          <button type="button" class="util ms-opt" data-model="9Bot">9Bot</button>
+        </div>
+      </div>
     </div>
     <div id="whEditGroupWrap" hidden>
       <div id="whEditGroups"></div>
@@ -500,8 +506,8 @@
     <input type="text" id="ocToWhName">
     <div class="flex-row">
       <div class="flex-1-0">
-        <div class="field-label">Модель (можно две)</div>
-        <div class="model-switch" id="ocToWhModel" data-value="" data-multi="2" title="Можно выбрать одну или две модели; повторное нажатие снимает выбор">
+        <div class="field-label">Модель</div>
+        <div class="model-switch" id="ocToWhModel" data-value="" data-multi="2" title="Можно выбрать несколько моделей; повторное нажатие снимает выбор">
           <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
           <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
           <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
@@ -533,8 +539,8 @@
     <input type="text" id="ocEditName">
     <div class="flex-row">
       <div class="flex-1-0">
-        <div class="field-label">Модель (можно две)</div>
-        <div class="model-switch" id="ocEditModel" data-value="" data-multi="2" title="Можно выбрать одну или две модели; повторное нажатие снимает выбор">
+        <div class="field-label">Модель</div>
+        <div class="model-switch" id="ocEditModel" data-value="" data-multi="2" title="Можно выбрать несколько моделей; повторное нажатие снимает выбор">
           <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
           <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
           <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
@@ -772,22 +778,22 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612061048"></script>
+<script src="../auth.js?v=2612061216"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612061048"></script>
-<script src="js/search.js?v=2612061048"></script>
-<script src="js/consumption.js?v=2612061048"></script>
-<script src="js/tickets.js?v=2612061048"></script>
-<script src="js/warehouse.js?v=2612061048"></script>
-<script src="js/tabs.js?v=2612061048"></script>
-<script src="js/stock-import.js?v=2612061048"></script>
-<script src="js/onec.js?v=2612061048"></script>
-<script src="js/ui.js?v=2612061048"></script>
-<script src="js/sync.js?v=2612061048"></script>
-<script src="js/inventory.js?v=2612061048"></script>
-<script src="js/orders.js?v=2612061048"></script>
-<script src="js/accounts.js?v=2612061048"></script>
-<script src="js/start.js?v=2612061048"></script>
+<script src="js/core.js?v=2612061216"></script>
+<script src="js/search.js?v=2612061216"></script>
+<script src="js/consumption.js?v=2612061216"></script>
+<script src="js/tickets.js?v=2612061216"></script>
+<script src="js/warehouse.js?v=2612061216"></script>
+<script src="js/tabs.js?v=2612061216"></script>
+<script src="js/stock-import.js?v=2612061216"></script>
+<script src="js/onec.js?v=2612061216"></script>
+<script src="js/ui.js?v=2612061216"></script>
+<script src="js/sync.js?v=2612061216"></script>
+<script src="js/inventory.js?v=2612061216"></script>
+<script src="js/orders.js?v=2612061216"></script>
+<script src="js/accounts.js?v=2612061216"></script>
+<script src="js/start.js?v=2612061216"></script>
 
 </body>
 </html>

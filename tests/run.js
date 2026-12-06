@@ -825,7 +825,7 @@ const tests = {
     await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
     await p.waitForTimeout(100);
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(200);
-    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Узел 5.0"], "категория и узел — подпись слева");
+    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Модель", "Узел 5.0"], "категория, модель и узел — подпись слева");
     const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
     assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
     await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await p.waitForTimeout(200);
@@ -856,6 +856,33 @@ const tests = {
     eq(await p.evaluate(() => selectedWH.parts.size), 0, "нажатие на код карточку не отмечает");
     eq(await p.$$eval("#wh-body-parts .alt-code", (a) => a.length), 0, "код 1С (один из двух) повторно не пишется");
     eq(await p.$eval("#wh-body-parts .wh-ph-qty", (e) => e.textContent), "7", "остаток 1С по одному из кодов");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "склад: модель — раскрывающимся списком, можно все три"() {
+    const s = seededServer(), d = await device(s, { width: 390, height: 700, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
+    eq(await p.textContent("#whEditModelLabel"), "5.0", "на кнопке — модель позиции");
+    eq(await p.isVisible("#whEditModel"), false, "список закрыт");
+    await p.tap("#whEditModelBtn"); await p.waitForTimeout(100);
+    await p.tap('#whEditModel [data-model="YGW 4.0"]'); await p.tap('#whEditModel [data-model="9Bot"]'); await p.waitForTimeout(100);
+    eq(await p.isVisible("#whEditModel"), true, "список не закрывается при выборе");
+    eq(await p.textContent("#whEditModelLabel"), "4.0 · 5.0 · 9Bot", "отмечены все три");
+    eq(await p.$$eval("#whEditGroups select", (a) => a.map((x) => x.dataset.model)), ["YGW 4.0", "YGW 5.0"], "узлы — у 4.0 и 5.0");
+    await p.tap("#whEditName"); await p.waitForTimeout(100);
+    eq(await p.isVisible("#whEditModel"), false, "нажатие мимо списка закрывает его");
+    await p.tap("#whEditSave"); await p.waitForTimeout(200);
+    const it = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333"));
+    eq([it.model, it.model2, it.model3], ["YGW 4.0", "YGW 5.0", "9Bot"], "сохранены три модели");
+    eq(await p.evaluate(() => modelsOf(onec.parts.find((x) => x.code === "333"))), ["YGW 4.0", "YGW 5.0", "9Bot"], "и у позиции 1С");
+    eq(await p.$$eval('#wh-body-parts tr[data-index] .wh-ph-model span', (a) => a.map((x) => x.textContent).filter((t) => t === "9Bot").length), 1, "в карточке — 9Bot");
+    // снять две — останется одна
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
+    await p.tap("#whEditModelBtn"); await p.tap('#whEditModel [data-model="YGW 4.0"]'); await p.tap('#whEditModel [data-model="9Bot"]');
+    await p.tap("#whEditSave"); await p.waitForTimeout(200);
+    const it2 = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333"));
+    eq([it2.model, it2.model2, it2.model3], ["YGW 5.0", undefined, undefined], "лишние поля убраны");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

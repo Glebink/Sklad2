@@ -120,7 +120,7 @@ function buildWarehouseIndex() {
   const map = {};
   warehouse.parts.forEach((it, index) => {
     codeVariants(it.code).forEach((c) => {
-      (map[c] = map[c] || []).push({ name: it.name, ocName: it.ocName || "", qty: it.qty || 0, code: it.code, model: it.model || "", model2: it.model2 || "", keys: it.keys || "", section: "parts", index });
+      (map[c] = map[c] || []).push({ name: it.name, ocName: it.ocName || "", qty: it.qty || 0, code: it.code, model: it.model || "", model2: it.model2 || "", model3: it.model3 || "", keys: it.keys || "", section: "parts", index });
     });
   });
   return map;
@@ -170,10 +170,10 @@ function oneCMatchesFor(code, wh) {
 /* Модель — свойство самой детали, а не списка, поэтому держим её
    одинаковой на «Складе» и в «1С». Меняешь в одном месте — меняется в
    обоих; сопоставляем по коду. */
-// model2 === undefined — вторую модель не трогаем.
+// models — все модели позиции (model, model2, model3).
 // names — названия этой позиции (склад: своё и 1С; 1С: своё): для кодов-заглушек
 // модель меняется только у позиций с этими названиями, а не у всех с тем же кодом.
-function syncModelByCode(code, model, model2, names) {
+function syncModelByCode(code, models, names) {
   if (!code) return 0;
   const want = codeVariants(code);
   rebuildCrossIndexes();
@@ -184,13 +184,9 @@ function syncModelByCode(code, model, model2, names) {
       if (!it.code) return;
       if (!codeVariants(it.code).some((v) => want.includes(v))) return;
       if (only && !only.has(normItemName(it.name)) && !(kind === "warehouse" && it.ocName && only.has(normItemName(it.ocName)))) return;
-      let ch = false;
-      if ((it.model || "") !== (model || "")) { it.model = model; ch = true; }
-      if (model2 !== undefined && (it.model2 || "") !== (model2 || "")) {
-        if (model2) it.model2 = model2; else delete it.model2;
-        ch = true;
-      }
-      if (ch) changed++;
+      if (modelsOf(it).join("|") === modelsOf({ model: models[0], model2: models[1], model3: models[2] }).join("|")) return;
+      setItemModels(it, models);
+      changed++;
     });
   });
   return changed;
@@ -604,11 +600,10 @@ document.getElementById("ocEditSave").addEventListener("click", () => {
   if (code && onec[section].some((it, i) => i !== index && it.code === code)) {
     alert("Позиция с таким кодом уже есть в 1C."); return;
   }
-  const [model = "", model2 = ""] = getModelsSwitch(document.getElementById("ocEditModel"));
+  const models = getModelsSwitch(document.getElementById("ocEditModel"));
   if (index < 0) {   // новая позиция — в конец справочника, сразу показать
     const item = { code, name, qty: parseInt(document.getElementById("ocEditQty").value, 10) || 0 };
-    if (model) item.model = model;
-    if (model2) item.model2 = model2;
+    if (models.length) setItemModels(item, models);
     const cat = getModelSwitch(document.getElementById("ocEditCat"));
     if (WH_CATS[cat]) item.cat = cat;
     pushOcHistory();
@@ -622,8 +617,7 @@ document.getElementById("ocEditSave").addEventListener("click", () => {
   }
   pushOcHistory();
   // остаток не правится вручную — только импортом из 1С
-  const updated = Object.assign({}, onec[section][index], { code, name, model });
-  if (model2) updated.model2 = model2; else delete updated.model2;
+  const updated = setItemModels(Object.assign({}, onec[section][index], { code, name }), models);
   // Категория: у позиции 1С своя (для «Не на складе»), у связанной позиции склада — та же
   const cat = getModelSwitch(document.getElementById("ocEditCat"));
   if (WH_CATS[cat]) {
@@ -633,7 +627,7 @@ document.getElementById("ocEditSave").addEventListener("click", () => {
     if (wi && wi.cat !== cat) { wi.cat = cat; saveWarehouseLocalOnly(); }
   }
   onec[section][index] = updated;
-  syncModelByCode(code, model, model2, [updated.name]);   // модель едина для склада и 1С
+  syncModelByCode(code, models, [updated.name]);   // модель едина для склада и 1С
   saveOneC();
   saveWarehouseLocalOnly();
   renderWarehouseAll();
@@ -731,17 +725,16 @@ document.getElementById("ocToWhSave").addEventListener("click", () => {
   const code = item.code || "";
   if (code && warehouseInfoFor(code, item.name)) { alert("Эта позиция уже есть на складе."); closeOcToWh(); return; }
 
-  const [model = "", model2 = ""] = getModelsSwitch(document.getElementById("ocToWhModel"));
+  const models = getModelsSwitch(document.getElementById("ocToWhModel"));
   pushWhHistory();
-  const newWh = { code, name, qty: 0, model };   // количество склада не ведётся
+  const newWh = setItemModels({ code, name, qty: 0 }, models);   // количество склада не ведётся
   if (name !== item.name) newWh.ocName = item.name;   // по нему ищется пара в 1С, если склад переименован
-  if (model2) newWh.model2 = model2;
   const cat = getModelSwitch(document.getElementById("ocToWhCat"));
   if (WH_CATS[cat]) { newWh.cat = cat; item.cat = cat; }
   warehouse.parts.push(newWh);
   // ту же модель проставляем и позиции в 1С, чтобы не расходились
-  if (model || model2) {
-    syncModelByCode(code, model, model2, [name, item.name]);
+  if (models.length) {
+    syncModelByCode(code, models, [name, item.name]);
     saveOneCLocalOnly();
   }
   saveWarehouse();

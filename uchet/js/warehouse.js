@@ -2,7 +2,7 @@
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
 /* ==================== ВКЛАДКА СКЛАД: логика ==================== */
 /* ==================== Модели самоката у позиции ====================
-   У позиции до двух моделей: model (основная) и model2 (вторая, необязательная).
+   У позиции до трёх моделей: model, model2, model3 (setItemModels в search.js).
    Показываются одна под другой в правом верхнем углу ячейки названия. */
 // Модели равноправны: всегда в одном порядке (4.0, 5.0, 9Bot, прочие), независимо от того, какая записана первой.
 // MODEL_DISPLAY_ORDER, modelsOf, hasModel — в js/search.js (общие с приложением ремонтника)
@@ -96,13 +96,13 @@ function whRowMenuHtml(section, i) {
 // Фото два (photo, photo2) — делят место пополам; без фото наименование — во всю ширину.
 // Ячейка — td.name: нажатие по строке отмечает её, как у обычной.
 function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
-  const models = modelsOf(item).map((m) => m.replace(/^YGW\s*/i, "")).join(" · ");
+  const models = modelsOf(item).map((m) => `<span>${escapeHtml(m.replace(/^YGW\s*/i, ""))}</span>`).join("");
   const q = ocInfo ? ocInfo.qty : null;
   const photos = [item.photo, item.photo2].filter(Boolean);
   return `<tr class="wh-ph-row${photos.length ? " has-photo" : ""}${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
     <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}">
       <div class="wh-ph-code">${cardCodeHtml(item.code)}</div>
-      <div class="wh-ph-model">${escapeHtml(models)}</div>
+      <div class="wh-ph-model">${models}</div>
       <div class="wh-ph-qty${q === 0 ? " zero" : ""}" title="Остаток 1С">${q === null ? "—" : q}</div>
       <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
       <div class="wh-ph-name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}</div>
@@ -136,7 +136,17 @@ function whEditGroupFill(cur) {
     whGroupsFor(m).map((g) => `<option${g === keep[m] ? " selected" : ""}>${escapeHtml(g)}</option>`).join("") + `</select></div>`).join("");
   document.getElementById("whEditGroupWrap").hidden = !models.length || getModelSwitch(document.getElementById("whEditCat")) !== "scooter";
 }
-["whEditModel"].forEach((id) => document.getElementById(id).addEventListener("click", () => setTimeout(() => whEditGroupFill(), 0)));
+["whEditModel"].forEach((id) => document.getElementById(id).addEventListener("click", () => setTimeout(() => { whEditModelLabel(); whEditGroupFill(); }, 0)));
+// модель — раскрывающимся списком (можно отметить все); на кнопке — отмеченные
+function whEditModelLabel() {
+  const ms = getModelsSwitch(document.getElementById("whEditModel"));
+  document.getElementById("whEditModelLabel").textContent = ms.length ? ms.map((m) => m.replace(/^YGW\s*/i, "")).join(" · ") : "—";
+}
+document.getElementById("whEditModelBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  document.getElementById("whEditCat").classList.remove("open");
+  document.getElementById("whEditModel").classList.toggle("open");
+});
 // окно правки: категория — раскрывающимся списком; «Деталь / Расходник» — под моделью, только у «Самокатов»
 function setWhEditCat(cat) {
   const el = document.getElementById("whEditCat");
@@ -144,7 +154,7 @@ function setWhEditCat(cat) {
   el.querySelectorAll(".ms-opt").forEach((b) => b.classList.toggle("primary", b.dataset.model === cat));
   document.getElementById("whEditCatLabel").textContent = WH_CATS[cat] || "—";
 }
-document.getElementById("whEditCatBtn").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("whEditCat").classList.toggle("open"); });
+document.getElementById("whEditCatBtn").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("whEditModel").classList.remove("open"); document.getElementById("whEditCat").classList.toggle("open"); });
 document.getElementById("whEditCat").addEventListener("click", (e) => {
   const b = e.target.closest(".ms-opt");
   if (!b) return;
@@ -153,7 +163,10 @@ document.getElementById("whEditCat").addEventListener("click", (e) => {
   document.getElementById("whEditCat").classList.remove("open");
   whEditGroupFill();
 });
-document.getElementById("whEditOverlay").addEventListener("click", (e) => { if (!e.target.closest(".wh-edit-cat-wrap")) document.getElementById("whEditCat").classList.remove("open"); });
+document.getElementById("whEditOverlay").addEventListener("click", (e) => {
+  if (!e.target.closest(".wh-edit-cat-wrap")) document.getElementById("whEditCat").classList.remove("open");
+  if (!e.target.closest(".wh-edit-model-wrap")) document.getElementById("whEditModel").classList.remove("open");
+});
 // кнопка узлов: список узлов модели с числом деталей
 function renderWhGroupPanel() {
   const groups = whGroupsFor(whFilter.model) || [];
@@ -494,17 +507,17 @@ function setModelSwitch(el, value) {
   });
 }
 function getModelSwitch(el) { return el.dataset.value || ""; }
-// Переключатель с data-multi="2": можно отметить до двух моделей (порядок нажатия:
-// первая — основная модель, вторая — model2); повторное нажатие снимает отметку.
+// Переключатель с data-multi: можно отметить сколько угодно моделей (model, model2, model3 — по порядку 4.0, 5.0, 9Bot);
+// повторное нажатие снимает отметку.
 function setModelsSwitch(el, models) {
-  const list = (models || []).filter(Boolean).slice(0, 2);
+  const list = (models || []).filter(Boolean);
   el.dataset.value = list.join("|");
   el.querySelectorAll(".ms-opt").forEach((btn) => {
     btn.classList.toggle("active", list.indexOf(btn.dataset.model || "") !== -1);
   });
 }
 // Отмеченные модели в постоянном порядке (4.0, 5.0, 9Bot): ни одна не «основная».
-function getModelsSwitch(el) { return modelsOf({ model: (el.dataset.value || "").split("|")[0], model2: (el.dataset.value || "").split("|")[1] }); }
+function getModelsSwitch(el) { const v = (el.dataset.value || "").split("|"); return modelsOf({ model: v[0], model2: v[1], model3: v[2] }); }
 function rawModelsSwitch(el) { return (el.dataset.value || "").split("|").filter(Boolean); }
 document.querySelectorAll(".model-switch").forEach((el) => {
   el.addEventListener("click", (e) => {
@@ -515,7 +528,7 @@ document.querySelectorAll(".model-switch").forEach((el) => {
     if (el.dataset.multi) {
       let list = rawModelsSwitch(el);
       if (list.indexOf(m) !== -1) list = list.filter((x) => x !== m);
-      else { list.push(m); if (list.length > 2) list.shift(); }
+      else list.push(m);   // моделей — сколько угодно
       setModelsSwitch(el, list);
     } else setModelSwitch(el, m);
   });
@@ -575,6 +588,8 @@ function openWhEdit(section, index) {
   document.getElementById("whEditName").value = item.name;
   document.getElementById("whEditQty").value = item.qty || 0;
   setModelsSwitch(document.getElementById("whEditModel"), modelsOf(item));
+  whEditModelLabel();
+  document.getElementById("whEditModel").classList.remove("open");
   setWhEditCat(whCatOf(item));
   whEditGroupFill(Object.assign({}, item.groups));
   document.getElementById("whEditCat").classList.remove("open");
@@ -602,7 +617,7 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   const name = document.getElementById("whEditName").value.trim();
   let qty = parseInt(document.getElementById("whEditQty").value, 10);
   if (isNaN(qty) || qty < 0) qty = 0;
-  const [model = "", model2 = ""] = getModelsSwitch(document.getElementById("whEditModel"));
+  const models = getModelsSwitch(document.getElementById("whEditModel"));
   if (!name) { closeWhEdit(); return; }
 
   // проверка дублей по коду (у кодов-заглушек 1С одинаковый код у разных позиций — можно)
@@ -617,8 +632,7 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   pushWhHistory();
   const oldItem = warehouse[section][index];
   const oldKey = countKey(section, oldItem);
-  const newItem = Object.assign({}, oldItem, { code, name, qty, model });
-  if (model2) newItem.model2 = model2; else delete newItem.model2;
+  const newItem = setItemModels(Object.assign({}, oldItem, { code, name, qty }), models);
   if (canEditKeys()) {
     const keys = normKeys(document.getElementById("whEditKeys").value);
     if (keys) newItem.keys = keys; else delete newItem.keys;
@@ -644,7 +658,7 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   selectedWH[section].delete(oldKey);
   if (wasPicked) selectedWH[section].add(countKey(section, newItem));
 
-  syncModelByCode(code, model, model2, [name, newItem.ocName]);   // модели едины для склада и 1С
+  syncModelByCode(code, models, [name, newItem.ocName]);   // модели едины для склада и 1С
   saveWarehouse();
   saveOneCLocalOnly();
   renderOneCAll();
