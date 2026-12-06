@@ -1851,3 +1851,7 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .wh-edit-model-wrap:has(#whEditModel.open) .wh-edit-cat-btn::after { transform: rotate(-135deg); margin-top: 4px; }
 /* модели в карточке — по одной; не влезают в строку (три) — переносятся */
 .wh-ph-model, .zk-ph-model { flex-wrap: wrap; align-content: center; gap: 0 5px; line-height: 1.15; text-align: center; }
+/* окно правки позиции «Склада» — светлее фона, в одном стиле с подсказками при добавлении деталей в «Учёте» */
+#whEditOverlay .modal-box { background: var(--suggest-bg); border: 1px solid var(--line-strong); }
+#whEditOverlay .modal-box input[type="text"], #whEditOverlay .modal-box select, #whEditOverlay .wh-edit-cat-btn, #whEditOverlay .modal-actions .confirm-no { background: var(--surface); }
+#whEditPhotoWrap { margin-top: 10px; }
