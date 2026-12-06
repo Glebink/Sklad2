@@ -1805,8 +1805,12 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 #viewWarehouse tbody td:first-child { border-left: 1px solid var(--border); border-radius: 10px 0 0 10px; }
 #viewWarehouse tbody td:last-child { border-right: 1px solid var(--border); border-radius: 0 10px 10px 0; }
 #viewWarehouse tbody td:only-child { border-radius: 10px; }
+/* подсветка карточки — на ячейке (у строки фона не видно): найденные поиском, отмеченные, текущая найденная */
+#viewWarehouse tbody tr.row-match, #viewWarehouse tbody tr.row-current { background: none !important; box-shadow: none; }
+#viewWarehouse tbody tr.row-match td { background: var(--hl-1); }
 #viewWarehouse tbody tr.row-picked td { background: var(--hl-2); }
 #viewWarehouse tbody tr.row-flash td { background: var(--hl-1); }
+#viewWarehouse tbody tr.row-current td { background: var(--hl-3); border-color: var(--warn); box-shadow: inset 4px 0 0 var(--warn); }
 #viewWarehouse thead .wh-oc-sort { bottom: -9px; }   /* вкладка «1С» — вплотную к первой карточке */
 /* карточка без фото: наименование во всю ширину, высота — по тексту */
 .wh-ph-grid.no-ph { grid-template-rows: 40px auto; }

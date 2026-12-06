@@ -796,6 +796,18 @@ const tests = {
     eq(r.errors, [], "ошибки страницы"); await r.close();
   },
 
+  async "склад: поиск подсвечивает карточку"() {
+    const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); });
+    const bg = (sel) => p.$eval(sel, (e) => getComputedStyle(e).backgroundColor);
+    const plain = await bg('#wh-body-parts tr[data-index] td');
+    await p.fill("#whSearchInput", "отвертка"); await p.waitForTimeout(200); await p.evaluate(() => goToMatch("wh", 1)); await p.waitForTimeout(200);
+    eq(await p.$$eval("#wh-body-parts tr.row-current", (a) => a.length), 1, "найдена одна");
+    assert(await bg("#wh-body-parts tr.row-current td") !== plain, "найденная карточка подсвечена");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "заказ у hleb: замена детали в строке"() {
     const s = seededServer(), t = new Date().toISOString();
     s.db.parts_orders.push({ id: "ord1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, accounted_at: null,
