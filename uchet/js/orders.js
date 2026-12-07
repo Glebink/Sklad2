@@ -82,6 +82,7 @@ async function loadOrders() {
   orders = (r.data || []).filter((o) => o.sent_at).map((o) => ({ ...o, items: Array.isArray(o.items) ? o.items : [] }));
   if (ordCurrent && !ordSelected()) ordCurrent = null;
   renderOrdersBadge();
+  ordNotifyNew();
   if (ordModeOn()) ordRender();
 }
 function startOrdersRealtime() {   // новый заказ или правка ремонтника приходят сразу
@@ -93,6 +94,8 @@ function startOrdersRealtime() {   // новый заказ или правка 
       .subscribe();
   } catch (e) { ordChannel = null; }
 }
+// запасной опрос раз в минуту: realtime мог отвалиться (сон ноутбука, обрыв связи)
+setInterval(() => { if (syncUserOk && canOrders()) loadOrders().catch(() => {}); }, 60000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && syncUserOk && canOrders()) { loadPeople().catch(() => {}); loadOrders().catch(() => {}); }
 });
@@ -448,3 +451,75 @@ document.getElementById("ordCards").addEventListener("click", (e) => {
   if (c) selectOrder(c.dataset.id);
 });
 document.getElementById("ordBackBtn").addEventListener("click", () => selectOrder(null));
+
+/* ---------- всплывающее «Новый заказ» (правый нижний угол) ----------
+   Новый отправленный заказ, о котором ещё не сообщали (id — в localStorage, общий для вкладок),
+   → яркое окно с анимацией, короткий звук, мигающий заголовок вкладки, пока она в фоне.
+   Висит до «Открыть» / ✕. Самый первый запуск только запоминает уже имеющиеся заказы. */
+const ORD_NOTE_KEY = "sklad2_ord_notified_v1";
+function ordNotifyNew() {
+  const fresh = orders.filter((o) => o.status === "new" && o.sent_at);
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem(ORD_NOTE_KEY) || "null"); } catch (e) {}
+  const first = !Array.isArray(seen), had = new Set(first ? [] : seen);
+  const toShow = first ? [] : fresh.filter((o) => !had.has(o.id));
+  // храним только id ещё существующих заказов, чтобы список не рос
+  const ids = new Set(orders.map((o) => o.id)), keep = [...had].filter((id) => ids.has(id));
+  fresh.forEach((o) => { if (!keep.includes(o.id)) keep.push(o.id); });
+  try { localStorage.setItem(ORD_NOTE_KEY, JSON.stringify(keep)); } catch (e) {}
+  if (!toShow.length) return;
+  toShow.forEach(ordShowNote);
+  ordChime();
+  ordBlinkTitle();
+}
+function ordShowNote(o) {
+  const box = document.getElementById("ordNotes");
+  if (!box || box.querySelector(`[data-id="${CSS.escape(o.id)}"]`)) return;
+  const n = (o.items || []).length, el = document.createElement("div");
+  el.className = "ord-note"; el.dataset.id = o.id; el.setAttribute("role", "alert");
+  el.innerHTML = `<div class="ord-note-head"><span class="ord-note-bell" aria-hidden="true">🔔</span><b>Новый заказ</b>`
+    + `<button type="button" class="ord-note-x" title="Закрыть" aria-label="Закрыть">✕</button></div>`
+    + `<div class="ord-note-body">${ordAva(o)}<div><div class="ord-note-who">${escapeHtml(ordAuthor(o))}</div>`
+    + `<div class="ord-note-sub">${pluralRu(n, "позиция", "позиции", "позиций")}${o.cell ? " · яч. " + escapeHtml(o.cell) : ""} · ${ordWhen(o.sent_at)}</div></div></div>`
+    + `<button type="button" class="ord-note-open">Открыть</button>`;
+  box.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("show")));
+}
+function ordHideNote(el) {
+  el.classList.remove("show"); el.classList.add("hide");
+  setTimeout(() => el.remove(), 350);
+}
+document.getElementById("ordNotes").addEventListener("click", (e) => {
+  const el = e.target.closest(".ord-note");
+  if (!el) return;
+  if (e.target.closest(".ord-note-x")) { ordHideNote(el); return; }
+  if (e.target.closest(".ord-note-open")) {
+    ordHideNote(el);
+    switchTab("orders"); selectOrder(el.dataset.id);
+  }
+});
+// короткий двойной сигнал (браузер разрешает звук только после первого нажатия на странице)
+let ordAudio = null;
+function ordChime() {
+  try {
+    ordAudio = ordAudio || new (window.AudioContext || window.webkitAudioContext)();
+    const a = ordAudio, t = a.currentTime;
+    if (a.state === "suspended") a.resume().catch(() => {});
+    [[880, 0], [1320, 0.16]].forEach(([f, d]) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.35);
+      o.connect(g).connect(a.destination); o.start(t + d); o.stop(t + d + 0.4);
+    });
+  } catch (e) {}
+}
+// вкладка в фоне — заголовок мигает «🔔 Новый заказ», пока на неё не вернутся
+let ordTitleTimer = null, ordTitle0 = "";
+function ordBlinkTitle() {
+  if (!document.hidden || ordTitleTimer) return;
+  ordTitle0 = document.title; let on = false;
+  ordTitleTimer = setInterval(() => { on = !on; document.title = on ? "🔔 Новый заказ" : ordTitle0; }, 1000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && ordTitleTimer) { clearInterval(ordTitleTimer); ordTitleTimer = null; document.title = ordTitle0; }
+});

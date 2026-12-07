@@ -947,6 +947,29 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "заказы: всплывающее «Новый заказ» у hleb"() {
+    const s = seededServer(), t = new Date().toISOString();
+    s.db.parts_orders.push({ id: "old1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, items: [{ code: "111", name: "Болт М6", qty: 1 }] });
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p); await p.waitForTimeout(300);
+    eq(await p.$$eval("#ordNotes .ord-note", (a) => a.length), 0, "первый запуск: старые заказы не всплывают");
+    s.db.parts_orders.push({ id: "new1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, cell: "7",
+      items: [{ code: "111", name: "Болт М6", qty: 3 }, { code: "333", name: "Мотор-колесо", qty: 1 }] });
+    s.db.parts_orders.push({ id: "draft", author: "ivan", status: "new", created_at: t, sent_at: null, updated_at: t, items: [] });
+    await p.evaluate(() => loadOrders()); await p.waitForTimeout(700);
+    eq(await p.$$eval("#ordNotes .ord-note.show", (a) => a.map((x) => x.dataset.id)), ["new1"], "всплыл только новый отправленный");
+    const r = await p.$eval("#ordNotes .ord-note", (e) => { const b = e.getBoundingClientRect(); return { right: innerWidth - b.right, bottom: innerHeight - b.bottom }; });
+    assert(r.right < 40 && r.bottom < 40, "в правом нижнем углу " + JSON.stringify(r));
+    assert(/2 позиции/.test(await p.$eval("#ordNotes .ord-note", (e) => e.textContent)), "число позиций");
+    await p.evaluate(() => loadOrders()); await p.waitForTimeout(200);
+    eq(await p.$$eval("#ordNotes .ord-note", (a) => a.length), 1, "повторная загрузка не дублирует");
+    await p.click("#ordNotes .ord-note-open"); await p.waitForTimeout(500);
+    eq(await p.evaluate(() => [currentTab, ordCurrent]), ["orders", "new1"], "«Открыть» — сразу этот заказ");
+    eq(await p.$$eval("#ordNotes .ord-note", (a) => a.length), 0, "окно ушло");
+    await p.reload(); await sync(p); await p.waitForTimeout(400);
+    eq(await p.$$eval("#ordNotes .ord-note", (a) => a.length), 0, "после перезагрузки не повторяется");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
