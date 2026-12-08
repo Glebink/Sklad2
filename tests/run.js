@@ -825,7 +825,7 @@ const tests = {
     await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
     await p.waitForTimeout(100);
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(200);
-    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Модель", "Узел 5.0"], "категория, модель и узел — подпись слева");
+    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Модель", "Узел 5.0", "В коробке"], "категория, модель и узел — подпись слева");
     const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
     assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
     await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await p.waitForTimeout(200);
