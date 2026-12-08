@@ -1883,4 +1883,19 @@ html body { overflow-x: clip; }
 .ord-note-open { width: 100%; height: 40px; border: 0; border-radius: 10px; background: #fff; color: #E0451C; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
 .ord-note-open:hover { background: #FFF1E8; }
 @media (prefers-reduced-motion: reduce) { .ord-note, .ord-note.show, .ord-note-bell { animation: none; transition: opacity .2s; transform: none; } }
+/* «В коробке: N» (поле box) — пока только на ПК: своя ячейка между кодом и моделью; фото — под моделью, остатком и ⋮, как у всех */
+#whEditOverlay .wh-edit-row > #whEditBox { flex: 1 1 auto; min-width: 0; height: 40px; margin: 0; }
+.wh-ph-box { display: none; }
+@media (min-width: 900px) {
+  .wh-ph-grid.has-box { grid-template-columns: minmax(0, 1fr) auto 70px 80px 48px; }
+  .wh-ph-grid.has-box .wh-ph-box { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 4px; padding: 0 12px; white-space: nowrap;
+    font-size: 13px; color: var(--muted); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .wh-ph-grid.has-box .wh-ph-box b { color: var(--fg); font-size: 15px; }
+  .wh-ph-grid.has-box .wh-ph-model { grid-column: 3; }
+  .wh-ph-grid.has-box .wh-ph-qty { grid-column: 4; }
+  .wh-ph-grid.has-box .wh-ph-menu { grid-column: 5; }
+  .wh-ph-grid.has-box .wh-ph-name { grid-column: 1 / 3; }
+  .wh-ph-grid.has-box .wh-ph-photo { grid-column: 3 / 6; }
+  .wh-ph-grid.has-box.no-ph .wh-ph-name { grid-column: 1 / 6; }
+}
 

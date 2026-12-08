@@ -970,6 +970,42 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "склад: «В коробке» — поле в окне правки, ячейка на ПК"() {
+    const s = seededServer();
+    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
+    s.db.files["cat5/333.jpg"] = png;
+    Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg" });
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(200);
+    for (const code of ["333", "111"]) {
+      await p.evaluate((c) => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === c)), code); await p.waitForTimeout(150);
+      eq(await p.isVisible("#whEditBox"), true, "поле «В коробке» есть");
+      const lab = await p.$$eval("#whEditOverlay .field-label", (a) => a.filter((e) => e.offsetParent).map((e) => e.textContent.trim()));
+      assert(lab.indexOf("В коробке") === lab.findIndex((x) => /^Ключевые/.test(x)) + 1, "сразу после ключевых слов: " + lab.join(" | "));
+      await p.fill("#whEditBox", code === "333" ? "50" : "12"); await p.click("#whEditSave"); await p.waitForTimeout(200);
+    }
+    eq(await p.evaluate(() => ["333", "111"].map((c) => warehouse.parts.find((x) => x.code === c).box)), [50, 12], "сохранено числом");
+    await sync(p); eq(s.kv("potreblenie_warehouse_v1").parts.find((x) => x.code === "333").box, 50, "ушло на сервер");
+    const cell = (c) => p.$eval(`#wh-body-parts tr:has(.code-text[data-code="${c}"])`, (tr) => {
+      const b = tr.querySelector(".wh-ph-box"), m = tr.querySelector(".wh-ph-model");
+      return { text: b && b.textContent, left: b && b.getBoundingClientRect().right <= m.getBoundingClientRect().left + 1, vis: !!(b && b.offsetParent) };
+    });
+    eq(await cell("333"), { text: "В коробке: 50", left: true, vis: true }, "с фото: ячейка слева от модели");
+    eq(await cell("111"), { text: "В коробке: 12", left: true, vis: true }, "без фото: тоже");
+    const w = await p.$$eval('#wh-body-parts .wh-ph-photo', (a) => a.map((e) => Math.round(e.getBoundingClientRect().width)));
+    eq(new Set(w).size, 1, "ширина фото у всех карточек одна");
+    // пустое — поле убирается
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await p.waitForTimeout(150);
+    eq(await p.inputValue("#whEditBox"), "12", "в окне — сохранённое");
+    await p.fill("#whEditBox", ""); await p.click("#whEditSave"); await p.waitForTimeout(200);
+    eq(await p.evaluate(() => "box" in warehouse.parts.find((x) => x.code === "111")), false, "пусто — поля нет");
+    await d.close();
+    const m = await device(s, { width: 390, height: 760, touch: true }), q = await m.open("/uchet/"); await sync(q);
+    await q.tap("#tabWarehouseBtn"); await q.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await q.waitForTimeout(200);
+    eq(await q.$eval('#wh-body-parts tr:has(.code-text[data-code="333"]) .wh-ph-box', (b) => !!b.offsetParent), false, "на телефоне не показывается");
+    eq(d.errors.concat(m.errors), [], "ошибки страницы"); await m.close();
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);

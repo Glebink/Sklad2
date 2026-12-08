@@ -92,7 +92,7 @@ function whRowMenuHtml(section, i) {
           </div>
         </div>`;
 }
-// Позиция — карточка в две строки: сверху код | модель | остаток 1С | ⋮, снизу наименование | фото (нажатие — на весь экран).
+// Позиция — карточка в две строки: сверху код | [в коробке — только ПК] | модель | остаток 1С | ⋮, снизу наименование | фото (нажатие — на весь экран).
 // Фото два (photo, photo2) — делят место пополам; без фото наименование — во всю ширину.
 // Ячейка — td.name: нажатие по строке отмечает её, как у обычной.
 function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
@@ -100,8 +100,9 @@ function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
   const q = ocInfo ? ocInfo.qty : null;
   const photos = [item.photo, item.photo2].filter(Boolean);
   return `<tr class="wh-ph-row${photos.length ? " has-photo" : ""}${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
-    <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}">
+    <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}${item.box ? " has-box" : ""}">
       <div class="wh-ph-code">${cardCodeHtml(item.code)}</div>
+      ${item.box ? `<div class="wh-ph-box" title="Стандартно в коробке">В коробке: <b>${escapeHtml(String(item.box))}</b></div>` : ""}
       <div class="wh-ph-model">${models}</div>
       <div class="wh-ph-qty${q === 0 ? " zero" : ""}" title="Остаток 1С">${q === null ? "—" : q}</div>
       <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
@@ -595,6 +596,8 @@ function openWhEdit(section, index) {
   document.getElementById("whEditCat").classList.remove("open");
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
+  document.getElementById("whEditBox").value = item.box || "";
+  document.getElementById("whEditBoxWrap").hidden = !canEditKeys();
   document.getElementById("whEditPhotoWrap").hidden = !canEditKeys();
   whEditPhotos = [item.photo || "", item.photo2 || ""];
   whEditPhotoShow();
@@ -636,6 +639,8 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   if (canEditKeys()) {
     const keys = normKeys(document.getElementById("whEditKeys").value);
     if (keys) newItem.keys = keys; else delete newItem.keys;
+    const box = Math.round(Number(String(document.getElementById("whEditBox").value).replace(",", ".")));
+    if (box > 0) newItem.box = box; else delete newItem.box;   // в коробке, шт.
     const [ph1, ph2] = whEditPhotos.filter(Boolean);   // осталось одно — оно первое
     if (ph1) newItem.photo = ph1; else delete newItem.photo;
     if (ph2) newItem.photo2 = ph2; else delete newItem.photo2;
