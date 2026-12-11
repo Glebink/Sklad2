@@ -29,17 +29,21 @@ function box(w, h, d, mat, edgeMat) {
   if (edgeMat) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
   return m;
 }
-// Сетка-ограждение: прутья 150 мм по вертикали и 300 мм по горизонтали + рамка
-function meshPanel(len, h, matLine, matFrame) {
-  const g = new THREE.Group(), pts = [];
+// Сетка-ограждение: прутья 150 мм по вертикали и 300 мм по горизонтали; рамка и стойки (через ~1,5 м) — зелёные трубы 30 мм
+function meshPanel(len, h, M) {
+  const g = new THREE.Group(), pts = [], t = 0.03;
   for (let x = 0; x <= len + 1e-6; x += 0.15) pts.push(x, 0, 0, x, h, 0);
   for (let y = 0; y <= h + 1e-6; y += 0.3) pts.push(0, y, 0, len, y, 0);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-  g.add(new THREE.LineSegments(geo, matLine));
-  const fr = new THREE.BufferGeometry();
-  fr.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, h, 0, 0, h, 0, len, h, 0, len, h, 0, len, 0, 0, len, 0, 0, 0, 0, 0], 3));
-  g.add(new THREE.LineSegments(fr, matFrame));
+  g.add(new THREE.LineSegments(geo, M.line));
+  if (len <= 0.01) return g;
+  [t / 2, h - t / 2].forEach((y) => { const r = box(len, t, t, M.tube, null); r.position.set(len / 2, y, 0); g.add(r); });
+  const n = Math.max(1, Math.ceil(len / 1.5));
+  for (let i = 0; i <= n; i++) {
+    const x = Math.min(len - t / 2, Math.max(t / 2, len * i / n));
+    const p = box(t, h, t, M.tube, null); p.position.set(x, h / 2, 0); g.add(p);
+  }
   return g;
 }
 
@@ -89,8 +93,10 @@ export function create(el, opts) {
     const cageFloorMat = new THREE.MeshLambertMaterial({ color: dark ? 0x313846 : 0xdfe2e8 });
     const wallMat = new THREE.MeshLambertMaterial({ color: dark ? 0x495265 : 0xc9ced8, transparent: true, opacity: 0.55 });
     const edge = new THREE.LineBasicMaterial({ color: dark ? 0x9aa3b5 : 0x5b6372 });
-    const meshLine = new THREE.LineBasicMaterial({ color: dark ? 0x6f9a74 : 0x5f8a64, transparent: true, opacity: 0.3 });
-    const meshFrame = new THREE.LineBasicMaterial({ color: dark ? 0x8fc095 : 0x3f6e46 });
+    const M = {
+      line: new THREE.LineBasicMaterial({ color: dark ? 0x5fc076 : 0x2E9E4F, transparent: true, opacity: 0.5 }),
+      tube: new THREE.MeshLambertMaterial({ color: dark ? 0x3DB866 : 0x2E8B3E })
+    };
     const rackSelMat = new THREE.MeshLambertMaterial({ color: dark ? 0x9db2e6 : 0x6f86bd });
     const palMat = new THREE.MeshLambertMaterial({ color: dark ? 0x6e6657 : 0xcfc5b2 });
 
@@ -114,19 +120,19 @@ export function create(el, opts) {
     const dr = C.door, dw = dr.w * S;
     if (dr.side === "s") {
       const off = Math.max(0, Math.min(dr.off, C.w - dr.w)) * S;
-      if (off > 0) { const a = meshPanel(off, wallH, meshLine, meshFrame); a.position.set(0, 0, C.d * S); world.add(a); }
-      const b = meshPanel(C.w * S - off - dw, wallH, meshLine, meshFrame); b.position.set(off + dw, 0, C.d * S); world.add(b);
-      const e = meshPanel(C.d * S, wallH, meshLine, meshFrame); e.rotation.y = Math.PI / 2; e.position.set(C.w * S, 0, C.d * S); world.add(e);
-      // дверь — тоже сетка, открыта наружу на 90°, петли справа
-      const door = meshPanel(dw, Math.min(wallH, 2.0), meshLine, meshFrame);
-      door.rotation.y = Math.PI / 2; door.position.set(off + dw, 0, C.d * S + dw); world.add(door);
+      if (off > 0) { const a = meshPanel(off, wallH, M); a.position.set(0, 0, C.d * S); world.add(a); }
+      const b = meshPanel(C.w * S - off - dw, wallH, M); b.position.set(off + dw, 0, C.d * S); world.add(b);
+      const e = meshPanel(C.d * S, wallH, M); e.rotation.y = Math.PI / 2; e.position.set(C.w * S, 0, C.d * S); world.add(e);
+      // калитка — тоже сетка; петли справа (если смотреть снаружи), приоткрыта наружу на 60°
+      const door = meshPanel(dw, Math.min(wallH, 2.0), M);
+      door.rotation.y = Math.PI * 4 / 3; door.position.set(off + dw, 0, C.d * S); world.add(door);
     } else {
       const off = Math.max(0, Math.min(dr.off, C.d - dr.w)) * S;
-      const s = meshPanel(C.w * S, wallH, meshLine, meshFrame); s.position.set(0, 0, C.d * S); world.add(s);
-      if (off > 0) { const a = meshPanel(off, wallH, meshLine, meshFrame); a.rotation.y = Math.PI / 2; a.position.set(C.w * S, 0, off); world.add(a); }
-      const b = meshPanel(C.d * S - off - dw, wallH, meshLine, meshFrame); b.rotation.y = Math.PI / 2; b.position.set(C.w * S, 0, C.d * S); world.add(b);
-      const door = meshPanel(dw, Math.min(wallH, 2.0), meshLine, meshFrame);
-      door.position.set(C.w * S, 0, off); world.add(door);
+      const s = meshPanel(C.w * S, wallH, M); s.position.set(0, 0, C.d * S); world.add(s);
+      if (off > 0) { const a = meshPanel(off, wallH, M); a.rotation.y = Math.PI / 2; a.position.set(C.w * S, 0, off); world.add(a); }
+      const b = meshPanel(C.d * S - off - dw, wallH, M); b.rotation.y = Math.PI / 2; b.position.set(C.w * S, 0, C.d * S); world.add(b);
+      const door = meshPanel(dw, Math.min(wallH, 2.0), M);
+      door.rotation.y = -Math.PI / 6; door.position.set(C.w * S, 0, off); world.add(door);
     }
 
     // стеллажи как в жизни: синие стойки, оранжевые перекладины по периметру полки, сама полка — серый металл

@@ -35,7 +35,7 @@ function mapNewLayout(name) {
   return {
     id: mapUid(), name: name || "Основная",
     hall: { w: 12000, d: 10000 },
-    cage: { w: 7000, d: 7000, h: 2500, door: { side: "s", off: 500, w: 900 } },
+    cage: { w: 7000, d: 7000, h: 2500, door: { side: "e", off: 5700, w: 800 } },   // калитка справа, у переднего угла
     racks: [], pallets: []
   };
 }
@@ -47,7 +47,9 @@ function mapNormalize(d) {
   d.layouts.forEach((L) => {
     L.hall = L.hall || { w: 12000, d: 10000 };
     L.cage = L.cage || { w: 7000, d: 7000, h: 2500 };
-    L.cage.door = L.cage.door || { side: "s", off: 500, w: 900 };
+    const dd = L.cage.door;
+    // калитка по умолчанию была снизу у левой стены — на деле она справа у переднего угла, шириной 800
+    if (!dd || (dd.side === "s" && dd.off === 500 && dd.w === 900)) L.cage.door = { side: "e", off: Math.max(0, L.cage.d - 1300), w: 800 };
     L.racks = L.racks || []; L.pallets = L.pallets || [];
   });
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
@@ -370,7 +372,7 @@ function mapRenderSide(L) {
     const C = L.cage;
     h += `<div class="map-h">Склад деталей (сетка)</div>`;
     h += mapField("Ширина, мм", "cage.w", C.w) + mapField("Глубина, мм", "cage.d", C.d) + mapField("Высота сетки, мм", "cage.h", C.h);
-    h += `<div class="map-h">Дверь в сетке</div>`;
+    h += `<div class="map-h">Калитка в сетке</div>`;
     h += `<label class="map-f"><span>Сторона</span><select data-k="door.side">${Object.keys(MAP_DOOR_SIDES).map((k) => `<option value="${k}"${C.door.side === k ? " selected" : ""}>${MAP_DOOR_SIDES[k]}</option>`).join("")}</select></label>`;
     h += mapField(C.door.side === "s" ? "От левой стены, мм" : "От верхней стены, мм", "door.off", C.door.off) + mapField("Ширина, мм", "door.w", C.door.w);
     h += `<div class="map-hint">Петли справа, открывается наружу.</div>`;
