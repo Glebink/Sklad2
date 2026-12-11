@@ -91,7 +91,6 @@ export function create(el, opts) {
     const edge = new THREE.LineBasicMaterial({ color: dark ? 0x9aa3b5 : 0x5b6372 });
     const meshLine = new THREE.LineBasicMaterial({ color: dark ? 0x6f9a74 : 0x5f8a64, transparent: true, opacity: 0.3 });
     const meshFrame = new THREE.LineBasicMaterial({ color: dark ? 0x8fc095 : 0x3f6e46 });
-    const rackMat = new THREE.MeshLambertMaterial({ color: dark ? 0x7a8396 : 0xb7bdc8 });
     const rackSelMat = new THREE.MeshLambertMaterial({ color: dark ? 0x9db2e6 : 0x6f86bd });
     const palMat = new THREE.MeshLambertMaterial({ color: dark ? 0x6e6657 : 0xcfc5b2 });
 
@@ -130,16 +129,33 @@ export function create(el, opts) {
       door.position.set(C.w * S, 0, off); world.add(door);
     }
 
-    // стеллажи: 4 стойки + полки
+    // стеллажи как в жизни: синие стойки, оранжевые перекладины по периметру полки, сама полка — серый металл
+    const postMat = new THREE.MeshLambertMaterial({ color: 0x1F3F8F });
+    const beamMat = new THREE.MeshLambertMaterial({ color: 0xF2661C });
+    const deckMat = new THREE.MeshLambertMaterial({ color: dark ? 0x8E949D : 0xA9AEB5 });
+    const deckEdge = new THREE.LineBasicMaterial({ color: 0x6B7079 });
+    const selLine = new THREE.LineBasicMaterial({ color: dark ? 0x9db2e6 : 0x2B4C9B });
     L.racks.forEach((r) => {
       const g = new THREE.Group(), w = r.w * S, d = r.d * S, h = r.h * S;
-      const mat = r.id === sel ? rackSelMat : rackMat, post = 0.04;
+      const post = 0.04, bh = 0.05, bt = 0.02;   // стойка 40 мм, перекладина 50×20 мм
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-        const p = box(post, h, post, mat, null); p.position.set(sx * (w - post) / 2, h / 2, sz * (d - post) / 2); g.add(p);
+        const p = box(post, h, post, postMat, null); p.position.set(sx * (w - post) / 2, h / 2, sz * (d - post) / 2); g.add(p);
       });
       (r.shelves || []).forEach((z) => {
-        const sh = box(w, 0.025, d, mat, edge); sh.position.set(0, Math.max(0.0125, z * S - 0.0125), 0); g.add(sh);
+        const top = Math.max(bh, Math.min(h, z * S));
+        const inW = w - post * 2, inD = d - bt * 2;
+        [-1, 1].forEach((sz) => {   // спереди и сзади
+          const b = box(inW, bh, bt, beamMat, null); b.position.set(0, top - bh / 2, sz * (d - bt) / 2); g.add(b);
+        });
+        [-1, 1].forEach((sx) => {   // по бокам
+          const b = box(bt, bh, d - post * 2, beamMat, null); b.position.set(sx * (w - post * 2 - bt) / 2, top - bh / 2, 0); g.add(b);
+        });
+        const deck = box(inW - bt * 2, 0.01, inD, deckMat, deckEdge); deck.position.set(0, top - 0.005, 0); g.add(deck);
       });
+      if (r.id === sel) {   // выбранный — рамка вокруг, цвета стеллажа не меняются
+        const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w + 0.06, h + 0.06, d + 0.06)), selLine);
+        frame.position.y = h / 2; g.add(frame);
+      }
       const lb = label(r.name, dark); lb.position.set(0, h + 0.22, 0); g.add(lb);
       const foot = (r.rot || 0) % 180 !== 0 ? [r.d, r.w] : [r.w, r.d];
       g.position.set((r.x + foot[0] / 2) * S, 0, (r.y + foot[1] / 2) * S);
