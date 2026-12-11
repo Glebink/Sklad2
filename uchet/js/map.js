@@ -399,7 +399,7 @@ function mapRenderSide(L) {
     }
     if (mapClashes(L).has(o.id)) h += `<div class="map-hint map-warn">${rack ? "Пересекается с другим стеллажом." : "Пересекается с другой паллетой или со складом деталей."}</div>`;
     h += `<div class="map-btns"><button type="button" class="util" data-act="dup">Копировать</button><button type="button" class="util map-del" data-act="del">Удалить</button><button type="button" class="util" data-act="desel">Готово</button></div>`;
-    h += `<div class="map-hint">Мышью — двигать. Стрелки — на 50 мм (Shift — на 500), R — повернуть, Del — удалить, Ctrl+D — копия, Ctrl+Z — отменить.</div>`;
+    h += `<div class="map-hint map-kbd">Мышью — двигать. Стрелки — на 50 мм (Shift — на 500), R — повернуть, Del — удалить, Ctrl+D — копия, Ctrl+Z — отменить.</div>`;
   }
   // не перерисовываем, пока человек печатает в поле этой панели
   const fo = document.activeElement;

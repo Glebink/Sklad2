@@ -1901,7 +1901,6 @@ html body { overflow-x: clip; }
 
 
 /* ===================== Карта склада (js/map.js, js/map3d.js) — только ПК ===================== */
-@media (max-width: 899px) { .tabs-strip #tabMapBtn { display: none !important; } }
 #viewMap { padding: 4px 0 12px; }
 .map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0 10px; }
 .map-bar .util { margin: 0; }
@@ -1957,3 +1956,40 @@ html body { overflow-x: clip; }
 .mp-item.bad rect:first-child { stroke: var(--danger); stroke-dasharray: 80 50; }
 .mp-name { fill: var(--fg); font-weight: 700; pointer-events: none; }
 @media (prefers-color-scheme: dark) { .mp-mesh, .mp-door, .mp-door-arc { stroke: #7FB487; } }
+/* на телефоне вкладка — значком; раскладка — столбиком: план, 3D, панель */
+@media (max-width: 899px) {
+  #tabMapBtn { width: 40px; padding: 0; }
+  #tabMapBtn .tab-short { display: none; }
+  #tabMapBtn .tab-icon { display: block; }
+  #viewMap { padding: 0 0 16px; }
+  .map-bar { gap: 6px; padding: 4px 0 8px; }
+  .map-sel { flex: 1 1 100%; min-width: 0; }
+  .map-sp { display: none; }
+  .map-status { flex: 1; min-width: 0; text-align: right; }
+  .map-body { display: flex; flex-direction: column; height: auto; min-height: 0; }
+  .map-pane:first-child { aspect-ratio: 1 / 1; }
+  .map-pane:nth-child(2) { height: 62vh; }
+  .map-plan { touch-action: pan-y; }      /* палец по пустому месту — листает страницу, по стеллажу — тащит его */
+  .mp-item { touch-action: none; }
+  .map-side { overflow: visible; }
+  .map-f input, .map-f select { height: 36px; font-size: 16px; width: 130px; }   /* 16px — без приближения в iOS */
+  .map-f input[type="text"] { width: 160px; }
+  .map-kbd { display: none; }
+}
+/* у hleb на телефоне ещё «Карта»: всё чуть уже, чтобы шапка поместилась */
+@media (max-width: 430px) {
+  .topbar:has(#tabMapBtn:not([hidden])) .brand-btn { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
+  .tabs-strip:has(#tabMapBtn:not([hidden])) { --tab-half: 44px; gap: 3px; }
+  .tabs-strip:has(#tabMapBtn:not([hidden])) .tab-btn { font-size: 12.5px; }
+  .tabs-strip:has(#tabMapBtn:not([hidden])) #tabInvBtn, #tabMapBtn { width: 36px; }
+}
+@media (max-width: 380px) {
+  .tabs-strip:has(#tabMapBtn:not([hidden])) { --tab-half: 41px; }
+  .tabs-strip:has(#tabMapBtn:not([hidden])) .tab-btn { font-size: 12px; }
+  .tabs-strip:has(#tabMapBtn:not([hidden])) #tabInvBtn, #tabMapBtn { width: 33px; }
+}
+@media (max-width: 365px) {
+  .tabs-strip:has(#tabMapBtn:not([hidden])) { --tab-half: 39px; gap: 2px; }
+  .tabs-strip:has(#tabMapBtn:not([hidden])) .tab-btn { font-size: 11.5px; }
+  .tabs-strip:has(#tabMapBtn:not([hidden])) #tabInvBtn, #tabMapBtn { width: 31px; }
+}

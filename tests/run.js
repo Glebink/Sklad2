@@ -1060,8 +1060,14 @@ const tests = {
     eq(await q.evaluate(() => [mapData.layouts.length, mapLayout().racks.length]), [2, 1], "на другом ПК — та же карта");
     // на телефоне вкладки нет
     const m = await device(s, { width: 390, height: 760, touch: true }), r = await m.open("/uchet/"); await sync(r);
-    eq(await r.isVisible("#tabMapBtn"), false, "на телефоне нет");
-    // у ремонтника/сменщика — нет
+    eq(await r.isVisible("#tabMapBtn"), true, "на телефоне есть (значком)");
+    eq(await r.evaluate(() => { const b = document.getElementById("profileBtn").getBoundingClientRect(); return b.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; }), true, "вкладки помещаются в шапку");
+    await r.tap("#tabMapBtn"); await r.waitForTimeout(400);
+    eq(await r.evaluate(() => [currentTab, mapLayout().racks.length]), ["map", 1], "карта открылась на телефоне");
+    eq(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "без прокрутки вбок");
+    eq(await r.$eval("#mapPlan .mp-item", (g) => getComputedStyle(g).touchAction), "none", "стеллаж тащится пальцем");
+    await r.tap("#mapAddRackBtn"); await r.waitForTimeout(100);
+    eq(await r.evaluate(() => mapLayout().racks.length), 2, "добавление с телефона");
     eq(d.errors.concat(d2.errors, m.errors), [], "ошибки страницы"); await d.close(); await d2.close(); await m.close();
   },
 
