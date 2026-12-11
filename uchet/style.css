@@ -1981,6 +1981,7 @@ html body { overflow-x: clip; }
 .mp-door { fill: none; stroke: #7E858F; stroke-width: 60; }
 .mp-door-arc { fill: none; stroke: #7E858F; stroke-width: 14; stroke-dasharray: 60 50; }
 .mp-gap { fill: var(--surface); stroke: none; }
+.mp-alarm { fill: #D62B2B; stroke: none; }
 .mp-win { fill: none; stroke: var(--fg); stroke-width: 20; }
 .mp-hdoor { fill: none; stroke: var(--fg); stroke-width: 50; }
 .mp-hdoor-arc { fill: none; stroke: var(--fg); stroke-width: 14; stroke-dasharray: 60 50; opacity: .6; }

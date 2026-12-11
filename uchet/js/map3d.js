@@ -130,6 +130,10 @@ export function create(el, opts) {
         new THREE.MeshLambertMaterial({ color: dark ? 0x9fb0c4 : 0xcdd8e4, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
       glass.position.set((win[0] + win[1]) / 2, (0.9 + Math.min(2.0, wallH)) / 2, -t / 2); world.add(glass);
     }
+    if (H.alarm) {           // кнопка пожарной тревоги — красная коробочка на стене, на высоте 1,5 м
+      const al = box(0.1, 0.1, 0.04, new THREE.MeshLambertMaterial({ color: 0xD62B2B }), edge);
+      al.position.set(Math.max(0, Math.min(H.alarm.off * S, H.w * S)), 1.5, 0.02); world.add(al);
+    }
     if (hd[1] > hd[0]) {     // дверь: петли справа, открыта в помещение на 60°
       const dl = hd[1] - hd[0], leaf = box(dl, Math.min(2.0, wallH), 0.04, new THREE.MeshLambertMaterial({ color: dark ? 0x8a919c : 0xb9bec6 }), edge);
       leaf.position.set(-dl / 2, Math.min(2.0, wallH) / 2, 0);

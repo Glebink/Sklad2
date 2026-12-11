@@ -34,8 +34,10 @@ function mapEvenShelves(h, n) {
 // Верхняя стена помещения: окно во внутренний склад и справа от него дверь туда (800, открывается в помещение,
 // петли справа — зеркально калитке склада деталей). Перед сеткой — место под паллеты 1,2×1,2 (и половинки 0,6×0,6).
 function mapHallDefaults(H) {
-  H.win = H.win || { off: 6200, w: 2800 };
+  H.win = H.win || { off: 6200, w: 1800 };
+  if (H.win.off === 6200 && H.win.w === 2800) H.win.w = 1800;   // правая часть была стеной — окно до 8 м
   H.door = H.door || { off: 9200, w: 800 };
+  H.alarm = H.alarm || { off: 8600 };                            // кнопка пожарной тревоги на стене между окном и дверью
   return H;
 }
 function mapDefaultPallets() {
@@ -376,6 +378,8 @@ function mapRenderPlan(L) {
   out.push(`<rect class="mp-gap" x="${Wn.x0}" y="-130" width="${Wn.x1 - Wn.x0}" height="140"/>`);
   out.push(`<path class="mp-win" d="M${Wn.x0} -100H${Wn.x1}M${Wn.x0} -20H${Wn.x1}M${Wn.x0} -130V10M${Wn.x1} -130V10"/>`);
   out.push(`<text class="mp-label" x="${(Wn.x0 + Wn.x1) / 2}" y="420" text-anchor="middle">окно</text>`);
+  const ax = mapClamp(H.alarm.off, 0, H.w);
+  out.push(`<rect class="mp-alarm" x="${ax - 90}" y="0" width="180" height="120"><title>Кнопка пожарной тревоги</title></rect>`);
   out.push(`<rect class="mp-gap" x="${Dr.x0}" y="-130" width="${Dr.x1 - Dr.x0}" height="140"/>`);
   out.push(`<path class="mp-hdoor" d="M${Dr.x1} 0L${Dr.x1} ${Dr.x1 - Dr.x0}"/>`);
   out.push(`<path class="mp-hdoor-arc" d="M${Dr.x0} 0A${Dr.x1 - Dr.x0} ${Dr.x1 - Dr.x0} 0 0 0 ${Dr.x1} ${Dr.x1 - Dr.x0}"/>`);
@@ -428,6 +432,7 @@ function mapRenderSide(L) {
     h += mapField("Ширина, мм", "hall.w", L.hall.w) + mapField("Глубина, мм", "hall.d", L.hall.d);
     h += `<div class="map-h">Окно во внутренний склад <span class="map-sub">в верхней стене</span></div>`;
     h += mapField("От левой стены, мм", "win.off", L.hall.win.off) + mapField("Ширина, мм", "win.w", L.hall.win.w);
+    h += mapField("Кнопка пожарной тревоги, от левой стены, мм", "alarm.off", L.hall.alarm.off);
     h += `<div class="map-h">Дверь во внутренний склад</div>`;
     h += mapField("От левой стены, мм", "hdoor.off", L.hall.door.off) + mapField("Ширина, мм", "hdoor.w", L.hall.door.w);
     h += `<div class="map-hint">Открывается в помещение, петли справа.</div>`;
@@ -487,6 +492,7 @@ function mapApplyField(el) {
       if (k === "hall.d") L.hall.d = mapClamp(mapSnap(v), 1000, 100000);
       if (k === "win.off") L.hall.win.off = mapClamp(v, 0, 100000);
       if (k === "win.w") L.hall.win.w = mapClamp(v, 200, 20000);
+      if (k === "alarm.off") L.hall.alarm.off = mapClamp(v, 0, 100000);
       if (k === "hdoor.off") L.hall.door.off = mapClamp(v, 0, 100000);
       if (k === "hdoor.w") L.hall.door.w = mapClamp(v, 400, 5000);
       L.hall.w = Math.max(L.hall.w, C.w); L.hall.d = Math.max(L.hall.d, C.d);

@@ -1028,7 +1028,7 @@ const tests = {
     await p.fill('#mapSide [data-k="shelfN"]', "4"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await p.waitForTimeout(100);
     l = await L(); eq([l.racks[0].w, l.racks[0].shelves.length, l.racks[0].shelves[3]], [1200, 4, 2000], "ширина и полки из панели");
     eq([l.pallets.length, l.pallets[0].w, l.pallets[0].d, l.hall.w], [2, 1200, 1200, 24000], "по умолчанию — 2 паллеты 1,2×1,2, помещение 24 м");
-    eq([l.hall.win.w, l.hall.door.w], [2800, 800], "окно и дверь во внутренний склад");
+    eq([l.hall.win.w, l.hall.door.w, l.hall.alarm.off], [1800, 800, 8600], "окно, дверь во внутренний склад, кнопка тревоги");
     eq(await p.$$eval("#mapPlan .mp-win, #mapPlan .mp-hdoor-arc", (a) => a.length), 2, "на плане — окно и дверь");
     await p.click("#mapAddHalfBtn"); await p.waitForTimeout(100);
     l = await L(); const pal = l.pallets[2];
