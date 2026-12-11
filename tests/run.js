@@ -1027,6 +1027,7 @@ const tests = {
     eq(await p.isVisible('#mapSide [data-k="w"]'), false, "размеры стеллажа скрыты под кнопкой");
     await p.click('#mapSide .map-fold[data-fold=rack] > summary');
     await p.fill('#mapSide [data-k="w"]', "1200"); await p.press('#mapSide [data-k="w"]', "Enter");
+    await p.click('#mapSide .map-fold[data-fold=shelves] > summary');
     await p.fill('#mapSide [data-k="shelfN"]', "4"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await p.waitForTimeout(100);
     l = await L(); eq([l.racks[0].w, l.racks[0].shelves.length, l.racks[0].shelves[3]], [1200, 4, 2000], "ширина и полки из панели");
     eq([l.pallets.length, l.pallets[0].w, l.pallets[0].d, l.hall.w], [2, 1200, 1200, 24000], "по умолчанию — 2 паллеты 1,2×1,2, помещение 24 м");
@@ -1138,6 +1139,17 @@ const tests = {
     await p.waitForTimeout(1800);
     const sv = s.kv("sklad_map_v1");
     eq([sv.types.length, sv.layouts[0].boxes.length], [3, 5], "ящики на сервере");
+    // коробка — свой размер у каждой, новая берёт размер последней
+    await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
+    await p.click('#mapSide [data-addbox="carton"]'); await p.waitForTimeout(100);
+    await p.fill('#mapSide [data-k="box.w"]', "600"); await p.press('#mapSide [data-k="box.w"]', "Enter");
+    await p.fill('#mapSide [data-k="box.h"]', "250"); await p.press('#mapSide [data-k="box.h"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => { const b = mapSelBox(); return [b.t, mapBoxDims(b).w, mapBoxDims(b).h]; }), ["carton", 600, 250], "размер коробки");
+    eq(await p.$$eval("#mapFront .mf-tape", (a) => a.length), 1, "коробка на виде спереди");
+    await p.click('#mapSide [data-addbox="carton"]'); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => { const b = mapSelBox(); return [mapBoxDims(b).w, mapBoxDims(b).d, mapBoxDims(b).h]; }), [600, 300, 250], "новая коробка — размер последней");
+    await p.fill('#mapSide [data-k="box.w"]', "350"); await p.press('#mapSide [data-k="box.w"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().boxes.filter((b) => b.t === "carton").map((b) => mapBoxDims(b).w)), [600, 350], "у каждой коробки свой размер");
     await p.click('#viewMap [data-pane="3d"]'); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 });
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
