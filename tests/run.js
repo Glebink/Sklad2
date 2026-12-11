@@ -1039,7 +1039,10 @@ const tests = {
     await p.keyboard.press("Control+y"); await p.waitForTimeout(100);
     eq((await L()).pallets.length, 3, "Ctrl+Y возвращает");
     // дверь справа: на плане проём и дуга
+    eq(await p.isVisible('#mapSide [data-k="door.side"]'), false, "размеры скрыты под кнопкой");
+    await p.click('#mapSide .map-dims > summary');
     await p.selectOption('#mapSide [data-k="door.side"]', "e"); await p.waitForTimeout(100);
+    eq(await p.isVisible('#mapSide [data-k="cage.w"]'), true, "после правки блок размеров остаётся раскрытым");
     eq((await L()).cage.door.side, "e", "дверь справа");
     eq(await p.$$eval("#mapPlan .mp-door-arc", (a) => a.length), 1, "дуга двери");
     // сохранение на сервер

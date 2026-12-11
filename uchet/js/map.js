@@ -14,6 +14,7 @@ const MAP_DOOR_SIDES = { s: "Снизу", e: "Справа" };
 function canMap() { return MY_LOGIN === "hleb"; }
 
 let mapData = null, mapAt = null, mapDirty = false;
+let mapDimsOpen = false;                   // раскрыт ли блок «Размеры основные»
 let mapSel = null;                        // id выбранного стеллажа/паллеты или null
 let mapUndo = [], mapRedo = [];
 let mapSaveTimer = null, mapSaving = false, mapStatusText = "";
@@ -423,6 +424,7 @@ function mapRenderSide(L) {
   if (selBox) h += mapBoxSideHtml(L, selBox);
   else if (!hit) {
     const C = L.cage;
+    h += `<details class="map-dims"${mapDimsOpen ? " open" : ""}><summary>Размеры основные</summary>`;
     h += `<div class="map-h">Склад деталей (сетка)</div>`;
     h += mapField("Ширина, мм", "cage.w", C.w) + mapField("Глубина, мм", "cage.d", C.d) + mapField("Высота сетки, мм", "cage.h", C.h);
     h += `<div class="map-h">Калитка в сетке</div>`;
@@ -437,6 +439,7 @@ function mapRenderSide(L) {
     h += `<div class="map-h">Дверь во внутренний склад</div>`;
     h += mapField("От левой стены, мм", "hdoor.off", L.hall.door.off) + mapField("Ширина, мм", "hdoor.w", L.hall.door.w);
     h += `<div class="map-hint">Открывается в помещение, петли справа.</div>`;
+    h += `</details>`;
     h += `<div class="map-h">Стеллажи и паллеты</div>`;
     const items = mapItems(L);
     h += items.length ? `<div class="map-list">${items.map(({ kind, o }) => {
@@ -468,6 +471,8 @@ function mapRenderSide(L) {
   const fo = document.activeElement;
   const keep = fo && side.contains(fo) && fo.dataset.k ? { k: fo.dataset.k, i: fo.dataset.i, t: fo.dataset.t } : null;
   side.innerHTML = h;
+  const dims = side.querySelector("details.map-dims");
+  if (dims) dims.addEventListener("toggle", () => { mapDimsOpen = dims.open; });
   if (keep) {
     const el = side.querySelector(`[data-k="${keep.k}"]${keep.i != null ? `[data-i="${keep.i}"]` : ""}${keep.t != null ? `[data-t="${keep.t}"]` : ""}`);
     if (el) el.focus();

@@ -1921,6 +1921,12 @@ html body { overflow-x: clip; }
 .map-side { overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 14px; }
 .map-h { margin: 12px 0 6px; font-weight: 700; font-size: 14px; }
 .map-h:first-child { margin-top: 0; }
+.map-dims { margin: 0 0 6px; }
+.map-dims > summary { list-style: none; cursor: pointer; padding: 9px 12px; border: 1px solid var(--line, #ccc); border-radius: 8px; font-weight: 700; font-size: 14px; user-select: none; }
+.map-dims > summary::-webkit-details-marker { display: none; }
+.map-dims > summary::after { content: "▾"; float: right; opacity: .6; }
+.map-dims[open] > summary::after { content: "▴"; }
+.map-dims[open] > summary { margin-bottom: 4px; }
 .map-sub { font-weight: 400; color: var(--muted); font-size: 12px; }
 .map-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; font-size: 13px; }
 .map-f span { color: var(--muted); }
