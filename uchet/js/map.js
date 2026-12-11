@@ -420,6 +420,8 @@ function mapField(label, key, val, attrs) {
 function mapRenderSide(L) {
   const side = document.getElementById("mapSide");
   const hit = mapFind(mapSel), selBox = mapSelBox();
+  const oldDims = side.querySelector("details.map-dims");
+  if (oldDims) mapDimsOpen = oldDims.open;   // запоминаем до перерисовки, без ожидания события toggle
   let h = "";
   if (selBox) h += mapBoxSideHtml(L, selBox);
   else if (!hit) {
@@ -471,8 +473,6 @@ function mapRenderSide(L) {
   const fo = document.activeElement;
   const keep = fo && side.contains(fo) && fo.dataset.k ? { k: fo.dataset.k, i: fo.dataset.i, t: fo.dataset.t } : null;
   side.innerHTML = h;
-  const dims = side.querySelector("details.map-dims");
-  if (dims) dims.addEventListener("toggle", () => { mapDimsOpen = dims.open; });
   if (keep) {
     const el = side.querySelector(`[data-k="${keep.k}"]${keep.i != null ? `[data-i="${keep.i}"]` : ""}${keep.t != null ? `[data-t="${keep.t}"]` : ""}`);
     if (el) el.focus();
