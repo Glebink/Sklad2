@@ -1024,6 +1024,8 @@ const tests = {
     assert(r0.x + r0.w <= l.cage.w && r0.y + r0.d <= l.cage.d, "внутри склада деталей");
     await p.keyboard.press("r"); await p.keyboard.press("ArrowLeft"); await p.waitForTimeout(100);
     l = await L(); eq([l.racks[0].rot, l.racks[0].x % 50], [90, 0], "R — поворот, стрелка — сдвиг");
+    eq(await p.isVisible('#mapSide [data-k="w"]'), false, "размеры стеллажа скрыты под кнопкой");
+    await p.click('#mapSide .map-fold[data-fold=rack] > summary');
     await p.fill('#mapSide [data-k="w"]', "1200"); await p.press('#mapSide [data-k="w"]', "Enter");
     await p.fill('#mapSide [data-k="shelfN"]', "4"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await p.waitForTimeout(100);
     l = await L(); eq([l.racks[0].w, l.racks[0].shelves.length, l.racks[0].shelves[3]], [1200, 4, 2000], "ширина и полки из панели");
@@ -1040,7 +1042,7 @@ const tests = {
     eq((await L()).pallets.length, 3, "Ctrl+Y возвращает");
     // дверь справа: на плане проём и дуга
     eq(await p.isVisible('#mapSide [data-k="door.side"]'), false, "размеры скрыты под кнопкой");
-    await p.click('#mapSide .map-dims > summary');
+    await p.click('#mapSide .map-fold[data-fold=dims] > summary');
     await p.selectOption('#mapSide [data-k="door.side"]', "e"); await p.waitForTimeout(100);
     eq(await p.isVisible('#mapSide [data-k="cage.w"]'), true, "после правки блок размеров остаётся раскрытым");
     eq((await L()).cage.door.side, "e", "дверь справа");
