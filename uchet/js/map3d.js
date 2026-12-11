@@ -123,16 +123,16 @@ export function create(el, opts) {
       if (off > 0) { const a = meshPanel(off, wallH, M); a.position.set(0, 0, C.d * S); world.add(a); }
       const b = meshPanel(C.w * S - off - dw, wallH, M); b.position.set(off + dw, 0, C.d * S); world.add(b);
       const e = meshPanel(C.d * S, wallH, M); e.rotation.y = Math.PI / 2; e.position.set(C.w * S, 0, C.d * S); world.add(e);
-      // калитка — тоже сетка; петли справа (если смотреть снаружи), приоткрыта наружу на 60°
+      // калитка — тоже сетка; петли слева (если смотреть снаружи), приоткрыта наружу на 60°
       const door = meshPanel(dw, Math.min(wallH, 2.0), M);
-      door.rotation.y = Math.PI * 4 / 3; door.position.set(off + dw, 0, C.d * S); world.add(door);
+      door.rotation.y = -Math.PI / 3; door.position.set(off, 0, C.d * S); world.add(door);
     } else {
       const off = Math.max(0, Math.min(dr.off, C.d - dr.w)) * S;
       const s = meshPanel(C.w * S, wallH, M); s.position.set(0, 0, C.d * S); world.add(s);
       if (off > 0) { const a = meshPanel(off, wallH, M); a.rotation.y = Math.PI / 2; a.position.set(C.w * S, 0, off); world.add(a); }
       const b = meshPanel(C.d * S - off - dw, wallH, M); b.rotation.y = Math.PI / 2; b.position.set(C.w * S, 0, C.d * S); world.add(b);
       const door = meshPanel(dw, Math.min(wallH, 2.0), M);
-      door.rotation.y = -Math.PI / 6; door.position.set(C.w * S, 0, off); world.add(door);
+      door.rotation.y = Math.PI / 6; door.position.set(C.w * S, 0, off + dw); world.add(door);
     }
 
     // стеллажи как в жизни: синие стойки, оранжевые перекладины по периметру полки, сама полка — серый металл

@@ -35,7 +35,7 @@ function mapNewLayout(name) {
   return {
     id: mapUid(), name: name || "Основная",
     hall: { w: 12000, d: 10000 },
-    cage: { w: 7000, d: 7000, h: 2500, door: { side: "e", off: 5700, w: 800 } },   // калитка справа, у переднего угла
+    cage: { w: 7000, d: 7000, h: 2500, door: { side: "e", off: 3100, w: 800 } },   // калитка посередине правой сетки
     racks: [], pallets: []
   };
 }
@@ -48,8 +48,9 @@ function mapNormalize(d) {
     L.hall = L.hall || { w: 12000, d: 10000 };
     L.cage = L.cage || { w: 7000, d: 7000, h: 2500 };
     const dd = L.cage.door;
-    // калитка по умолчанию была снизу у левой стены — на деле она справа у переднего угла, шириной 800
-    if (!dd || (dd.side === "s" && dd.off === 500 && dd.w === 900)) L.cage.door = { side: "e", off: Math.max(0, L.cage.d - 1300), w: 800 };
+    // прежние места калитки по умолчанию (снизу у левой стены; справа у переднего угла) — на деле она посередине правой сетки, шириной 800
+    if (!dd || (dd.side === "s" && dd.off === 500 && dd.w === 900) || (dd.side === "e" && dd.off === L.cage.d - 1300 && dd.w === 800))
+      L.cage.door = { side: "e", off: Math.max(0, Math.round((L.cage.d - 800) / 2)), w: 800 };
     L.racks = L.racks || []; L.pallets = L.pallets || [];
   });
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
@@ -300,16 +301,18 @@ function mapRenderBar(L) {
   document.getElementById("mapRedoBtn").disabled = !mapRedo.length;
 }
 
-// Дверь: петли справа (если смотреть на склад снаружи), открывается наружу, полотно идёт справа налево.
+// Калитка: петли слева (если смотреть на склад снаружи), открывается наружу.
+// a, b — края проёма (по ходу линии сетки), free — свободный край закрытой калитки, open — край открытой.
 function mapDoorGeom(L) {
   const c = L.cage, dr = c.door, w = dr.w;
   if (dr.side === "e") {
     const off = mapClamp(dr.off, 0, Math.max(0, c.d - w));
-    // снаружи справа смотрим влево: правая рука — к верхней стене
-    return { a: [c.w, off + w], b: [c.w, off], hinge: [c.w, off], open: [c.w + w, off] };
+    // снаружи справа смотрим влево: левая рука — к переднему краю (вниз на плане)
+    return { a: [c.w, off + w], b: [c.w, off], hinge: [c.w, off + w], free: [c.w, off], open: [c.w + w, off + w] };
   }
   const off = mapClamp(dr.off, 0, Math.max(0, c.w - w));
-  return { a: [off, c.d], b: [off + w, c.d], hinge: [off + w, c.d], open: [off + w, c.d + w] };
+  // снаружи снизу смотрим вверх: левая рука — к левой стене
+  return { a: [off, c.d], b: [off + w, c.d], hinge: [off, c.d], free: [off + w, c.d], open: [off, c.d + w] };
 }
 function mapRenderPlan(L) {
   const svg = document.getElementById("mapPlan");
@@ -342,7 +345,7 @@ function mapRenderPlan(L) {
   // дверь: открытое полотно и дуга
   const r = C.door.w;
   out.push(`<path class="mp-door" d="M${D.hinge[0]} ${D.hinge[1]}L${D.open[0]} ${D.open[1]}"/>`);
-  out.push(`<path class="mp-door-arc" d="M${D.a[0]} ${D.a[1]}A${r} ${r} 0 0 0 ${D.open[0]} ${D.open[1]}"/>`);
+  out.push(`<path class="mp-door-arc" d="M${D.free[0]} ${D.free[1]}A${r} ${r} 0 0 1 ${D.open[0]} ${D.open[1]}"/>`);
   out.push(`<text class="mp-label mp-label-s" x="${C.w / 2}" y="${C.d - 300}" text-anchor="middle">склад деталей</text>`);
   // стеллажи и паллеты
   const bad = mapClashes(L);
@@ -375,7 +378,7 @@ function mapRenderSide(L) {
     h += `<div class="map-h">Калитка в сетке</div>`;
     h += `<label class="map-f"><span>Сторона</span><select data-k="door.side">${Object.keys(MAP_DOOR_SIDES).map((k) => `<option value="${k}"${C.door.side === k ? " selected" : ""}>${MAP_DOOR_SIDES[k]}</option>`).join("")}</select></label>`;
     h += mapField(C.door.side === "s" ? "От левой стены, мм" : "От верхней стены, мм", "door.off", C.door.off) + mapField("Ширина, мм", "door.w", C.door.w);
-    h += `<div class="map-hint">Петли справа, открывается наружу.</div>`;
+    h += `<div class="map-hint">Петли слева (если смотреть снаружи), открывается наружу.</div>`;
     h += `<div class="map-h">Помещение</div>`;
     h += mapField("Ширина, мм", "hall.w", L.hall.w) + mapField("Глубина, мм", "hall.d", L.hall.d);
     h += `<div class="map-h">Стеллажи и паллеты</div>`;
