@@ -51,8 +51,8 @@ function mapNewLayout(name) {
 }
 function mapNormalize(d) {
   if (!d || !Array.isArray(d.layouts) || !d.layouts.length) {
-    const L = mapNewLayout();
-    return { v: 1, cur: L.id, layouts: [L] };
+    const L = mapNewLayout(); L.boxes = [];
+    return { v: 1, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
   }
   d.layouts.forEach((L) => {
     L.hall = L.hall || { w: 12000, d: 10000 };
@@ -69,6 +69,8 @@ function mapNormalize(d) {
     }
     mapHallDefaults(L.hall);
   });
+  d.layouts.forEach((L) => { L.boxes = L.boxes || []; });
+  if (!Array.isArray(d.types) || !d.types.length) d.types = JSON.parse(JSON.stringify(MAP_DEF_TYPES));
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
   return d;
 }
@@ -137,7 +139,7 @@ async function mapPull() {
   if (!mapDirty) {
     mapData = mapNormalize(row.value); mapAt = row.updated_at; mapSaveLocal();
     mapUndo = []; mapRedo = [];
-    if (mapSel && !mapFind(mapSel)) mapSel = null;
+    if (!mapSelValid()) mapSel = null;
     mapSetStatus("Сохранено");
     if (currentTab === "map") mapRender();
     return;
@@ -184,7 +186,7 @@ function mapUndoRedo(back) {
   if (!from.length) return;
   to.push(JSON.stringify(mapData));
   mapData = mapNormalize(JSON.parse(from.pop()));
-  if (mapSel && !mapFind(mapSel)) mapSel = null;
+  if (!mapSelValid()) mapSel = null;
   mapTouched(); mapRender();
 }
 
@@ -227,6 +229,7 @@ function mapAddPallet(size) {
   });
 }
 function mapDuplicate() {
+  if (mapSelBox()) { mapBoxCopy(); return; }
   const hit = mapFind(mapSel); if (!hit) return;
   mapEdit(() => {
     const L = mapLayout(), o = JSON.parse(JSON.stringify(hit.o));
@@ -237,17 +240,23 @@ function mapDuplicate() {
   });
 }
 function mapDelete() {
+  if (mapSelBox()) { mapBoxDelete(); return; }
   const hit = mapFind(mapSel); if (!hit) return;
-  if (!confirm("Удалить " + (hit.kind === "rack" ? "стеллаж «" : "паллету «") + hit.o.name + "»?")) return;
+  const nb = hit.kind === "rack" ? mapLayout().boxes.filter((b) => mapBoxRoot(mapLayout(), b).rack === hit.o.id).length : 0;
+  if (!confirm("Удалить " + (hit.kind === "rack" ? "стеллаж «" : "паллету «") + hit.o.name + "»?" + (nb ? " Ящиков на нём: " + nb + " — удалятся тоже." : ""))) return;
   mapEdit(() => {
     const L = mapLayout();
-    if (hit.kind === "rack") L.racks = L.racks.filter((r) => r.id !== hit.o.id);
+    if (hit.kind === "rack") {
+      L.boxes = L.boxes.filter((b) => mapBoxRoot(L, b).rack !== hit.o.id);
+      L.racks = L.racks.filter((r) => r.id !== hit.o.id);
+    }
     else L.pallets = L.pallets.filter((p) => p.id !== hit.o.id);
     mapSel = null;
   });
 }
 // Поворот на 90° вокруг центра
 function mapRotate() {
+  if (mapSelBox()) { mapBoxRotate(); return; }
   const hit = mapFind(mapSel); if (!hit) return;
   mapEdit(() => {
     const o = hit.o, f0 = mapFoot(o), cx = o.x + f0.w / 2, cy = o.y + f0.d / 2;
@@ -258,6 +267,7 @@ function mapRotate() {
   });
 }
 function mapMoveBy(dx, dy) {
+  if (mapSelBox()) { mapBoxMove(Math.sign(dx) * (Math.abs(dx) >= 500 ? 100 : 10), dy > 0 ? -1 : dy < 0 ? 1 : 0); return; }
   const hit = mapFind(mapSel); if (!hit) return;
   mapEdit(() => { hit.o.x += dx; hit.o.y += dy; mapFit(hit.kind, hit.o, mapLayout()); });
 }
@@ -304,12 +314,14 @@ function mapRender() {
   if (!mapData) return;
   const L = mapLayout();
   mapViewId = L.id;
-  if (mapSel && !mapFind(mapSel)) mapSel = null;
+  if (!mapSelValid()) mapSel = null;
+  const fr = mapFrontRack(L); if (fr) mapLastRack = fr.id;
   mapRenderBar(L);
   mapRenderPlan(L);
   mapRenderSide(L);
+  mapRenderFront(L);
   mapSetStatus(mapStatusText || (mapDirty ? "Не сохранено…" : "Сохранено"));
-  if (map3d) map3d.update(L, mapSel);
+  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L));
 }
 function mapRenderBar(L) {
   const sel = document.getElementById("mapLayoutSel");
@@ -380,9 +392,9 @@ function mapRenderPlan(L) {
   out.push(`<path class="mp-door-arc" d="M${D.free[0]} ${D.free[1]}A${r} ${r} 0 0 1 ${D.open[0]} ${D.open[1]}"/>`);
   out.push(`<text class="mp-label mp-label-s" x="${C.w / 2}" y="${C.d - 300}" text-anchor="middle">склад деталей</text>`);
   // стеллажи и паллеты
-  const bad = mapClashes(L);
+  const bad = mapClashes(L), selB = mapSelBox(), selRack = selB ? mapBoxRoot(L, selB).rack : null;
   mapItems(L).forEach(({ kind, o }) => {
-    const f = mapFoot(o), cls = "mp-item mp-" + kind + (o.id === mapSel ? " sel" : "") + (bad.has(o.id) ? " bad" : "");
+    const f = mapFoot(o), cls = "mp-item mp-" + kind + (o.id === mapSel || o.id === selRack ? " sel" : "") + (bad.has(o.id) ? " bad" : "");
     let front = "";
     if (kind === "rack") {
       const rot = o.rot || 0, t = 70;
@@ -401,9 +413,10 @@ function mapField(label, key, val, attrs) {
 }
 function mapRenderSide(L) {
   const side = document.getElementById("mapSide");
-  const hit = mapFind(mapSel);
+  const hit = mapFind(mapSel), selBox = mapSelBox();
   let h = "";
-  if (!hit) {
+  if (selBox) h += mapBoxSideHtml(L, selBox);
+  else if (!hit) {
     const C = L.cage;
     h += `<div class="map-h">Склад деталей (сетка)</div>`;
     h += mapField("Ширина, мм", "cage.w", C.w) + mapField("Глубина, мм", "cage.d", C.d) + mapField("Высота сетки, мм", "cage.h", C.h);
@@ -424,6 +437,7 @@ function mapRenderSide(L) {
       const f = mapFoot(o);
       return `<button type="button" class="map-li" data-pick="${o.id}"><b>${escapeHtml(o.name)}</b><span>${kind === "rack" ? "стеллаж " + o.w + "×" + o.d + "×" + o.h + ", полок " + o.shelves.length : "паллета " + f.w + "×" + f.d}</span></button>`;
     }).join("")}</div>` : `<div class="map-hint">Пока пусто. «+ Стеллаж» — поставить в склад деталей, «+ Паллета» — перед сеткой.</div>`;
+    h += mapTypesHtml();
   } else {
     const o = hit.o, rack = hit.kind === "rack";
     h += `<div class="map-h">${rack ? "Стеллаж" : "Паллета"}</div>`;
@@ -438,6 +452,7 @@ function mapRenderSide(L) {
       h += `<div class="map-shelves">${o.shelves.map((z, i) => ({ z, i })).reverse().map(({ z, i }) =>
         `<label class="map-f"><span>Полка ${i + 1}${i === 0 ? " (низ)" : ""}</span><input type="number" data-k="shelf" data-i="${i}" value="${z}" step="10"></label>`).join("")}</div>`;
       if (o.h > L.cage.h) h += `<div class="map-hint">Выше сетки (${L.cage.h} мм).</div>`;
+      h += mapRackBoxesHtml(L, o);
     }
     if (mapClashes(L).has(o.id)) h += `<div class="map-hint map-warn">${rack ? "Пересекается с другим стеллажом." : "Пересекается с другой паллетой или со складом деталей."}</div>`;
     h += `<div class="map-btns"><button type="button" class="util" data-act="dup">Копировать</button><button type="button" class="util map-del" data-act="del">Удалить</button><button type="button" class="util" data-act="desel">Готово</button></div>`;
@@ -445,10 +460,10 @@ function mapRenderSide(L) {
   }
   // не перерисовываем, пока человек печатает в поле этой панели
   const fo = document.activeElement;
-  const keep = fo && side.contains(fo) && fo.dataset.k ? { k: fo.dataset.k, i: fo.dataset.i } : null;
+  const keep = fo && side.contains(fo) && fo.dataset.k ? { k: fo.dataset.k, i: fo.dataset.i, t: fo.dataset.t } : null;
   side.innerHTML = h;
   if (keep) {
-    const el = side.querySelector(`[data-k="${keep.k}"]${keep.i != null ? `[data-i="${keep.i}"]` : ""}`);
+    const el = side.querySelector(`[data-k="${keep.k}"]${keep.i != null ? `[data-i="${keep.i}"]` : ""}${keep.t != null ? `[data-t="${keep.t}"]` : ""}`);
     if (el) el.focus();
   }
 }
@@ -456,6 +471,8 @@ function mapRenderSide(L) {
 /* ---------- правка полями панели ---------- */
 function mapApplyField(el) {
   const k = el.dataset.k, L = mapLayout(), hit = mapFind(mapSel);
+  if (k === "shelfSel") { mapShelfSel = +el.value || 0; mapRender(); return; }
+  if (/^(type|box|item)\./.test(k)) { mapApplyBoxField(el); return; }
   mapEdit(() => {
     if (!hit) {
       const C = L.cage;
@@ -484,7 +501,10 @@ function mapApplyField(el) {
     if (k === "x") o.x = v;
     if (k === "y") o.y = v;
     if (k === "h") { const old = o.h; o.h = mapClamp(v, 200, 10000); if (old !== o.h) o.shelves = o.shelves.map((z) => Math.min(z, o.h)); }
-    if (k === "shelfN") o.shelves = mapEvenShelves(o.h, v);
+    if (k === "shelfN") {
+      o.shelves = mapEvenShelves(o.h, v);
+      L.boxes.forEach((b) => { if (!b.on && b.rack === o.id && b.shelf >= o.shelves.length) b.shelf = o.shelves.length - 1; });
+    }
     if (k === "shelf") { o.shelves[+el.dataset.i] = mapClamp(v, 0, o.h); o.shelves.sort((a, b) => a - b); }
     mapFit(hit.kind, o, L);
   });
@@ -516,7 +536,7 @@ function mapPlanMove(e) {
   hit.o.x = x; hit.o.y = y; mapFit(hit.kind, hit.o, mapLayout());
   mapDrag.moved = true;
   mapRenderPlan(mapLayout());
-  if (map3d) map3d.update(mapLayout(), mapSel);
+  if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()));
 }
 function mapPlanUp() {
   if (!mapDrag) return;
@@ -528,6 +548,348 @@ function mapPlanUp() {
   mapRender();
 }
 
+
+/* ---------- ящики на полках ----------
+   Тип ящика (mapData.types, общий для всех расстановок): ширина спереди w × глубина d × высота h, цвет.
+   Ящик (L.boxes): { id, t: тип, rack, shelf: № полки снизу с 0, x: от левой стойки, y: от переднего края, on: id ящика снизу
+   (тогда стоит на нём — положение берётся у нижнего), rot: 1 — повёрнут на 90°, items: [{ code, name, qty }] — до 3 деталей }.
+   Адрес — «А-3-2»: стеллаж, полка снизу, место слева (стопка — одно место, ярус пишется отдельно). */
+const MAP_DEF_TYPES = [
+  { id: "green", name: "Зелёный", color: "#3E8E5E", w: 300, d: 500, h: 200 },
+  { id: "red", name: "Красный", color: "#C0453A", w: 300, d: 500, h: 200 },
+  { id: "blue", name: "Синий", color: "#2F6DB5", w: 230, d: 400, h: 150 }
+];
+const MAP_POST = 40, MAP_BEAM = 50;      // стойка и перекладина стеллажа, мм
+let mapFrontView = false;                 // под планом: false — 3D, true — стеллаж спереди
+let mapShelfSel = 0, mapLastRack = null;
+
+function mapType(id) { return mapData.types.find((t) => t.id === id) || mapData.types[0] || MAP_DEF_TYPES[0]; }
+function mapBoxById(L, id) { return id ? L.boxes.find((b) => b.id === id) || null : null; }
+function mapSelBox() { const L = mapLayout(); return L ? mapBoxById(L, mapSel) : null; }
+function mapSelValid() { return !mapSel || !!mapFind(mapSel) || !!mapSelBox(); }
+function mapBoxDims(b) { const t = mapType(b.t); return b.rot ? { w: t.d, d: t.w, h: t.h } : { w: t.w, d: t.d, h: t.h }; }
+function mapBoxRoot(L, b) { let r = b, n = 0; while (r.on && n++ < 50) { const p = mapBoxById(L, r.on); if (!p) break; r = p; } return r; }
+function mapBoxBase(L, b) { let z = 0, r = b, n = 0; while (r.on && n++ < 50) { const p = mapBoxById(L, r.on); if (!p) break; z += mapBoxDims(p).h; r = p; } return z; }
+function mapBoxAbove(L, b) { return L.boxes.find((x) => x.on === b.id) || null; }
+function mapBoxChain(L, b) { const out = [b]; let c = b, n = 0; while ((c = mapBoxAbove(L, c)) && n++ < 50) out.push(c); return out; }
+function mapBoxTop(L, b) { const c = mapBoxChain(L, mapBoxRoot(L, b)); return c[c.length - 1]; }
+function mapInnerW(r) { return Math.max(0, r.w - MAP_POST * 2); }
+// Свободная высота над полкой: до низа перекладины следующей полки (у верхней — до верха сетки)
+function mapShelfGap(L, r, i) { const z = r.shelves[i]; return (i + 1 < r.shelves.length ? r.shelves[i + 1] - MAP_BEAM : Math.max(z + 100, L.cage.h)) - z; }
+function mapBoxPos(L, b) { const r = mapBoxRoot(L, b); return { rack: r.rack, shelf: r.shelf, x: r.x, y: r.y, base: mapBoxBase(L, b) }; }
+function mapBoxesOn(L, rackId, shelf) { return L.boxes.filter((b) => { const r = mapBoxRoot(L, b); return r.rack === rackId && r.shelf === shelf; }); }
+function mapBoxAddr(L, b) {
+  const p = mapBoxPos(L, b), rack = L.racks.find((r) => r.id === p.rack); if (!rack) return "";
+  const roots = mapBoxesOn(L, p.rack, p.shelf).filter((x) => !x.on).sort((a, c) => a.x - c.x || a.y - c.y);
+  const root = mapBoxRoot(L, b), lvl = mapBoxChain(L, root).indexOf(b) + 1;
+  return rack.name + "-" + (p.shelf + 1) + "-" + (roots.indexOf(root) + 1) + (lvl > 1 ? " · ярус " + lvl : "");
+}
+// Что не так с ящиком: выходит за полку, не влезает по высоте, шире нижнего, пересекается с соседним
+function mapBoxProblems(L) {
+  const bad = new Map();
+  L.boxes.forEach((b) => {
+    const p = mapBoxPos(L, b), r = L.racks.find((x) => x.id === p.rack); if (!r) return;
+    const D = mapBoxDims(b);
+    if (p.x < 0 || p.x + D.w > mapInnerW(r) + 1 || p.y < 0 || p.y + D.d > r.d + 1) bad.set(b.id, "выходит за полку");
+    else if (p.base + D.h > mapShelfGap(L, r, p.shelf)) bad.set(b.id, "не влезает по высоте");
+    const below = mapBoxById(L, b.on);
+    if (below) { const B = mapBoxDims(below); if (D.w > B.w + 1 || D.d > B.d + 1) bad.set(b.id, "шире нижнего ящика"); }
+  });
+  L.racks.forEach((r) => r.shelves.forEach((z, i) => {
+    const rs = mapBoxesOn(L, r.id, i).filter((b) => !b.on);
+    for (let a = 0; a < rs.length; a++) for (let c = a + 1; c < rs.length; c++) {
+      const A = mapBoxDims(rs[a]), C = mapBoxDims(rs[c]);
+      if (mapOverlap({ x: rs[a].x, y: rs[a].y, w: A.w, d: A.d }, { x: rs[c].x, y: rs[c].y, w: C.w, d: C.d })) { bad.set(rs[a].id, "пересекается с соседним"); bad.set(rs[c].id, "пересекается с соседним"); }
+    }
+  }));
+  return bad;
+}
+// Куда поставить: в ряд у переднего края, потом в глубину, потом сверху на стопку (если хватает высоты)
+function mapPlaceBox(L, r, shelf, b) {
+  const D = mapBoxDims(b), W = mapInnerW(r);
+  const others = mapBoxesOn(L, r.id, shelf).filter((x) => !x.on && x !== b);
+  const free = (x, y) => !others.some((o) => { const O = mapBoxDims(o); return mapOverlap({ x, y, w: D.w, d: D.d }, { x: o.x, y: o.y, w: O.w, d: O.d }); });
+  for (let y = 0; y + D.d <= r.d; y += 10) for (let x = 0; x + D.w <= W; x += 10)
+    if (free(x, y)) { Object.assign(b, { rack: r.id, shelf, x, y, on: null }); return true; }
+  for (const o of others.slice().sort((a, c) => a.y - c.y || a.x - c.x)) {
+    const top = mapBoxTop(L, o), T = mapBoxDims(top);
+    if (D.w <= T.w + 1 && D.d <= T.d + 1 && mapBoxBase(L, top) + T.h + D.h <= mapShelfGap(L, r, shelf)) {
+      Object.assign(b, { rack: r.id, shelf, x: o.x, y: o.y, on: top.id }); return true;
+    }
+  }
+  Object.assign(b, { rack: r.id, shelf, x: 0, y: 0, on: null });
+  return false;
+}
+// Стеллаж для вида спереди: выбранный, стеллаж выбранного ящика или последний открытый
+function mapFrontRack(L) {
+  const hit = mapFind(mapSel);
+  if (hit && hit.kind === "rack") return hit.o;
+  const b = mapSelBox();
+  if (b) return L.racks.find((r) => r.id === mapBoxRoot(L, b).rack) || null;
+  return L.racks.find((r) => r.id === mapLastRack) || null;
+}
+function mapBoxAdd(typeId) {
+  const L = mapLayout(), r = mapFrontRack(L); if (!r) return;
+  let ok = true;
+  mapEdit(() => {
+    const shelf = mapClamp(mapShelfSel, 0, r.shelves.length - 1);
+    const b = { id: mapUid(), t: typeId, rack: r.id, shelf, x: 0, y: 0, on: null, rot: 0, items: [] };
+    ok = mapPlaceBox(L, r, shelf, b);
+    L.boxes.push(b); mapSel = b.id; mapShelfSel = shelf;
+  });
+  mapSetPane(true);
+  if (!ok) alert("На полке нет места — ящик поставлен в левый угол, он подсвечен красным. Передвиньте его или выберите другую полку.");
+}
+// Ещё такой же ящик сверху на стопку
+function mapBoxStack() {
+  const L = mapLayout(), b = mapSelBox(); if (!b) return;
+  mapEdit(() => {
+    const top = mapBoxTop(L, b), p = mapBoxPos(L, top);
+    const nb = { id: mapUid(), t: b.t, rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: top.id, rot: b.rot || 0, items: [] };
+    L.boxes.push(nb); mapSel = nb.id;
+  });
+}
+function mapBoxCopy() {
+  const L = mapLayout(), b = mapSelBox(); if (!b) return;
+  const r = L.racks.find((x) => x.id === mapBoxPos(L, b).rack); if (!r) return;
+  mapEdit(() => {
+    const nb = { id: mapUid(), t: b.t, rack: r.id, shelf: 0, x: 0, y: 0, on: null, rot: b.rot || 0, items: [] };
+    mapPlaceBox(L, r, mapBoxPos(L, b).shelf, nb); L.boxes.push(nb); mapSel = nb.id;
+  });
+}
+function mapBoxDelete() {
+  const L = mapLayout(), b = mapSelBox(); if (!b) return;
+  if (b.items.length && !confirm("Удалить ящик " + mapBoxAddr(L, b) + " с деталями?")) return;
+  mapEdit(() => {
+    const above = mapBoxAbove(L, b);
+    if (above) {   // верхние опускаются на его место
+      if (b.on) above.on = b.on;
+      else { const p = mapBoxPos(L, b); Object.assign(above, { rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: null }); }
+    }
+    L.boxes = L.boxes.filter((x) => x !== b); mapSel = null;
+  });
+}
+function mapBoxRotate() {
+  const b = mapSelBox(); if (!b) return;
+  mapEdit(() => { b.rot = b.rot ? 0 : 1; });
+}
+// Стрелки: влево/вправо — сдвиг стопки, вверх/вниз — на полку выше/ниже
+function mapBoxMove(dx, dShelf) {
+  const L = mapLayout(), b = mapSelBox(); if (!b) return;
+  const root = mapBoxRoot(L, b), r = L.racks.find((x) => x.id === root.rack); if (!r) return;
+  mapEdit(() => {
+    if (dx) root.x = mapClamp(root.x + dx, 0, Math.max(0, mapInnerW(r) - mapBoxDims(root).w));
+    if (dShelf) { root.shelf = mapClamp(root.shelf + dShelf, 0, r.shelves.length - 1); mapShelfSel = root.shelf; }
+  });
+}
+function mapTypeAdd() {
+  mapEdit(() => { mapData.types.push({ id: mapUid(), name: "Ящик " + (mapData.types.length + 1), color: "#8A8F98", w: 300, d: 400, h: 200 }); });
+}
+function mapTypeDelete(id) {
+  const used = mapData.layouts.some((L) => L.boxes.some((b) => b.t === id));
+  if (used) { alert("Этот тип стоит на полках — сначала уберите такие ящики."); return; }
+  if (mapData.types.length < 2) return;
+  mapEdit(() => { mapData.types = mapData.types.filter((t) => t.id !== id); });
+}
+function mapPartLabel(it) { return it.code ? it.code + " — " + (it.name || "") : it.name || ""; }
+function mapFindPart(v) {
+  v = String(v || "").trim(); if (!v) return null;
+  const code = v.split(" — ")[0].trim().toLowerCase();
+  const all = (warehouse.parts || []).concat(warehouse.consumables || []);
+  return all.find((p) => mapPartLabel(p).toLowerCase() === v.toLowerCase()) || all.find((p) => String(p.code || "").toLowerCase() === code) || null;
+}
+function mapApplyBoxField(el) {
+  const k = el.dataset.k, L = mapLayout(), b = mapSelBox();
+  mapEdit(() => {
+    if (k.startsWith("type.")) {
+      const t = mapData.types.find((x) => x.id === el.dataset.t); if (!t) return;
+      const f = k.slice(5);
+      if (f === "name") { const n = el.value.trim(); if (n) t.name = n; return; }
+      if (f === "color") { if (/^#[0-9a-f]{6}$/i.test(el.value)) t.color = el.value; return; }
+      const v = mapNum(el.value, null); if (v !== null) t[f] = mapClamp(v, 20, 3000);
+      return;
+    }
+    if (!b) return;
+    if (k === "box.t") { if (mapData.types.some((t) => t.id === el.value)) b.t = el.value; return; }
+    if (k === "box.x" || k === "box.y") {
+      const v = mapNum(el.value, null); if (v === null) return;
+      const root = mapBoxRoot(L, b); root[k.slice(4)] = Math.max(0, v); return;
+    }
+    const i = +el.dataset.i;
+    if (k === "item.part") {
+      const v = el.value.trim();
+      if (!v) { b.items.splice(i, 1); return; }
+      const p = mapFindPart(v);
+      const it = b.items[i] || { qty: 0 };
+      if (p) { it.code = p.code || ""; it.name = p.name || ""; } else { it.code = ""; it.name = v; }
+      b.items[i] = it;
+      b.items = b.items.filter(Boolean).slice(0, 3);
+      return;
+    }
+    if (k === "item.qty" && b.items[i]) { const v = mapNum(el.value, 0); b.items[i].qty = Math.max(0, v); }
+  });
+}
+function mapSetPane(front) {
+  mapFrontView = !!front;
+  document.getElementById("viewMap").classList.toggle("front-on", mapFrontView);
+  document.getElementById("map3d").hidden = mapFrontView;
+  document.getElementById("mapFront").toggleAttribute("hidden", !mapFrontView);   // у svg нет свойства hidden — только атрибут
+  document.querySelectorAll("#viewMap [data-pane]").forEach((b) => b.classList.toggle("on", (b.dataset.pane === "front") === mapFrontView));
+  if (mapData) mapRenderFront(mapLayout());
+}
+function mapRenderFront(L) {
+  const svg = document.getElementById("mapFront");
+  if (!svg || svg.hasAttribute("hidden")) return;
+  const r = mapFrontRack(L);
+  if (!r) {
+    svg.setAttribute("viewBox", "0 0 1000 400");
+    svg.innerHTML = `<text class="mf-empty" x="500" y="200" text-anchor="middle">Выберите стеллаж на плане</text>`;
+    return;
+  }
+  const top = Math.max(r.h, ...r.shelves.map((z, i) => z + mapShelfGap(L, r, i))), W = r.w;
+  svg.setAttribute("viewBox", `${-260} ${-(top + 260)} ${W + 420} ${top + 420}`);
+  const out = [], shelf = mapClamp(mapShelfSel, 0, r.shelves.length - 1);
+  out.push(`<text class="mf-title" x="${W / 2}" y="${-(top + 90)}" text-anchor="middle">Стеллаж ${escapeHtml(r.name)} · спереди</text>`);
+  out.push(`<line class="mf-floor" x1="-200" y1="0" x2="${W + 200}" y2="0"/>`);
+  // полки: зона над полкой — щелчок выбирает полку
+  r.shelves.forEach((z, i) => {
+    const gap = mapShelfGap(L, r, i);
+    out.push(`<rect class="mf-zone${i === shelf ? " on" : ""}" data-shelf="${i}" x="${MAP_POST}" y="${-(z + gap)}" width="${mapInnerW(r)}" height="${gap}"/>`);
+    out.push(`<rect class="mf-beam" x="${MAP_POST}" y="${-z}" width="${mapInnerW(r)}" height="${MAP_BEAM}"/>`);
+    out.push(`<text class="mf-num${i === shelf ? " on" : ""}" x="-60" y="${-z + 20}" text-anchor="end">${i + 1}</text>`);
+  });
+  out.push(`<rect class="mf-post" x="0" y="${-r.h}" width="${MAP_POST}" height="${r.h}"/><rect class="mf-post" x="${W - MAP_POST}" y="${-r.h}" width="${MAP_POST}" height="${r.h}"/>`);
+  // ящики: дальние ряды — бледнее, ближние поверх
+  const bad = mapBoxProblems(L);
+  const list = L.boxes.map((b) => ({ b, p: mapBoxPos(L, b) })).filter((x) => x.p.rack === r.id && r.shelves[x.p.shelf] !== undefined)
+    .sort((a, c) => c.p.y - a.p.y || a.p.base - c.p.base);
+  list.forEach(({ b, p }) => {
+    const D = mapBoxDims(b), t = mapType(b.t), z = r.shelves[p.shelf];
+    const x = MAP_POST + p.x, y = -(z + p.base + D.h), back = p.y > 0;
+    const txt = b.items.length ? (b.items[0].code || b.items[0].name) + (b.items.length > 1 ? " +" + (b.items.length - 1) : "") : "";
+    const qty = b.items.length ? b.items.reduce((s, it) => s + (it.qty || 0), 0) : "";
+    const fs = Math.max(40, Math.min(70, D.w / 7));
+    out.push(`<g class="mf-box${b.id === mapSel ? " sel" : ""}${bad.has(b.id) ? " bad" : ""}${back ? " back" : ""}" data-box="${b.id}">` +
+      `<rect x="${x}" y="${y}" width="${D.w}" height="${D.h}" rx="12" style="fill:${t.color}"/>` +
+      `<rect class="mf-lip" x="${x + D.w * 0.12}" y="${y + D.h * 0.45}" width="${D.w * 0.76}" height="${D.h * 0.4}" rx="8"/>` +
+      (txt ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.3}" text-anchor="middle" font-size="${fs}">${escapeHtml(String(txt).slice(0, 14))}</text>` : "") +
+      (qty !== "" ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.75}" text-anchor="middle" font-size="${fs}" class="mf-qty">${qty} шт</text>` : "") +
+      `</g>`);
+  });
+  svg.innerHTML = out.join("");
+}
+// Мышь/палец в виде спереди: щелчок по полке — выбрать полку; ящик — тащить (со всем, что на нём стоит).
+// Отпустили над другим ящиком (выше его середины) — встаёт на него сверху.
+let mapFDrag = null;
+function mapFrontDown(e) {
+  if (e.button !== 0) return;
+  const L = mapLayout(), r = mapFrontRack(L); if (!r) return;
+  const g = e.target.closest("[data-box]");
+  if (!g) {
+    const z = e.target.closest("[data-shelf]");
+    if (z) { mapShelfSel = +z.dataset.shelf; if (mapSelBox()) mapSel = r.id; mapRender(); }
+    return;
+  }
+  e.preventDefault();
+  const b = mapBoxById(L, g.dataset.box); if (!b) return;
+  const pt = mapSvgPoint(e.currentTarget, e), p = mapBoxPos(L, b);
+  mapFDrag = { id: b.id, dx: pt.x - (MAP_POST + p.x), before: JSON.stringify(mapData), moved: false, sx: pt.x, sy: pt.y };
+  mapShelfSel = p.shelf;
+  if (mapSel !== b.id) { mapSel = b.id; mapRender(); }
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+}
+function mapFrontShelfAt(r, z) { let s = 0; r.shelves.forEach((sz, i) => { if (z >= sz - 20) s = i; }); return s; }
+function mapFrontMove(e) {
+  if (!mapFDrag) return;
+  const L = mapLayout(), b = mapBoxById(L, mapFDrag.id), r = mapFrontRack(L); if (!b || !r) return;
+  const pt = mapSvgPoint(e.currentTarget, e);
+  if (!mapFDrag.moved && Math.hypot(pt.x - mapFDrag.sx, pt.y - mapFDrag.sy) < 30) return;
+  if (!mapFDrag.moved) {   // снимаем со стопки — верхние едут вместе с ним
+    mapFDrag.moved = true;
+    if (b.on) { const p = mapBoxPos(L, b); Object.assign(b, { rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: null }); }
+  }
+  const D = mapBoxDims(b);
+  b.x = mapClamp(Math.round((pt.x - MAP_POST - mapFDrag.dx) / 10) * 10, 0, Math.max(0, mapInnerW(r) - D.w));
+  b.shelf = mapFrontShelfAt(r, -pt.y); mapShelfSel = b.shelf;
+  mapRenderFront(L);
+}
+function mapFrontUp(e) {
+  if (!mapFDrag) return;
+  const d = mapFDrag; mapFDrag = null;
+  const L = mapLayout(), b = mapBoxById(L, d.id), r = mapFrontRack(L);
+  if (d.moved && b && r) {
+    const pt = mapSvgPoint(e.currentTarget, e), chain = mapBoxChain(L, b);
+    const px = pt.x - MAP_POST, pz = -pt.y, z0 = r.shelves[b.shelf];
+    const under = mapBoxesOn(L, r.id, b.shelf).filter((o) => !o.on && !chain.includes(o) && px >= o.x && px <= o.x + mapBoxDims(o).w)
+      .sort((a, c) => a.y - c.y)[0];
+    if (under) {
+      const top = mapBoxTop(L, under), T = mapBoxDims(top);
+      if (pz > z0 + mapBoxBase(L, top) + T.h / 2) { b.on = top.id; b.x = under.x; b.y = under.y; }
+    }
+  }
+  if (d.moved && JSON.stringify(mapData) !== d.before) {
+    mapUndo.push(d.before); if (mapUndo.length > 100) mapUndo.shift();
+    mapRedo = []; mapTouched();
+  }
+  mapRender();
+}
+// Для 3D: где стоит каждый ящик (в мм относительно стеллажа)
+function mapBoxes3d(L) {
+  const bad = mapBoxProblems(L);
+  return L.boxes.map((b) => {
+    const p = mapBoxPos(L, b), D = mapBoxDims(b), r = L.racks.find((x) => x.id === p.rack);
+    if (!r || r.shelves[p.shelf] === undefined) return null;
+    return { id: b.id, rack: r.id, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapType(b.t).color, bad: bad.has(b.id) };
+  }).filter(Boolean);
+}
+function mapTypesHtml() {
+  let h = `<div class="map-h">Типы ящиков <span class="map-sub">ширина спереди × глубина × высота, мм</span></div>`;
+  h += mapData.types.map((t) => `<div class="map-type"><input type="color" data-k="type.color" data-t="${t.id}" value="${t.color}" title="Цвет">` +
+    `<input type="text" data-k="type.name" data-t="${t.id}" value="${escapeHtml(t.name)}">` +
+    ["w", "d", "h"].map((f) => `<input type="number" data-k="type.${f}" data-t="${t.id}" value="${t[f]}" step="10" inputmode="numeric">`).join("") +
+    `<button type="button" class="map-x" data-act="deltype" data-t="${t.id}" title="Удалить тип">×</button></div>`).join("");
+  h += `<div class="map-btns"><button type="button" class="util" data-act="addtype">+ Тип ящика</button></div>`;
+  return h;
+}
+function mapRackBoxesHtml(L, r) {
+  const shelf = mapClamp(mapShelfSel, 0, r.shelves.length - 1), n = L.boxes.filter((b) => mapBoxRoot(L, b).rack === r.id).length;
+  let h = `<div class="map-h">Ящики <span class="map-sub">на стеллаже: ${n}</span></div>`;
+  h += `<label class="map-f"><span>На полку</span><select data-k="shelfSel">${r.shelves.map((z, i) => `<option value="${i}"${i === shelf ? " selected" : ""}>Полка ${i + 1}${i === 0 ? " (низ)" : ""}</option>`).join("")}</select></label>`;
+  h += `<div class="map-btns">${mapData.types.map((t) => `<button type="button" class="util map-addbox" data-addbox="${t.id}"><i style="background:${t.color}"></i>+ ${escapeHtml(t.name)}</button>`).join("")}</div>`;
+  h += `<div class="map-hint">Ставится в ряд у края полки, потом в глубину, потом сверху на стопку. Вид спереди — <a href="#" data-act="front">под планом</a>: ящик тащить мышью, отпустить на другой ящик — встанет сверху.</div>`;
+  return h;
+}
+function mapPartsDatalist() {
+  const dl = document.getElementById("mapPartsList");
+  if (!dl || dl.dataset.n === String((warehouse.parts || []).length + (warehouse.consumables || []).length)) return;
+  const all = (warehouse.parts || []).concat(warehouse.consumables || []);
+  dl.innerHTML = all.map((p) => `<option value="${escapeHtml(mapPartLabel(p))}"></option>`).join("");
+  dl.dataset.n = String(all.length);
+}
+function mapBoxSideHtml(L, b) {
+  mapPartsDatalist();
+  const p = mapBoxPos(L, b), D = mapBoxDims(b), prob = mapBoxProblems(L).get(b.id);
+  let h = `<div class="map-h">Ящик ${escapeHtml(mapBoxAddr(L, b))}</div>`;
+  h += `<label class="map-f"><span>Тип</span><select data-k="box.t">${mapData.types.map((t) => `<option value="${t.id}"${t.id === b.t ? " selected" : ""}>${escapeHtml(t.name)} ${t.w}×${t.d}×${t.h}</option>`).join("")}</select></label>`;
+  if (!b.on) h += mapField("От левой стойки, мм", "box.x", p.x).replace('step="50"', 'step="10"') + mapField("От края полки вглубь, мм", "box.y", p.y).replace('step="50"', 'step="10"');
+  else h += `<div class="map-hint">Стоит сверху на другом ящике (ярус ${mapBoxChain(L, mapBoxRoot(L, b)).indexOf(b) + 1}).</div>`;
+  h += `<div class="map-btns"><button type="button" class="util" data-act="rot">↻ Повернуть</button><button type="button" class="util" data-act="stack">+ Такой же сверху</button></div>`;
+  h += `<div class="map-h">Что лежит <span class="map-sub">до 3 деталей</span></div>`;
+  const rows = b.items.slice(0, 3); if (rows.length < 3) rows.push({ code: "", name: "", qty: "" });
+  h += rows.map((it, i) => {
+    const info = it.code && typeof oneCInfoFor === "function" ? oneCInfoFor(it.code, it) : null;
+    return `<div class="map-item"><input type="text" list="mapPartsList" data-k="item.part" data-i="${i}" value="${escapeHtml(mapPartLabel(it))}" placeholder="код или название">` +
+      `<input type="number" data-k="item.qty" data-i="${i}" value="${it.qty === "" ? "" : it.qty}" placeholder="шт" min="0" step="1" inputmode="numeric"${it.code || it.name ? "" : " disabled"}>` +
+      (it.code || it.name ? `<button type="button" class="map-x" data-act="delitem" data-i="${i}" title="Убрать">×</button>` : "") +
+      (info ? `<div class="map-sub map-1c">1С: ${info.qty} шт</div>` : "") + `</div>`;
+  }).join("");
+  if (prob) h += `<div class="map-hint map-warn">Ящик ${prob}.</div>`;
+  h += `<div class="map-btns"><button type="button" class="util" data-act="dup">Ещё такой</button><button type="button" class="util map-del" data-act="del">Удалить</button><button type="button" class="util" data-act="desel">Готово</button></div>`;
+  h += `<div class="map-h">Добавить на полку ${p.shelf + 1}</div><div class="map-btns">${mapData.types.map((t) => `<button type="button" class="util map-addbox" data-addbox="${t.id}"><i style="background:${t.color}"></i>+ ${escapeHtml(t.name)}</button>`).join("")}</div>`;
+  h += `<div class="map-hint map-kbd">Стрелки ←→ — сдвиг на 10 мм (Shift — 100), ↑↓ — на полку выше/ниже, R — повернуть, Del — удалить.</div>`;
+  return h;
+}
+
 /* ---------- 3D (лениво: three.js ~700 КБ грузится только при открытии карты) ---------- */
 function mapEnsure3d() {
   if (map3d || map3dLoading) return map3dLoading;
@@ -537,7 +899,7 @@ function mapEnsure3d() {
   const src = me ? me.src.replace("js/map.js", "js/map3d.js") : new URL("js/map3d.js", document.baseURI).href;
   map3dLoading = import(src).then((m) => {
     map3d = m.create(box, { onPick: (id) => { mapSel = id; mapRender(); } });
-    map3d.update(mapLayout(), mapSel);
+    map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()));
     return map3d;
   }).catch((err) => {
     console.error("3D не загрузилось:", err);
@@ -555,6 +917,12 @@ function mapEnsure3d() {
   plan.addEventListener("pointermove", mapPlanMove);
   plan.addEventListener("pointerup", mapPlanUp);
   plan.addEventListener("pointercancel", mapPlanUp);
+  const front = document.getElementById("mapFront");
+  front.addEventListener("pointerdown", mapFrontDown);
+  front.addEventListener("pointermove", mapFrontMove);
+  front.addEventListener("pointerup", mapFrontUp);
+  front.addEventListener("pointercancel", mapFrontUp);
+  document.querySelectorAll("#viewMap [data-pane]").forEach((b) => b.addEventListener("click", () => mapSetPane(b.dataset.pane === "front")));
   document.getElementById("mapLayoutSel").addEventListener("change", (e) => { mapViewId = e.target.value; mapSel = null; mapRender(); });
   const on = (id, fn) => document.getElementById(id).addEventListener("click", fn);
   on("mapAddRackBtn", mapAddRack);
@@ -572,8 +940,16 @@ function mapEnsure3d() {
   side.addEventListener("click", (e) => {
     const pick = e.target.closest("[data-pick]");
     if (pick) { mapSel = pick.dataset.pick; mapRender(); return; }
+    const ab = e.target.closest("[data-addbox]");
+    if (ab) { mapBoxAdd(ab.dataset.addbox); return; }
     const b = e.target.closest("[data-act]"); if (!b) return;
+    if (b.tagName === "A") e.preventDefault();
     const a = b.dataset.act;
+    if (a === "stack") mapBoxStack();
+    if (a === "front") { mapSetPane(true); return; }
+    if (a === "addtype") mapTypeAdd();
+    if (a === "deltype") mapTypeDelete(b.dataset.t);
+    if (a === "delitem") { const sb = mapSelBox(); if (sb) mapEdit(() => { sb.items.splice(+b.dataset.i, 1); }); }
     if (a === "rot") mapRotate();
     if (a === "dup") mapDuplicate();
     if (a === "del") mapDelete();

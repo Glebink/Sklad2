@@ -1074,6 +1074,53 @@ const tests = {
     eq(d.errors.concat(d2.errors, m.errors), [], "ошибки страницы"); await d.close(); await d2.close(); await m.close();
   },
 
+  async "карта склада: ящики на полках — в ряд, стопкой, детали, вид спереди"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForTimeout(300);
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapData.types.map((t) => t.name)), ["Зелёный", "Красный", "Синий"], "типы по умолчанию");
+    for (let i = 0; i < 4; i++) await p.click('#mapSide [data-addbox="green"]');
+    await p.waitForTimeout(100);
+    const B = () => p.evaluate(() => mapLayout().boxes.map((b) => ({ x: b.x, y: b.y, on: !!b.on, addr: mapBoxAddr(mapLayout(), b) })));
+    let bx = await B();
+    eq(bx.slice(0, 3).map((b) => [b.x, b.y, b.on]), [[0, 0, false], [300, 0, false], [600, 0, false]], "три в ряд у края полки");
+    eq([bx[3].on, bx[3].addr], [true, "А-1-1 · ярус 2"], "четвёртый — сверху на стопку");
+    eq(bx[0].addr, "А-1-1", "адрес нижнего");
+    eq(await p.evaluate(() => mapFrontView), true, "открылся вид спереди");
+    eq(await p.$$eval("#mapFront .mf-box", (a) => a.length), 4, "ящики на виде спереди");
+    // детали в ящик
+    await p.evaluate(() => { mapSel = mapLayout().boxes[1].id; mapRender(); });
+    await p.fill('#mapSide [data-k="item.part"][data-i="0"]', "333"); await p.press('#mapSide [data-k="item.part"][data-i="0"]', "Enter"); await p.waitForTimeout(100);
+    await p.fill('#mapSide [data-k="item.qty"][data-i="0"]', "12"); await p.press('#mapSide [data-k="item.qty"][data-i="0"]', "Enter"); await p.waitForTimeout(100);
+    const it = await p.evaluate(() => mapLayout().boxes[1].items);
+    eq([it.length, it[0].code, it[0].qty], [1, "333", 12], "деталь по коду и количество");
+    assert(it[0].name, "название подставилось со склада");
+    // перетащить третий ящик на второй — встаёт сверху
+    const c = await p.$eval(`#mapFront [data-box="${await p.evaluate(() => mapLayout().boxes[2].id)}"] rect`, (r) => { const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, h: b.height }; });
+    const t2 = await p.$eval(`#mapFront [data-box="${await p.evaluate(() => mapLayout().boxes[1].id)}"] rect`, (r) => { const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 4 }; });
+    await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(t2.x, t2.y, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(150);
+    bx = await B();
+    eq([bx[2].on, bx[2].addr], [true, "А-1-2 · ярус 2"], "отпустили на ящик — встал сверху");
+    // полка выше — стрелкой
+    await p.evaluate(() => { mapSel = mapLayout().boxes[0].id; mapRender(); }); await p.click("#mapPlan", { position: { x: 2, y: 300 } }).catch(() => {});
+    await p.evaluate(() => { mapSel = mapLayout().boxes[0].id; mapRender(); document.activeElement && document.activeElement.blur(); });
+    await p.keyboard.press("ArrowUp"); await p.waitForTimeout(100);
+    bx = await B();
+    eq([bx[0].addr, bx[3].addr], ["А-2-1", "А-2-1 · ярус 2"], "стопка уехала на полку выше целиком");
+    // удалить нижний — верхний опускается
+    await p.evaluate(() => { mapSel = mapLayout().boxes[0].id; mapBoxDelete(); }); await p.waitForTimeout(100);
+    bx = await B();
+    eq([bx.length, bx[2].on, bx[2].addr], [3, false, "А-2-1"], "удалили нижний — верхний встал на полку");
+    // не влезает по высоте — подсветка
+    await p.evaluate(() => { const L = mapLayout(); mapSel = L.boxes[1].id; mapBoxStack(); mapBoxStack(); });
+    eq(await p.evaluate(() => mapBoxProblems(mapLayout()).size > 0), true, "третий ярус не влезает — отмечен");
+    await p.waitForTimeout(1800);
+    const sv = s.kv("sklad_map_v1");
+    eq([sv.types.length, sv.layouts[0].boxes.length], [3, 5], "ящики на сервере");
+    await p.click('#viewMap [data-pane="3d"]'); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 });
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);

@@ -1912,6 +1912,7 @@ html body { overflow-x: clip; }
 .map-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px;
   height: calc(100vh - var(--sticky-bottom, 110px) - 70px); min-height: 640px; }
 .map-side { grid-column: 2; grid-row: 1 / span 2; }
+#viewMap.front-on .map-body { grid-template-rows: minmax(0, .65fr) minmax(0, 1.35fr); }   /* вид спереди — крупнее */
 .map-pane { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .map-pane-h { position: absolute; top: 8px; left: 10px; z-index: 1; font-size: 12px; font-weight: 600; color: var(--muted); pointer-events: none; }
 .map-plan { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -1939,6 +1940,36 @@ html body { overflow-x: clip; }
 .map-li b { min-width: 26px; }
 .map-li span { color: var(--muted); }
 .map-li:hover { border-color: var(--line-strong); }
+.map-tabs { position: absolute; top: 6px; left: 8px; z-index: 2; display: flex; gap: 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.map-tabs button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+.map-tabs button.on { background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--line-strong); }
+.map-3d[hidden], .map-front[hidden] { display: none !important; }
+.map-front { flex: 1; width: 100%; height: 100%; display: block; min-height: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.mf-empty, .mf-title { fill: var(--muted); font-size: 90px; font-weight: 600; }
+.mf-floor { stroke: var(--line-strong); stroke-width: 12; }
+.mf-zone { fill: transparent; cursor: pointer; }
+.mf-zone.on { fill: var(--accent-soft); opacity: .55; }
+.mf-beam { fill: #F2661C; }
+.mf-post { fill: #1F3F8F; }
+.mf-num { fill: var(--muted); font-size: 80px; font-weight: 700; }
+.mf-num.on { fill: var(--accent); }
+.mf-box { cursor: grab; touch-action: none; }
+.mf-box rect:first-child { stroke: rgba(0,0,0,.45); stroke-width: 8; }
+.mf-box .mf-lip { fill: rgba(0,0,0,.18); }
+.mf-box text { fill: #fff; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 6; }
+.mf-box.back { opacity: .45; }
+.mf-box.sel rect:first-child { stroke: var(--fg); stroke-width: 22; }
+.mf-box.bad rect:first-child { stroke: var(--danger); stroke-width: 18; stroke-dasharray: 40 24; }
+.map-type { display: grid; grid-template-columns: 30px minmax(0, 1fr) 52px 52px 52px 22px; gap: 4px; align-items: center; margin: 4px 0; }
+.map-type input { height: 30px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 5px; font: inherit; font-size: 13px; min-width: 0; }
+.map-type input[type="color"] { padding: 2px; width: 30px; }
+.map-x { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
+.map-x:hover { color: var(--danger); }
+.map-addbox i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.map-item { display: grid; grid-template-columns: minmax(0, 1fr) 60px 22px; gap: 4px; align-items: center; margin: 4px 0; }
+.map-item input { height: 32px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 6px; font: inherit; font-size: 13px; min-width: 0; }
+.map-item .map-1c { grid-column: 1 / -1; margin-top: -2px; }
+.map-hint a { color: var(--accent); }
 /* план: всё в миллиметрах, толщины линий — тоже */
 .mp-hall { fill: var(--surface); }
 .mp-cage { fill: var(--surface-2); }
@@ -1980,6 +2011,7 @@ html body { overflow-x: clip; }
   .map-side { overflow: visible; }
   .map-f input, .map-f select { height: 36px; font-size: 16px; width: 130px; }   /* 16px — без приближения в iOS */
   .map-f input[type="text"] { width: 160px; }
+  .map-item input, .map-type input { height: 36px; font-size: 16px; }
   .map-kbd { display: none; }
 }
 /* у hleb на телефоне ещё «Карта»: всё чуть уже, чтобы шапка поместилась */

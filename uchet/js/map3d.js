@@ -83,7 +83,7 @@ export function create(el, opts) {
     });
   }
 
-  function build(L, sel) {
+  function build(L, sel, boxes) {
     disposeAll(world); scene.remove(world);
     world = new THREE.Group(); scene.add(world); pickables = [];
     const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
@@ -183,6 +183,14 @@ export function create(el, opts) {
         });
         const deck = box(inW - bt * 2, 0.01, inD, deckMat, deckEdge); deck.position.set(0, top - 0.005, 0); g.add(deck);
       });
+      // ящики на полках: x — от левой стойки, y — от переднего края (перед стеллажа — +Z)
+      (boxes || []).filter((b) => b.rack === r.id).forEach((b) => {
+        const bw = b.w * S, bd = b.d * S, bh = b.h * S;
+        const m = box(bw - 0.004, bh - 0.004, bd - 0.004, new THREE.MeshLambertMaterial({ color: new THREE.Color(b.color) }), b.id === sel ? selLine : edge);
+        m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);
+        m.userData.id = b.id;
+        g.add(m);
+      });
       if (r.id === sel) {   // выбранный — рамка вокруг, цвета стеллажа не меняются
         const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w + 0.06, h + 0.06, d + 0.06)), selLine);
         frame.position.y = h / 2; g.add(frame);
@@ -231,11 +239,11 @@ export function create(el, opts) {
 
   resize();
   return {
-    update(L, sel) {
-      const key = JSON.stringify(L) + "|" + sel;
+    update(L, sel, boxes) {
+      const key = JSON.stringify(L) + "|" + sel + "|" + JSON.stringify(boxes || []);
       if (key === lastKey) return;
       lastKey = key;
-      build(L, sel);
+      build(L, sel, boxes);
       render();
     },
     render
