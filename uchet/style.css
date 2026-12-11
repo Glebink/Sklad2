@@ -1908,8 +1908,10 @@ html body { overflow-x: clip; }
 .map-sel { height: 36px; min-width: 220px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 8px; font: inherit; font-weight: 600; }
 .map-sp { flex: 1; }
 .map-status { min-width: 150px; text-align: right; color: var(--muted); font-size: 13px; }
-.map-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px; gap: 10px;
-  height: calc(100vh - var(--sticky-bottom, 110px) - 70px); min-height: 520px; }
+/* план сверху (помещение вытянутое — на всю ширину) над 3D, панель справа */
+.map-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px;
+  height: calc(100vh - var(--sticky-bottom, 110px) - 70px); min-height: 640px; }
+.map-side { grid-column: 2; grid-row: 1 / span 2; }
 .map-pane { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .map-pane-h { position: absolute; top: 8px; left: 10px; z-index: 1; font-size: 12px; font-weight: 600; color: var(--muted); pointer-events: none; }
 .map-plan { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -1947,6 +1949,10 @@ html body { overflow-x: clip; }
 .mp-mesh { fill: none; stroke: #7E858F; stroke-width: 60; stroke-dasharray: 40 25; }
 .mp-door { fill: none; stroke: #7E858F; stroke-width: 60; }
 .mp-door-arc { fill: none; stroke: #7E858F; stroke-width: 14; stroke-dasharray: 60 50; }
+.mp-gap { fill: var(--surface); stroke: none; }
+.mp-win { fill: none; stroke: var(--fg); stroke-width: 20; }
+.mp-hdoor { fill: none; stroke: var(--fg); stroke-width: 50; }
+.mp-hdoor-arc { fill: none; stroke: var(--fg); stroke-width: 14; stroke-dasharray: 60 50; opacity: .6; }
 .mp-label { fill: var(--muted); font-size: 300px; opacity: .55; pointer-events: none; }
 .mp-item { cursor: grab; }
 .mp-item rect { fill: var(--surface); stroke: var(--fg); stroke-width: 30; }
@@ -1967,7 +1973,7 @@ html body { overflow-x: clip; }
   .map-sp { display: none; }
   .map-status { flex: 1; min-width: 0; text-align: right; }
   .map-body { display: flex; flex-direction: column; height: auto; min-height: 0; }
-  .map-pane:first-child { aspect-ratio: 1 / 1; }
+  .map-pane:first-child { aspect-ratio: var(--map-ar, 1); min-height: 200px; }
   .map-pane:nth-child(2) { height: 62vh; }
   .map-plan { touch-action: pan-y; }      /* палец по пустому месту — листает страницу, по стеллажу — тащит его */
   .mp-item { touch-action: none; }

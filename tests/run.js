@@ -1027,14 +1027,17 @@ const tests = {
     await p.fill('#mapSide [data-k="w"]', "1200"); await p.press('#mapSide [data-k="w"]', "Enter");
     await p.fill('#mapSide [data-k="shelfN"]', "4"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await p.waitForTimeout(100);
     l = await L(); eq([l.racks[0].w, l.racks[0].shelves.length, l.racks[0].shelves[3]], [1200, 4, 2000], "ширина и полки из панели");
-    await p.click("#mapAddPalletBtn"); await p.waitForTimeout(100);
-    l = await L(); const pal = l.pallets[0];
-    eq(pal.name, "П1", "паллета");
-    assert(pal.x >= l.cage.w || pal.y >= l.cage.d, "паллета — снаружи сетки");
+    eq([l.pallets.length, l.pallets[0].w, l.pallets[0].d, l.hall.w], [2, 1200, 1200, 24000], "по умолчанию — 2 паллеты 1,2×1,2, помещение 24 м");
+    eq([l.hall.win.w, l.hall.door.w], [2800, 800], "окно и дверь во внутренний склад");
+    eq(await p.$$eval("#mapPlan .mp-win, #mapPlan .mp-hdoor-arc", (a) => a.length), 2, "на плане — окно и дверь");
+    await p.click("#mapAddHalfBtn"); await p.waitForTimeout(100);
+    l = await L(); const pal = l.pallets[2];
+    eq([pal.name, pal.w, pal.d], ["П3", 600, 600], "половинка 0,6×0,6");
+    assert(pal.x >= l.cage.w + 1000, "паллета — перед сеткой, с проходом у калитки: " + pal.x);
     await p.click("#mapPlan", { position: { x: 5, y: 5 } }); await p.keyboard.press("Control+z"); await p.waitForTimeout(100);
-    eq((await L()).pallets.length, 0, "Ctrl+Z отменяет");
+    eq((await L()).pallets.length, 2, "Ctrl+Z отменяет");
     await p.keyboard.press("Control+y"); await p.waitForTimeout(100);
-    eq((await L()).pallets.length, 1, "Ctrl+Y возвращает");
+    eq((await L()).pallets.length, 3, "Ctrl+Y возвращает");
     // дверь справа: на плане проём и дуга
     await p.selectOption('#mapSide [data-k="door.side"]', "e"); await p.waitForTimeout(100);
     eq((await L()).cage.door.side, "e", "дверь справа");
@@ -1042,7 +1045,7 @@ const tests = {
     // сохранение на сервер
     await p.waitForTimeout(1800);
     const sv = s.kv("sklad_map_v1"); assert(sv, "карта на сервере");
-    eq([sv.layouts[0].racks.length, sv.layouts[0].pallets.length], [2, 1], "на сервере — 2 стеллажа и паллета");
+    eq([sv.layouts[0].racks.length, sv.layouts[0].pallets.length], [2, 3], "на сервере — 2 стеллажа и 3 паллеты");
     // черновик: копия, правки не трогают текущую
     await p.click("#mapNewDraftBtn"); await p.waitForTimeout(100);
     eq(await p.evaluate(() => [mapData.layouts.length, mapViewId !== mapData.cur]), [2, true], "черновик создан и открыт");

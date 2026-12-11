@@ -31,12 +31,22 @@ function mapEvenShelves(h, n) {
   for (let i = 0; i < n; i++) out.push(Math.round((100 + i * (h - 100) / (n - 1)) / 10) * 10);
   return out;
 }
+// Верхняя стена помещения: окно во внутренний склад и справа от него дверь туда (800, открывается в помещение,
+// петли справа — зеркально калитке склада деталей). Перед сеткой — место под паллеты 1,2×1,2 (и половинки 0,6×0,6).
+function mapHallDefaults(H) {
+  H.win = H.win || { off: 6200, w: 2800 };
+  H.door = H.door || { off: 9200, w: 800 };
+  return H;
+}
+function mapDefaultPallets() {
+  return [{ id: mapUid(), name: "П1", x: 8000, y: 2400, rot: 0, w: 1200, d: 1200 }, { id: mapUid(), name: "П2", x: 8000, y: 5400, rot: 0, w: 1200, d: 1200 }];
+}
 function mapNewLayout(name) {
   return {
     id: mapUid(), name: name || "Основная",
-    hall: { w: 12000, d: 10000 },
+    hall: mapHallDefaults({ w: 24000, d: 10000 }),
     cage: { w: 7000, d: 7000, h: 2500, door: { side: "e", off: 3100, w: 800 } },   // калитка посередине правой сетки
-    racks: [], pallets: []
+    racks: [], pallets: mapDefaultPallets()
   };
 }
 function mapNormalize(d) {
@@ -52,6 +62,12 @@ function mapNormalize(d) {
     if (!dd || (dd.side === "s" && dd.off === 500 && dd.w === 900) || (dd.side === "e" && dd.off === L.cage.d - 1300 && dd.w === 800))
       L.cage.door = { side: "e", off: Math.max(0, Math.round((L.cage.d - 800) / 2)), w: 800 };
     L.racks = L.racks || []; L.pallets = L.pallets || [];
+    // прежнее помещение по умолчанию (12 м, без окна) — шире на 10 паллет (12 м), окно и дверь во внутренний склад
+    if (!L.hall.win) {
+      if (L.hall.w === 12000) L.hall.w = 24000;
+      if (!L.pallets.length) L.pallets = mapDefaultPallets();
+    }
+    mapHallDefaults(L.hall);
   });
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
   return d;
@@ -186,7 +202,9 @@ function mapNextPalletName(L) {
 function mapFreeSpot(kind, o, L) {
   const f = mapFoot(o), b = mapBounds(kind, L), others = mapItems(L).filter((x) => x.o !== o).map((x) => mapRectOf(x.o));
   if (kind === "pallet") others.push({ x: 0, y: 0, w: L.cage.w + 200, d: L.cage.d + 200 });
-  for (let y = 0; y + f.d <= b.d; y += 100) for (let x = 0; x + f.w <= b.w; x += 100) {
+  // паллеты — сначала перед сеткой, оставив проход ~1 м у калитки
+  const starts = kind === "pallet" ? [L.cage.w + 1000, 0] : [0];
+  for (const x0 of starts) for (let x = x0; x + f.w <= b.w; x += 100) for (let y = 0; y + f.d <= b.d; y += 100) {
     const r = { x, y, w: f.w, d: f.d };
     if (!others.some((q) => mapOverlap(r, q))) { o.x = x; o.y = y; return; }
   }
@@ -200,10 +218,11 @@ function mapAddRack() {
     mapFreeSpot("rack", r, L); L.racks.push(r); mapSel = r.id;
   });
 }
-function mapAddPallet() {
+function mapAddPallet(size) {
+  size = size || 1200;
   mapEdit(() => {
     const L = mapLayout();
-    const p = { id: mapUid(), name: mapNextPalletName(L), x: 0, y: 0, rot: 0, w: 1200, d: 800 };
+    const p = { id: mapUid(), name: mapNextPalletName(L), x: 0, y: 0, rot: 0, w: size, d: size };
     mapFreeSpot("pallet", p, L); L.pallets.push(p); mapSel = p.id;
   });
 }
@@ -314,10 +333,15 @@ function mapDoorGeom(L) {
   // снаружи снизу смотрим вверх: левая рука — к левой стене
   return { a: [off, c.d], b: [off + w, c.d], hinge: [off, c.d], free: [off + w, c.d], open: [off, c.d + w] };
 }
+function mapWallSpan(H, o) {
+  const w = Math.min(o.w, H.w), x0 = mapClamp(o.off, 0, H.w - w);
+  return { x0, x1: x0 + w };
+}
 function mapRenderPlan(L) {
   const svg = document.getElementById("mapPlan");
   const H = L.hall, C = L.cage, pad = 400;
   svg.setAttribute("viewBox", `${-pad} ${-pad} ${H.w + pad * 2} ${H.d + pad * 2}`);
+  document.getElementById("viewMap").style.setProperty("--map-ar", ((H.w + pad * 2) / (H.d + pad * 2)).toFixed(3));   // на телефоне — высота плана по форме помещения
   const out = [];
   // помещение и сетка 0,5 / 1 м
   out.push(`<rect class="mp-hall" x="0" y="0" width="${H.w}" height="${H.d}"/>`);
@@ -335,6 +359,14 @@ function mapRenderPlan(L) {
   for (let y = 1000; y <= H.d; y += 1000) out.push(`<text class="mp-axis" x="${-120}" y="${y + 60}" text-anchor="end">${y / 1000}</text>`);
   // стены помещения
   out.push(`<rect class="mp-wall" x="-60" y="-60" width="${H.w + 120}" height="${H.d + 120}"/>`);
+  // окно (проём в стене + две тонкие линии) и дверь во внутренний склад: петли справа, открывается в помещение
+  const Wn = mapWallSpan(H, H.win), Dr = mapWallSpan(H, H.door);
+  out.push(`<rect class="mp-gap" x="${Wn.x0}" y="-130" width="${Wn.x1 - Wn.x0}" height="140"/>`);
+  out.push(`<path class="mp-win" d="M${Wn.x0} -100H${Wn.x1}M${Wn.x0} -20H${Wn.x1}M${Wn.x0} -130V10M${Wn.x1} -130V10"/>`);
+  out.push(`<text class="mp-label" x="${(Wn.x0 + Wn.x1) / 2}" y="420" text-anchor="middle">окно</text>`);
+  out.push(`<rect class="mp-gap" x="${Dr.x0}" y="-130" width="${Dr.x1 - Dr.x0}" height="140"/>`);
+  out.push(`<path class="mp-hdoor" d="M${Dr.x1} 0L${Dr.x1} ${Dr.x1 - Dr.x0}"/>`);
+  out.push(`<path class="mp-hdoor-arc" d="M${Dr.x0} 0A${Dr.x1 - Dr.x0} ${Dr.x1 - Dr.x0} 0 0 0 ${Dr.x1} ${Dr.x1 - Dr.x0}"/>`);
   // сетка склада деталей (справа и снизу) с проёмом двери
   const D = mapDoorGeom(L);
   if (C.door.side === "s") {
@@ -381,6 +413,11 @@ function mapRenderSide(L) {
     h += `<div class="map-hint">Петли слева (если смотреть снаружи), открывается наружу.</div>`;
     h += `<div class="map-h">Помещение</div>`;
     h += mapField("Ширина, мм", "hall.w", L.hall.w) + mapField("Глубина, мм", "hall.d", L.hall.d);
+    h += `<div class="map-h">Окно во внутренний склад <span class="map-sub">в верхней стене</span></div>`;
+    h += mapField("От левой стены, мм", "win.off", L.hall.win.off) + mapField("Ширина, мм", "win.w", L.hall.win.w);
+    h += `<div class="map-h">Дверь во внутренний склад</div>`;
+    h += mapField("От левой стены, мм", "hdoor.off", L.hall.door.off) + mapField("Ширина, мм", "hdoor.w", L.hall.door.w);
+    h += `<div class="map-hint">Открывается в помещение, петли справа.</div>`;
     h += `<div class="map-h">Стеллажи и паллеты</div>`;
     const items = mapItems(L);
     h += items.length ? `<div class="map-list">${items.map(({ kind, o }) => {
@@ -431,6 +468,10 @@ function mapApplyField(el) {
       if (k === "door.w") C.door.w = mapClamp(v, 400, 5000);
       if (k === "hall.w") L.hall.w = mapClamp(mapSnap(v), 1000, 100000);
       if (k === "hall.d") L.hall.d = mapClamp(mapSnap(v), 1000, 100000);
+      if (k === "win.off") L.hall.win.off = mapClamp(v, 0, 100000);
+      if (k === "win.w") L.hall.win.w = mapClamp(v, 200, 20000);
+      if (k === "hdoor.off") L.hall.door.off = mapClamp(v, 0, 100000);
+      if (k === "hdoor.w") L.hall.door.w = mapClamp(v, 400, 5000);
       L.hall.w = Math.max(L.hall.w, C.w); L.hall.d = Math.max(L.hall.d, C.d);
       L.racks.forEach((r) => mapFit("rack", r, L)); L.pallets.forEach((p) => mapFit("pallet", p, L));
       return;
@@ -517,7 +558,8 @@ function mapEnsure3d() {
   document.getElementById("mapLayoutSel").addEventListener("change", (e) => { mapViewId = e.target.value; mapSel = null; mapRender(); });
   const on = (id, fn) => document.getElementById(id).addEventListener("click", fn);
   on("mapAddRackBtn", mapAddRack);
-  on("mapAddPalletBtn", mapAddPallet);
+  on("mapAddPalletBtn", () => mapAddPallet(1200));
+  on("mapAddHalfBtn", () => mapAddPallet(600));
   on("mapNewDraftBtn", mapNewDraft);
   on("mapRenameBtn", mapRenameLayout);
   on("mapMakeCurBtn", mapMakeCurrent);

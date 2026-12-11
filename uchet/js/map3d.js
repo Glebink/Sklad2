@@ -110,7 +110,32 @@ export function create(el, opts) {
     world.add(grid);
     // стены помещения: две у склада деталей — во всю высоту сетки, остальное — низкий бортик-контур
     const wallH = C.h * S, t = 0.1;
-    const w1 = box(H.w * S, wallH, t, wallMat, edge); w1.position.set(H.w * S / 2, wallH / 2, -t / 2); world.add(w1);
+    // верхняя стена — кусками: окно (низ 0,9 м, верх 2,0 м) и дверь во внутренний склад (высота 2,0 м)
+    const seg = (x0, x1, y0, y1) => {
+      if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3) return;
+      const b = box(x1 - x0, y1 - y0, t, wallMat, edge); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, -t / 2); world.add(b);
+    };
+    const span = (o) => { const w = Math.min(o.w, H.w) * S, x0 = Math.max(0, Math.min(o.off * S, H.w * S - w)); return [x0, x0 + w]; };
+    const win = span(H.win || { off: 0, w: 0 }), hd = span(H.door || { off: 0, w: 0 });
+    const holes = [[win[0], win[1], 0.9, 2.0], [hd[0], hd[1], 0, 2.0]].filter((h) => h[1] > h[0]).sort((p, q) => p[0] - q[0]);
+    let cx = 0;
+    holes.forEach(([x0, x1, y0, y1]) => {
+      seg(cx, Math.max(cx, x0), 0, wallH);
+      seg(x0, x1, 0, Math.min(y0, wallH)); seg(x0, x1, Math.min(y1, wallH), wallH);
+      cx = Math.max(cx, x1);
+    });
+    seg(cx, H.w * S, 0, wallH);
+    if (win[1] > win[0]) {   // стекло
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(win[1] - win[0], Math.min(2.0, wallH) - 0.9),
+        new THREE.MeshLambertMaterial({ color: dark ? 0x9fb0c4 : 0xcdd8e4, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+      glass.position.set((win[0] + win[1]) / 2, (0.9 + Math.min(2.0, wallH)) / 2, -t / 2); world.add(glass);
+    }
+    if (hd[1] > hd[0]) {     // дверь: петли справа, открыта в помещение на 60°
+      const dl = hd[1] - hd[0], leaf = box(dl, Math.min(2.0, wallH), 0.04, new THREE.MeshLambertMaterial({ color: dark ? 0x8a919c : 0xb9bec6 }), edge);
+      leaf.position.set(-dl / 2, Math.min(2.0, wallH) / 2, 0);
+      const pivot = new THREE.Group(); pivot.add(leaf);
+      pivot.position.set(hd[1], 0, 0.02); pivot.rotation.y = Math.PI / 3; world.add(pivot);
+    }
     const w2 = box(t, wallH, H.d * S, wallMat, edge); w2.position.set(-t / 2, wallH / 2, H.d * S / 2); world.add(w2);
     const outline = new THREE.BufferGeometry();
     outline.setAttribute("position", new THREE.Float32BufferAttribute([H.w * S, 0.01, 0, H.w * S, 0.01, H.d * S, H.w * S, 0.01, H.d * S, 0, 0.01, H.d * S], 3));
