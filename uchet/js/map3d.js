@@ -29,7 +29,7 @@ function box(w, h, d, mat, edgeMat) {
   if (edgeMat) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
   return m;
 }
-// Сетка-ограждение: прутья 150 мм по вертикали и 300 мм по горизонтали; рамка и стойки (через ~1,5 м) — зелёные трубы 30 мм
+// Сетка-ограждение: прутья 150 мм по вертикали и 300 мм по горизонтали; рамка и стойки (через ~1,5 м) — серые трубы 30 мм
 function meshPanel(len, h, M) {
   const g = new THREE.Group(), pts = [], t = 0.03;
   for (let x = 0; x <= len + 1e-6; x += 0.15) pts.push(x, 0, 0, x, h, 0);
@@ -94,8 +94,8 @@ export function create(el, opts) {
     const wallMat = new THREE.MeshLambertMaterial({ color: dark ? 0x495265 : 0xc9ced8, transparent: true, opacity: 0.55 });
     const edge = new THREE.LineBasicMaterial({ color: dark ? 0x9aa3b5 : 0x5b6372 });
     const M = {
-      line: new THREE.LineBasicMaterial({ color: dark ? 0x5fc076 : 0x2E9E4F, transparent: true, opacity: 0.5 }),
-      tube: new THREE.MeshLambertMaterial({ color: dark ? 0x3DB866 : 0x2E8B3E })
+      line: new THREE.LineBasicMaterial({ color: dark ? 0xA7AEB8 : 0x7E858F, transparent: true, opacity: 0.55 }),
+      tube: new THREE.MeshLambertMaterial({ color: dark ? 0xB4BAC2 : 0x9AA1AA })   // оцинковка, серая
     };
     const rackSelMat = new THREE.MeshLambertMaterial({ color: dark ? 0x9db2e6 : 0x6f86bd });
     const palMat = new THREE.MeshLambertMaterial({ color: dark ? 0x6e6657 : 0xcfc5b2 });

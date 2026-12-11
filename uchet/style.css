@@ -1944,9 +1944,9 @@ html body { overflow-x: clip; }
 .mp-grid-m { stroke: var(--line-strong); stroke-width: 12; }
 .mp-axis { fill: var(--muted); font-size: 260px; font-family: var(--mono); }
 .mp-wall { fill: none; stroke: var(--fg); stroke-width: 120; }
-.mp-mesh { fill: none; stroke: #2E8B3E; stroke-width: 60; stroke-dasharray: 40 25; }
-.mp-door { fill: none; stroke: #2E8B3E; stroke-width: 60; }
-.mp-door-arc { fill: none; stroke: #2E8B3E; stroke-width: 14; stroke-dasharray: 60 50; }
+.mp-mesh { fill: none; stroke: #7E858F; stroke-width: 60; stroke-dasharray: 40 25; }
+.mp-door { fill: none; stroke: #7E858F; stroke-width: 60; }
+.mp-door-arc { fill: none; stroke: #7E858F; stroke-width: 14; stroke-dasharray: 60 50; }
 .mp-label { fill: var(--muted); font-size: 300px; opacity: .55; pointer-events: none; }
 .mp-item { cursor: grab; }
 .mp-item rect { fill: var(--surface); stroke: var(--fg); stroke-width: 30; }
@@ -1955,7 +1955,7 @@ html body { overflow-x: clip; }
 .mp-item.sel rect:first-child { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 50; }
 .mp-item.bad rect:first-child { stroke: var(--danger); stroke-dasharray: 80 50; }
 .mp-name { fill: var(--fg); font-weight: 700; pointer-events: none; }
-@media (prefers-color-scheme: dark) { .mp-mesh, .mp-door, .mp-door-arc { stroke: #3DB866; } }
+@media (prefers-color-scheme: dark) { .mp-mesh, .mp-door, .mp-door-arc { stroke: #A7AEB8; } }
 /* на телефоне вкладка — значком; раскладка — столбиком: план, 3D, панель */
 @media (max-width: 899px) {
   #tabMapBtn { width: 40px; padding: 0; }
