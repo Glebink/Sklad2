@@ -322,6 +322,7 @@ function mapRender() {
   mapRenderPlan(L);
   mapRenderSide(L);
   mapRenderFront(L);
+  mapRenderPad(L);
   mapSetStatus(mapStatusText || (mapDirty ? "Не сохранено…" : "Сохранено"));
   if (map3d) map3d.update(L, mapSel, mapBoxes3d(L));
 }
@@ -896,6 +897,33 @@ function mapBoxSideHtml(L, b) {
   return h;
 }
 
+/* ---------- стрелки (для телефона; на ПК — те же клавиши) ---------- */
+let mapPadBig = false;                    // шаг: 5 см или 50 см (у ящика — 1 и 10 см)
+function mapRenderPad(L) {
+  const pad = document.getElementById("mapPad"); if (!pad) return;
+  const hit = mapFind(mapSel), b = mapSelBox();
+  pad.hidden = !hit && !b;
+  document.getElementById("viewMap").classList.toggle("pad-on", !pad.hidden);
+  if (pad.hidden) return;
+  document.getElementById("mapPadName").textContent = b ? "Ящик " + mapBoxAddr(L, b) + " · ▲▼ — полка" : (hit.kind === "rack" ? "Стеллаж " : "Паллета ") + hit.o.name;
+  document.getElementById("mapPadStep").textContent = b ? (mapPadBig ? "10 см" : "1 см") : (mapPadBig ? "50 см" : "5 см");
+}
+function mapPadPress(mv) {
+  if (mv === "step") { mapPadBig = !mapPadBig; mapRenderPad(mapLayout()); return; }
+  if (mv === "done") { mapSel = null; mapRender(); return; }
+  if (mv === "rot") { mapRotate(); return; }
+  const st = mapPadBig ? 500 : MAP_GRID;
+  const d = { l: [-st, 0], r: [st, 0], u: [0, -st], d: [0, st] }[mv];
+  if (d) mapMoveBy(d[0], d[1]);
+}
+function mapToggle(cls, btnId, on) {
+  const v = document.getElementById("viewMap");
+  on = on === undefined ? !v.classList.contains(cls) : on;
+  v.classList.toggle(cls, on);
+  document.getElementById(btnId).setAttribute("aria-expanded", on ? "true" : "false");
+  return on;
+}
+
 /* ---------- 3D (лениво: three.js ~700 КБ грузится только при открытии карты) ---------- */
 function mapEnsure3d() {
   if (map3d || map3dLoading) return map3dLoading;
@@ -938,6 +966,11 @@ function mapEnsure3d() {
   on("mapRenameBtn", mapRenameLayout);
   on("mapMakeCurBtn", mapMakeCurrent);
   on("mapDelLayoutBtn", mapDeleteLayout);
+  on("mapMenuBtn", () => mapToggle("menu-open", "mapMenuBtn"));
+  on("mapPlanBtn", () => { if (mapToggle("plan-open", "mapPlanBtn")) mapRender(); });
+  // на телефоне меню закрывается после действия
+  document.getElementById("mapActions").addEventListener("click", (e) => { if (e.target.closest("button")) mapToggle("menu-open", "mapMenuBtn", false); });
+  document.getElementById("mapPad").addEventListener("click", (e) => { const b = e.target.closest("[data-mv]"); if (b) mapPadPress(b.dataset.mv); });
   on("mapUndoBtn", () => mapUndoRedo(true));
   on("mapRedoBtn", () => mapUndoRedo(false));
   const side = document.getElementById("mapSide");

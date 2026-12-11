@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612112032">
-<link rel="stylesheet" href="../auth.css?v=2612112032">
+<link rel="stylesheet" href="style.css?v=2612112139">
+<link rel="stylesheet" href="../auth.css?v=2612112139">
 </head>
 <body>
 
@@ -291,17 +291,35 @@
 <div class="view" id="viewMap">
   <div class="map-bar">
     <select id="mapLayoutSel" class="map-sel" title="Расстановка"></select>
-    <button type="button" class="util" id="mapNewDraftBtn" title="Копия этой расстановки — черновик">+ Черновик</button>
-    <button type="button" class="util" id="mapRenameBtn">Переименовать</button>
-    <button type="button" class="util" id="mapMakeCurBtn">Сделать текущей</button>
-    <button type="button" class="util" id="mapDelLayoutBtn">Удалить черновик</button>
-    <span class="map-sp"></span>
-    <button type="button" class="util" id="mapUndoBtn" title="Отменить (Ctrl+Z)">↶</button>
-    <button type="button" class="util" id="mapRedoBtn" title="Повторить (Ctrl+Y)">↷</button>
-    <button type="button" class="util" id="mapAddRackBtn">+ Стеллаж</button>
-    <button type="button" class="util" id="mapAddPalletBtn" title="Паллета 1,2 × 1,2 м">+ Паллета</button>
-    <button type="button" class="util" id="mapAddHalfBtn" title="Половинка 0,6 × 0,6 м">+ Паллета 0,6</button>
+    <!-- на телефоне: кнопки ниже — в раскрывающемся «Действия», план сверху — по кнопке «План» -->
+    <button type="button" class="util map-mob" id="mapMenuBtn" aria-expanded="false">Действия ▾</button>
+    <button type="button" class="util map-mob" id="mapPlanBtn" aria-expanded="false">План сверху</button>
+    <div class="map-actions" id="mapActions">
+      <button type="button" class="util" id="mapNewDraftBtn" title="Копия этой расстановки — черновик">+ Черновик</button>
+      <button type="button" class="util" id="mapRenameBtn">Переименовать</button>
+      <button type="button" class="util" id="mapMakeCurBtn">Сделать текущей</button>
+      <button type="button" class="util" id="mapDelLayoutBtn">Удалить черновик</button>
+      <span class="map-sp"></span>
+      <button type="button" class="util" id="mapUndoBtn" title="Отменить (Ctrl+Z)">↶</button>
+      <button type="button" class="util" id="mapRedoBtn" title="Повторить (Ctrl+Y)">↷</button>
+      <button type="button" class="util" id="mapAddRackBtn">+ Стеллаж</button>
+      <button type="button" class="util" id="mapAddPalletBtn" title="Паллета 1,2 × 1,2 м">+ Паллета</button>
+      <button type="button" class="util" id="mapAddHalfBtn" title="Половинка 0,6 × 0,6 м">+ Паллета 0,6</button>
+    </div>
     <span class="map-status" id="mapStatus"></span>
+  </div>
+  <!-- стрелки для выбранного стеллажа/паллеты/ящика (на телефоне — внизу экрана) -->
+  <div class="map-pad" id="mapPad" hidden>
+    <div class="map-pad-name" id="mapPadName"></div>
+    <div class="map-pad-row">
+      <button type="button" data-mv="l" aria-label="Влево">◀</button>
+      <button type="button" data-mv="u" aria-label="Вверх">▲</button>
+      <button type="button" data-mv="d" aria-label="Вниз">▼</button>
+      <button type="button" data-mv="r" aria-label="Вправо">▶</button>
+      <button type="button" data-mv="rot" aria-label="Повернуть">↻</button>
+      <button type="button" data-mv="step" class="map-pad-step" id="mapPadStep">5 см</button>
+      <button type="button" data-mv="done" aria-label="Готово">✓</button>
+    </div>
   </div>
   <div class="map-body">
     <div class="map-pane"><div class="map-pane-h">План сверху</div><svg id="mapPlan" class="map-plan" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
@@ -807,23 +825,23 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612112032"></script>
+<script src="../auth.js?v=2612112139"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612112032"></script>
-<script src="js/search.js?v=2612112032"></script>
-<script src="js/consumption.js?v=2612112032"></script>
-<script src="js/tickets.js?v=2612112032"></script>
-<script src="js/warehouse.js?v=2612112032"></script>
-<script src="js/tabs.js?v=2612112032"></script>
-<script src="js/stock-import.js?v=2612112032"></script>
-<script src="js/onec.js?v=2612112032"></script>
-<script src="js/ui.js?v=2612112032"></script>
-<script src="js/sync.js?v=2612112032"></script>
-<script src="js/inventory.js?v=2612112032"></script>
-<script src="js/orders.js?v=2612112032"></script>
-<script src="js/map.js?v=2612112032"></script>
-<script src="js/accounts.js?v=2612112032"></script>
-<script src="js/start.js?v=2612112032"></script>
+<script src="js/core.js?v=2612112139"></script>
+<script src="js/search.js?v=2612112139"></script>
+<script src="js/consumption.js?v=2612112139"></script>
+<script src="js/tickets.js?v=2612112139"></script>
+<script src="js/warehouse.js?v=2612112139"></script>
+<script src="js/tabs.js?v=2612112139"></script>
+<script src="js/stock-import.js?v=2612112139"></script>
+<script src="js/onec.js?v=2612112139"></script>
+<script src="js/ui.js?v=2612112139"></script>
+<script src="js/sync.js?v=2612112139"></script>
+<script src="js/inventory.js?v=2612112139"></script>
+<script src="js/orders.js?v=2612112139"></script>
+<script src="js/map.js?v=2612112139"></script>
+<script src="js/accounts.js?v=2612112139"></script>
+<script src="js/start.js?v=2612112139"></script>
 
 </body>
 </html>

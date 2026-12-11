@@ -1069,8 +1069,24 @@ const tests = {
     eq(await r.evaluate(() => [currentTab, mapLayout().racks.length]), ["map", 1], "карта открылась на телефоне");
     eq(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "без прокрутки вбок");
     eq(await r.$eval("#mapPlan .mp-item", (g) => getComputedStyle(g).touchAction), "none", "стеллаж тащится пальцем");
+    eq(await r.isVisible("#mapAddRackBtn"), false, "кнопки — в «Действия»");
+    eq(await r.isVisible("#mapPlan"), false, "план — по кнопке");
+    await r.tap("#mapPlanBtn"); await r.waitForTimeout(100);
+    eq(await r.isVisible("#mapPlan"), true, "«План сверху» открывает план");
+    await r.tap("#mapMenuBtn"); await r.waitForTimeout(100);
     await r.tap("#mapAddRackBtn"); await r.waitForTimeout(100);
     eq(await r.evaluate(() => mapLayout().racks.length), 2, "добавление с телефона");
+    eq(await r.isVisible("#mapAddRackBtn"), false, "меню закрылось после действия");
+    // стрелки для выбранного стеллажа
+    eq(await r.isVisible("#mapPad"), true, "стрелки появились");
+    const x0 = await r.evaluate(() => mapFind(mapSel).o.x);
+    await r.tap('#mapPad [data-mv="r"]'); await r.waitForTimeout(80);
+    await r.tap('#mapPad [data-mv="step"]'); await r.tap('#mapPad [data-mv="r"]'); await r.waitForTimeout(80);
+    eq(await r.evaluate(() => mapFind(mapSel).o.x) - x0, 550, "▶ на 5 см, потом на 50 см");
+    await r.tap('#mapPad [data-mv="rot"]'); await r.waitForTimeout(80);
+    eq(await r.evaluate(() => mapFind(mapSel).o.rot), 90, "↻ поворот");
+    await r.tap('#mapPad [data-mv="done"]'); await r.waitForTimeout(80);
+    eq(await r.isVisible("#mapPad"), false, "✓ — стрелки убрались");
     eq(d.errors.concat(d2.errors, m.errors), [], "ошибки страницы"); await d.close(); await d2.close(); await m.close();
   },
 

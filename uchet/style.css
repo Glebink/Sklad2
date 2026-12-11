@@ -2015,6 +2015,29 @@ html body { overflow-x: clip; }
   .map-item input, .map-type input { height: 36px; font-size: 16px; }
   .map-kbd { display: none; }
 }
+/* карта: кнопки «Действия», «План сверху» и стрелки — только на телефоне; на ПК кнопки строкой */
+.map-actions { display: contents; }
+.map-mob { display: none; }
+.map-pad { display: none; }
+@media (max-width: 899px) {
+  .map-mob { display: inline-flex; margin: 0; }
+  #viewMap.menu-open #mapMenuBtn, #viewMap.plan-open #mapPlanBtn { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+  .map-actions { display: none; }
+  #viewMap.menu-open .map-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1 1 100%; }
+  #viewMap.menu-open .map-actions .util { width: 100%; margin: 0; height: 40px; }
+  #viewMap.menu-open .map-actions .util[hidden] { display: none; }
+  .map-body > .map-pane:first-child { display: none; }
+  #viewMap.plan-open .map-body > .map-pane:first-child { display: flex; }
+  /* стрелки — внизу экрана, пока что-то выбрано */
+  .map-pad:not([hidden]) { display: block; position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 150;
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; padding: 6px 8px 8px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  .map-pad-name { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-pad-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .map-pad-row button { height: 48px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); color: var(--fg); font: inherit; font-size: 18px; font-weight: 700; touch-action: manipulation; }
+  .map-pad-row button:active { background: var(--accent-soft); }
+  .map-pad-row .map-pad-step { font-size: 12px; }
+  #viewMap.pad-on { padding-bottom: 110px; }
+}
 /* у hleb на телефоне ещё «Карта»: всё чуть уже, чтобы шапка поместилась */
 @media (max-width: 430px) {
   .topbar:has(#tabMapBtn:not([hidden])) .brand-btn { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
