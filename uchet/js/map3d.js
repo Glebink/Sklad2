@@ -1,0 +1,196 @@
+/* Учёт потребления — «Карта»: 3D-вид склада (three.js, модуль; грузится из map.js при первом открытии).
+   Единицы на сцене — метры; в данных — миллиметры. План: x → X, y → Z, высота → Y.
+   Рисуем только по запросу (после правки, поворота камеры, смены размера), без постоянного цикла. */
+import * as THREE from "../../lib/three/three.module.min.js";
+import { OrbitControls } from "../../lib/three/OrbitControls.js";
+
+const S = 0.001;
+const css = (name, def) => (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || def;
+
+function label(text, dark) {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 128;
+  const g = c.getContext("2d");
+  g.font = "600 72px 'IBM Plex Sans', system-ui, sans-serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.lineWidth = 10; g.strokeStyle = dark ? "rgba(0,0,0,.75)" : "rgba(255,255,255,.9)";
+  g.strokeText(text, 128, 66);
+  g.fillStyle = dark ? "#E8EBF1" : "#161A22";
+  g.fillText(text, 128, 66);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  sp.scale.set(0.9, 0.45, 1);
+  return sp;
+}
+function box(w, h, d, mat, edgeMat) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(geo, mat);
+  if (edgeMat) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+  return m;
+}
+// Сетка-ограждение: прутья 150 мм по вертикали и 300 мм по горизонтали + рамка
+function meshPanel(len, h, matLine, matFrame) {
+  const g = new THREE.Group(), pts = [];
+  for (let x = 0; x <= len + 1e-6; x += 0.15) pts.push(x, 0, 0, x, h, 0);
+  for (let y = 0; y <= h + 1e-6; y += 0.3) pts.push(0, y, 0, len, y, 0);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  g.add(new THREE.LineSegments(geo, matLine));
+  const fr = new THREE.BufferGeometry();
+  fr.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, h, 0, 0, h, 0, len, h, 0, len, h, 0, len, 0, 0, len, 0, 0, 0, 0, 0], 3));
+  g.add(new THREE.LineSegments(fr, matFrame));
+  return g;
+}
+
+export function create(el, opts) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  el.innerHTML = "";
+  el.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.maxPolarAngle = Math.PI / 2 - 0.02;
+  controls.minDistance = 1; controls.maxDistance = 60;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+  sun.position.set(-6, 12, 8);
+  scene.add(sun);
+  let world = new THREE.Group();
+  scene.add(world);
+  let pickables = [], lastKey = "", framed = false;
+
+  const render = () => renderer.render(scene, camera);
+  controls.addEventListener("change", render);
+  function resize() {
+    const w = el.clientWidth || 1, h = el.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    renderer.domElement.style.width = "100%"; renderer.domElement.style.height = "100%";
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    render();
+  }
+  new ResizeObserver(resize).observe(el);
+
+  function disposeAll(obj) {
+    obj.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+    });
+  }
+
+  function build(L, sel) {
+    disposeAll(world); scene.remove(world);
+    world = new THREE.Group(); scene.add(world); pickables = [];
+    const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+    scene.background = new THREE.Color(css("--surface-2", "#F7F8FA"));
+    const H = L.hall, C = L.cage;
+    const floorMat = new THREE.MeshLambertMaterial({ color: dark ? 0x2a303b : 0xe9ebef });
+    const cageFloorMat = new THREE.MeshLambertMaterial({ color: dark ? 0x313846 : 0xdfe2e8 });
+    const wallMat = new THREE.MeshLambertMaterial({ color: dark ? 0x495265 : 0xc9ced8, transparent: true, opacity: 0.55 });
+    const edge = new THREE.LineBasicMaterial({ color: dark ? 0x9aa3b5 : 0x5b6372 });
+    const meshLine = new THREE.LineBasicMaterial({ color: dark ? 0x6f9a74 : 0x5f8a64, transparent: true, opacity: 0.3 });
+    const meshFrame = new THREE.LineBasicMaterial({ color: dark ? 0x8fc095 : 0x3f6e46 });
+    const rackMat = new THREE.MeshLambertMaterial({ color: dark ? 0x7a8396 : 0xb7bdc8 });
+    const rackSelMat = new THREE.MeshLambertMaterial({ color: dark ? 0x9db2e6 : 0x6f86bd });
+    const palMat = new THREE.MeshLambertMaterial({ color: dark ? 0x6e6657 : 0xcfc5b2 });
+
+    // пол помещения и склада деталей
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(H.w * S, H.d * S), floorMat);
+    fl.rotation.x = -Math.PI / 2; fl.position.set(H.w * S / 2, 0, H.d * S / 2); world.add(fl);
+    const cf = new THREE.Mesh(new THREE.PlaneGeometry(C.w * S, C.d * S), cageFloorMat);
+    cf.rotation.x = -Math.PI / 2; cf.position.set(C.w * S / 2, 0.002, C.d * S / 2); world.add(cf);
+    const grid = new THREE.GridHelper(Math.max(H.w, H.d) * S, Math.max(H.w, H.d) / 1000, dark ? 0x3b4454 : 0xc9ced8, dark ? 0x3b4454 : 0xc9ced8);
+    grid.position.set(Math.max(H.w, H.d) * S / 2, 0.003, Math.max(H.w, H.d) * S / 2);
+    world.add(grid);
+    // стены помещения: две у склада деталей — во всю высоту сетки, остальное — низкий бортик-контур
+    const wallH = C.h * S, t = 0.1;
+    const w1 = box(H.w * S, wallH, t, wallMat, edge); w1.position.set(H.w * S / 2, wallH / 2, -t / 2); world.add(w1);
+    const w2 = box(t, wallH, H.d * S, wallMat, edge); w2.position.set(-t / 2, wallH / 2, H.d * S / 2); world.add(w2);
+    const outline = new THREE.BufferGeometry();
+    outline.setAttribute("position", new THREE.Float32BufferAttribute([H.w * S, 0.01, 0, H.w * S, 0.01, H.d * S, H.w * S, 0.01, H.d * S, 0, 0.01, H.d * S], 3));
+    world.add(new THREE.LineSegments(outline, edge));
+
+    // сетка справа и снизу, проём под дверь
+    const dr = C.door, dw = dr.w * S;
+    if (dr.side === "s") {
+      const off = Math.max(0, Math.min(dr.off, C.w - dr.w)) * S;
+      if (off > 0) { const a = meshPanel(off, wallH, meshLine, meshFrame); a.position.set(0, 0, C.d * S); world.add(a); }
+      const b = meshPanel(C.w * S - off - dw, wallH, meshLine, meshFrame); b.position.set(off + dw, 0, C.d * S); world.add(b);
+      const e = meshPanel(C.d * S, wallH, meshLine, meshFrame); e.rotation.y = Math.PI / 2; e.position.set(C.w * S, 0, C.d * S); world.add(e);
+      // дверь — тоже сетка, открыта наружу на 90°, петли справа
+      const door = meshPanel(dw, Math.min(wallH, 2.0), meshLine, meshFrame);
+      door.rotation.y = Math.PI / 2; door.position.set(off + dw, 0, C.d * S + dw); world.add(door);
+    } else {
+      const off = Math.max(0, Math.min(dr.off, C.d - dr.w)) * S;
+      const s = meshPanel(C.w * S, wallH, meshLine, meshFrame); s.position.set(0, 0, C.d * S); world.add(s);
+      if (off > 0) { const a = meshPanel(off, wallH, meshLine, meshFrame); a.rotation.y = Math.PI / 2; a.position.set(C.w * S, 0, off); world.add(a); }
+      const b = meshPanel(C.d * S - off - dw, wallH, meshLine, meshFrame); b.rotation.y = Math.PI / 2; b.position.set(C.w * S, 0, C.d * S); world.add(b);
+      const door = meshPanel(dw, Math.min(wallH, 2.0), meshLine, meshFrame);
+      door.position.set(C.w * S, 0, off); world.add(door);
+    }
+
+    // стеллажи: 4 стойки + полки
+    L.racks.forEach((r) => {
+      const g = new THREE.Group(), w = r.w * S, d = r.d * S, h = r.h * S;
+      const mat = r.id === sel ? rackSelMat : rackMat, post = 0.04;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const p = box(post, h, post, mat, null); p.position.set(sx * (w - post) / 2, h / 2, sz * (d - post) / 2); g.add(p);
+      });
+      (r.shelves || []).forEach((z) => {
+        const sh = box(w, 0.025, d, mat, edge); sh.position.set(0, Math.max(0.0125, z * S - 0.0125), 0); g.add(sh);
+      });
+      const lb = label(r.name, dark); lb.position.set(0, h + 0.22, 0); g.add(lb);
+      const foot = (r.rot || 0) % 180 !== 0 ? [r.d, r.w] : [r.w, r.d];
+      g.position.set((r.x + foot[0] / 2) * S, 0, (r.y + foot[1] / 2) * S);
+      g.rotation.y = -(r.rot || 0) * Math.PI / 180;
+      g.userData.id = r.id;
+      world.add(g); pickables.push(g);
+    });
+    // паллеты: брусок высотой 144 мм
+    L.pallets.forEach((p) => {
+      const g = new THREE.Group(), w = p.w * S, d = p.d * S, h = 0.144;
+      const m = box(w, h, d, p.id === sel ? rackSelMat : palMat, edge); m.position.y = h / 2; g.add(m);
+      const lb = label(p.name, dark); lb.position.set(0, h + 0.25, 0); g.add(lb);
+      const foot = (p.rot || 0) % 180 !== 0 ? [p.d, p.w] : [p.w, p.d];
+      g.position.set((p.x + foot[0] / 2) * S, 0, (p.y + foot[1] / 2) * S);
+      g.rotation.y = -(p.rot || 0) * Math.PI / 180;
+      g.userData.id = p.id;
+      world.add(g); pickables.push(g);
+    });
+
+    if (!framed) {
+      framed = true;
+      controls.target.set(C.w * S / 2, 0.6, C.d * S / 2);
+      camera.position.set(C.w * S * 1.15, Math.max(C.w, C.d) * S * 1.45, C.d * S * 1.75);
+      controls.update();
+    }
+  }
+
+  // выбор щелчком (без сдвига камеры)
+  let down = null;
+  renderer.domElement.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) { down = null; return; }
+    down = null;
+    const r = renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    const hit = ray.intersectObjects(pickables, true).find((h) => h.object.type === "Mesh");
+    let o = hit && hit.object;
+    while (o && !o.userData.id) o = o.parent;
+    if (opts && opts.onPick) opts.onPick(o ? o.userData.id : null);
+  });
+
+  resize();
+  return {
+    update(L, sel) {
+      const key = JSON.stringify(L) + "|" + sel;
+      if (key === lastKey) return;
+      lastKey = key;
+      build(L, sel);
+      render();
+    },
+    render
+  };
+}

@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612081141">
-<link rel="stylesheet" href="../auth.css?v=2612081141">
+<link rel="stylesheet" href="style.css?v=2612111939">
+<link rel="stylesheet" href="../auth.css?v=2612111939">
 </head>
 <body>
 
@@ -41,6 +41,7 @@
     <span class="tab-pair">
       <a class="tab-btn" id="tabWarehouseBtn" href="#warehouse">Склад</a><a class="tab-btn" id="tabOneCBtn" href="#onec">1С</a>
     </span>
+    <a class="tab-btn" id="tabMapBtn" href="#map" title="Карта склада" hidden>Карта</a>
     <a class="tab-btn" id="tabInvBtn" href="#inv" title="Инвентаризация" aria-label="Инвентаризация" hidden><span class="tab-long">Инвентаризация</span><span class="tab-short">Инвент.</span><svg class="tab-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 13l2 2 4-4"/></svg></a>
   </nav>
   <div class="app-header">
@@ -283,6 +284,28 @@
     <button class="util primary" id="ordToTicketBtn">Перенести в учёт</button>
     <button class="util ord-refresh" id="ordRefreshBtn" title="Обновить; «!» — ремонтник изменил список" aria-label="Обновить"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <span class="ord-acc-state" id="ordAccState"></span>
+  </div>
+</div>
+
+<!-- ===================== КАРТА СКЛАДА (только hleb, только ПК; js/map.js, 3D — js/map3d.js) ===================== -->
+<div class="view" id="viewMap">
+  <div class="map-bar">
+    <select id="mapLayoutSel" class="map-sel" title="Расстановка"></select>
+    <button type="button" class="util" id="mapNewDraftBtn" title="Копия этой расстановки — черновик">+ Черновик</button>
+    <button type="button" class="util" id="mapRenameBtn">Переименовать</button>
+    <button type="button" class="util" id="mapMakeCurBtn">Сделать текущей</button>
+    <button type="button" class="util" id="mapDelLayoutBtn">Удалить черновик</button>
+    <span class="map-sp"></span>
+    <button type="button" class="util" id="mapUndoBtn" title="Отменить (Ctrl+Z)">↶</button>
+    <button type="button" class="util" id="mapRedoBtn" title="Повторить (Ctrl+Y)">↷</button>
+    <button type="button" class="util" id="mapAddRackBtn">+ Стеллаж</button>
+    <button type="button" class="util" id="mapAddPalletBtn">+ Паллета</button>
+    <span class="map-status" id="mapStatus"></span>
+  </div>
+  <div class="map-body">
+    <div class="map-pane"><div class="map-pane-h">План сверху</div><svg id="mapPlan" class="map-plan" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="map-pane"><div class="map-pane-h">3D</div><div id="map3d" class="map-3d"></div></div>
+    <div class="map-side" id="mapSide"></div>
   </div>
 </div>
 
@@ -782,22 +805,23 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612081141"></script>
+<script src="../auth.js?v=2612111939"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612081141"></script>
-<script src="js/search.js?v=2612081141"></script>
-<script src="js/consumption.js?v=2612081141"></script>
-<script src="js/tickets.js?v=2612081141"></script>
-<script src="js/warehouse.js?v=2612081141"></script>
-<script src="js/tabs.js?v=2612081141"></script>
-<script src="js/stock-import.js?v=2612081141"></script>
-<script src="js/onec.js?v=2612081141"></script>
-<script src="js/ui.js?v=2612081141"></script>
-<script src="js/sync.js?v=2612081141"></script>
-<script src="js/inventory.js?v=2612081141"></script>
-<script src="js/orders.js?v=2612081141"></script>
-<script src="js/accounts.js?v=2612081141"></script>
-<script src="js/start.js?v=2612081141"></script>
+<script src="js/core.js?v=2612111939"></script>
+<script src="js/search.js?v=2612111939"></script>
+<script src="js/consumption.js?v=2612111939"></script>
+<script src="js/tickets.js?v=2612111939"></script>
+<script src="js/warehouse.js?v=2612111939"></script>
+<script src="js/tabs.js?v=2612111939"></script>
+<script src="js/stock-import.js?v=2612111939"></script>
+<script src="js/onec.js?v=2612111939"></script>
+<script src="js/ui.js?v=2612111939"></script>
+<script src="js/sync.js?v=2612111939"></script>
+<script src="js/inventory.js?v=2612111939"></script>
+<script src="js/orders.js?v=2612111939"></script>
+<script src="js/map.js?v=2612111939"></script>
+<script src="js/accounts.js?v=2612111939"></script>
+<script src="js/start.js?v=2612111939"></script>
 
 </body>
 </html>

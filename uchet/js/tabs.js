@@ -11,8 +11,10 @@ function switchTab(target) {
     warehouse:   ["tabWarehouseBtn",   "viewWarehouse"],
     onec:        ["tabOneCBtn",        "viewOneC"],
     orders:      ["tabOrdersBtn",      "viewOrders"],
+    map:         ["tabMapBtn",         "viewMap"],
   };
   if (target === "orders" && !(typeof canOrders === "function" && canOrders())) target = "consumption";
+  if (target === "map" && !(typeof canMap === "function" && canMap())) target = "consumption";
   if (!map[target]) target = "consumption";
   Object.keys(map).forEach((k) => {
     const [btnId, viewId] = map[k];
@@ -32,6 +34,7 @@ function switchTab(target) {
     if (target === "warehouse") renderWarehouseAll();
     if (target === "onec") { renderOneCAll(); setInvOpen(inv); }
     if (target === "orders") ordRender();
+    if (target === "map") mapOpen();
     // Вкладка — в адресе (#warehouse), чтобы её можно было открыть в новой вкладке и обновить страницу на ней
     try { history.replaceState(null, "", target === "consumption" ? location.pathname + location.search : "#" + (inv ? "inv" : target)); } catch (e) {}
     // Возврат в «Учёт» — всегда с начала списка (а не с места прокрутки «Склада»/«1С»)
@@ -49,6 +52,7 @@ function tabTargetFromId(id) {
   if (id === "tabOneCBtn") return "onec";
   if (id === "tabInvBtn") return "inv";
   if (id === "tabOrdersBtn") return "orders";
+  if (id === "tabMapBtn") return "map";
   return "consumption";
 }
 /* ==================== Сортировка по клику на заголовок столбца ====================

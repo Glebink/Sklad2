@@ -29,9 +29,10 @@ renderWarehouseAll();
 // а не после ответа сервера при входе: иначе она появлялась с задержкой в несколько секунд.
 document.getElementById("tabInvBtn").hidden = !canInventory();
 document.getElementById("tabOrdersBtn").hidden = !canOrders();
+document.getElementById("tabMapBtn").hidden = !canMap();
 (function () {
   const h = (location.hash || "").replace("#", "");
-  if ((h === "warehouse" || h === "onec" || h === "inv" || h === "orders") && !isShift()) switchTab(h);
+  if ((h === "warehouse" || h === "onec" || h === "inv" || h === "orders" || h === "map") && !isShift()) switchTab(h);
   else if (h) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
 })();
 renderOneCAll();
@@ -59,8 +60,10 @@ if (window.Auth) {
         if (r) MY_LOGIN = r.login;
         document.getElementById("tabInvBtn").hidden = !canInventory();   // инвентаризация и заказы — только hleb
         document.getElementById("tabOrdersBtn").hidden = !canOrders();
+        document.getElementById("tabMapBtn").hidden = !canMap();
         if (invOpen && !canInventory()) switchTab("onec");
         if (currentTab === "orders" && !canOrders()) switchTab("consumption");
+        if (currentTab === "map" && !canMap()) switchTab("consumption");
       } catch (e) {}
       if (isShift()) { if (!(await shiftSessionAlive())) return; await loadCatalogFromServer(); }
       syncUserOk = true;
@@ -70,6 +73,7 @@ if (window.Auth) {
       if (!isAutoSyncOff()) syncNow("safe");
       startRealtime();
       if (canOrders()) { loadOrders().catch(() => {}); startOrdersRealtime(); }
+      if (currentTab === "map") mapPull().catch(() => {});
     },
     onLogout: () => {
       syncUserOk = false;

@@ -1006,6 +1006,65 @@ const tests = {
     eq(d.errors.concat(m.errors), [], "ошибки страницы"); await m.close();
   },
 
+  async "карта склада: стеллажи, паллеты, дверь, черновики, 3D"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    eq(await p.isVisible("#tabMapBtn"), true, "у hleb есть вкладка «Карта»");
+    await p.click("#tabMapBtn"); await p.waitForTimeout(300);
+    eq(await p.evaluate(() => [currentTab, location.hash]), ["map", "#map"], "вкладка открыта");
+    await p.click("#mapAddRackBtn"); await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    const L = () => p.evaluate(() => JSON.parse(JSON.stringify(mapLayout())));
+    let l = await L();
+    eq(l.racks.map((r) => r.name), ["А", "Б"], "стеллажи по буквам");
+    eq(l.racks[0].shelves.length, 5, "5 полок по умолчанию");
+    // мышью: сдвиг, шаг 50 мм, внутри склада деталей
+    const id = l.racks[0].id, box = await p.$eval(`.mp-item[data-id="${id}"] rect`, (r) => { const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    await p.mouse.move(box.x, box.y); await p.mouse.down(); await p.mouse.move(box.x + 60, box.y + 150, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(100);
+    l = await L(); const r0 = l.racks[0];
+    assert(r0.x > 0 && r0.y > 0 && r0.x % 50 === 0 && r0.y % 50 === 0, "сдвинут по сетке 50 мм: " + r0.x + "," + r0.y);
+    assert(r0.x + r0.w <= l.cage.w && r0.y + r0.d <= l.cage.d, "внутри склада деталей");
+    await p.keyboard.press("r"); await p.keyboard.press("ArrowLeft"); await p.waitForTimeout(100);
+    l = await L(); eq([l.racks[0].rot, l.racks[0].x % 50], [90, 0], "R — поворот, стрелка — сдвиг");
+    await p.fill('#mapSide [data-k="w"]', "1200"); await p.press('#mapSide [data-k="w"]', "Enter");
+    await p.fill('#mapSide [data-k="shelfN"]', "4"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await p.waitForTimeout(100);
+    l = await L(); eq([l.racks[0].w, l.racks[0].shelves.length, l.racks[0].shelves[3]], [1200, 4, 2000], "ширина и полки из панели");
+    await p.click("#mapAddPalletBtn"); await p.waitForTimeout(100);
+    l = await L(); const pal = l.pallets[0];
+    eq(pal.name, "П1", "паллета");
+    assert(pal.x >= l.cage.w || pal.y >= l.cage.d, "паллета — снаружи сетки");
+    await p.click("#mapPlan", { position: { x: 5, y: 5 } }); await p.keyboard.press("Control+z"); await p.waitForTimeout(100);
+    eq((await L()).pallets.length, 0, "Ctrl+Z отменяет");
+    await p.keyboard.press("Control+y"); await p.waitForTimeout(100);
+    eq((await L()).pallets.length, 1, "Ctrl+Y возвращает");
+    // дверь справа: на плане проём и дуга
+    await p.selectOption('#mapSide [data-k="door.side"]', "e"); await p.waitForTimeout(100);
+    eq((await L()).cage.door.side, "e", "дверь справа");
+    eq(await p.$$eval("#mapPlan .mp-door-arc", (a) => a.length), 1, "дуга двери");
+    // сохранение на сервер
+    await p.waitForTimeout(1800);
+    const sv = s.kv("sklad_map_v1"); assert(sv, "карта на сервере");
+    eq([sv.layouts[0].racks.length, sv.layouts[0].pallets.length], [2, 1], "на сервере — 2 стеллажа и паллета");
+    // черновик: копия, правки не трогают текущую
+    await p.click("#mapNewDraftBtn"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => [mapData.layouts.length, mapViewId !== mapData.cur]), [2, true], "черновик создан и открыт");
+    await p.evaluate(() => { mapSel = mapLayout().racks[1].id; }); await p.click("#mapPlan", { position: { x: 5, y: 5 } });
+    await p.evaluate(() => { mapSel = mapLayout().racks[1].id; mapDelete(); }); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapData.layouts.map((x) => x.racks.length)), [2, 1], "удалили в черновике — текущая цела");
+    await p.click("#mapMakeCurBtn"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapData.cur === mapViewId), true, "черновик стал текущей");
+    // 3D
+    await p.waitForFunction(() => window.map3d || (typeof map3d !== "undefined" && map3d), null, { timeout: 8000 });
+    eq(await p.$$eval("#map3d canvas", (a) => a.length), 1, "3D нарисовано");
+    // второе устройство получает карту с сервера
+    await p.waitForTimeout(1800);
+    const d2 = await device(s, { width: 1440, height: 900 }), q = await d2.open("/uchet/#map"); await sync(q); await q.waitForTimeout(500);
+    eq(await q.evaluate(() => [mapData.layouts.length, mapLayout().racks.length]), [2, 1], "на другом ПК — та же карта");
+    // на телефоне вкладки нет
+    const m = await device(s, { width: 390, height: 760, touch: true }), r = await m.open("/uchet/"); await sync(r);
+    eq(await r.isVisible("#tabMapBtn"), false, "на телефоне нет");
+    // у ремонтника/сменщика — нет
+    eq(d.errors.concat(d2.errors, m.errors), [], "ошибки страницы"); await d.close(); await d2.close(); await m.close();
+  },
+
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
