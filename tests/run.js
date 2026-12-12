@@ -1277,6 +1277,37 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: коробку поворачивают и кладут на бок"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 500; r.shelves = [120, 800, 1400]; mapSel = r.id; mapShelfSel = 0; mapRender(); });
+    await p.click('#mapSide [data-act="addcarton"], #mapSide [data-addbox="carton"]'); await p.waitForTimeout(100);
+    const id = await p.evaluate(() => { const b = mapLayout().boxes[0]; b.size = { w: 440, d: 370, h: 415 }; mapSel = b.id; mapRender(); return b.id; });
+    const dims = () => p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id); const D = mapBoxDims(b); return [D.w, D.d, D.h]; }, id);
+    eq(await dims(), [440, 370, 415], "стоит");
+    await p.click('#mapSide [data-act="rot"]'); await p.waitForTimeout(80);
+    eq(await dims(), [370, 440, 415], "↻ — вокруг вертикали");
+    await p.click('#mapSide [data-act="rot"]'); await p.waitForTimeout(80);
+    await p.click('#mapSide [data-act="tilt"]'); await p.waitForTimeout(80);
+    eq(await dims(), [415, 370, 440], "на боку");
+    await p.click('#mapSide [data-act="tilt"]'); await p.waitForTimeout(80);
+    eq(await dims(), [440, 415, 370], "лёжа");
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await p.keyboard.press("t"); await p.waitForTimeout(80);
+    eq(await dims(), [440, 370, 415], "T — снова стоя");
+    eq(await p.evaluate((id) => "tilt" in mapLayout().boxes.find((x) => x.id === id), id), false, "стоя — без лишнего поля");
+    await p.keyboard.press("Control+z"); await p.waitForTimeout(80);
+    eq(await dims(), [440, 415, 370], "↶ отменяет поворот");
+    // у пластикового ящика кнопки «На бок» нет
+    await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapShelfSel = 1; mapRender(); });
+    await p.click('#mapSide [data-addbox="green"]'); await p.waitForTimeout(80);
+    await p.evaluate(() => { mapSel = mapLayout().boxes[1].id; mapRender(); });
+    eq(await p.$$eval('#mapSide [data-act="tilt"]', (a) => a.length), 0, "у ящика — только поворот");
+    eq(await p.$$eval('#mapSide [data-act="rot"]', (a) => a.length), 1, "поворот на виду");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: название стеллажа и паллеты — в заголовке, занятое меняется местами"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForTimeout(300);

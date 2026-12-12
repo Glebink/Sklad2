@@ -744,7 +744,7 @@ function mapPlanUp() {
 /* ---------- ящики на полках ----------
    Тип ящика (mapData.types, общий для всех расстановок): ширина спереди w × глубина d × высота h, цвет.
    Ящик (L.boxes): { id, t: тип, rack, shelf: № полки снизу с 0, x: от левой стойки, y: от переднего края, on: id ящика снизу
-   (тогда стоит на нём — положение берётся у нижнего), rot: 1 — повёрнут на 90°, items: [{ code, name, qty }] — до 3 деталей }.
+   (тогда стоит на нём — положение берётся у нижнего), rot: 1 — повёрнут на 90°, tilt (коробка): 1 — на боку, 2 — лёжа, items: [{ code, name, qty }] — до 3 деталей }.
    Адрес — «А-3-2»: стеллаж, полка снизу, место слева (стопка — одно место, ярус пишется отдельно). */
 const MAP_DEF_TYPES = [
   // пластиковые ящики с открытым передом: длина (вглубь) 500, ширина спереди 310, высота 250 — все три одинаковые
@@ -765,7 +765,13 @@ function mapBoxType(b) { return b.t === "carton" ? Object.assign({}, MAP_CARTON,
 function mapBoxById(L, id) { return id ? L.boxes.find((b) => b.id === id) || null : null; }
 function mapSelBox() { const L = mapLayout(); return L ? mapBoxById(L, mapSel) : null; }
 function mapSelValid() { return !mapSel || !!mapFind(mapSel) || !!mapSelBox(); }
-function mapBoxDims(b) { const t = mapBoxType(b); return b.rot ? { w: t.d, d: t.w, h: t.h } : { w: t.w, d: t.d, h: t.h }; }
+// Размер ящика на полке: tilt (только коробка) — 1 на боку (ширина↔высота), 2 лёжа (глубина↔высота); rot — поворот на 90° вокруг вертикали
+function mapBoxDims(b) {
+  const t = mapBoxType(b); let w = t.w, d = t.d, h = t.h;
+  if (b.t === "carton" && b.tilt === 1) [w, h] = [h, w];
+  else if (b.t === "carton" && b.tilt === 2) [d, h] = [h, d];
+  return b.rot ? { w: d, d: w, h } : { w, d, h };
+}
 function mapBoxRoot(L, b) { let r = b, n = 0; while (r.on && n++ < 50) { const p = mapBoxById(L, r.on); if (!p) break; r = p; } return r; }
 function mapBoxBase(L, b) { let z = 0, r = b, n = 0; while (r.on && n++ < 50) { const p = mapBoxById(L, r.on); if (!p) break; z += mapBoxDims(p).h; r = p; } return z; }
 function mapBoxAbove(L, b) { return L.boxes.find((x) => x.on === b.id) || null; }
@@ -863,7 +869,7 @@ function mapBoxStack() {
   const L = mapLayout(), b = mapSelBox(); if (!b) return;
   mapEdit(() => {
     const top = mapBoxTop(L, b), p = mapBoxPos(L, top);
-    const nb = { id: mapUid(), t: b.t, rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: top.id, rot: b.rot || 0, items: [] };
+    const nb = { id: mapUid(), t: b.t, rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: top.id, rot: b.rot || 0, tilt: b.tilt || undefined, items: [] };
     if (b.size) nb.size = Object.assign({}, b.size);
     L.boxes.push(nb); mapSel = nb.id;
   });
@@ -872,7 +878,7 @@ function mapBoxCopy() {
   const L = mapLayout(), b = mapSelBox(); if (!b) return;
   const r = L.racks.find((x) => x.id === mapBoxPos(L, b).rack); if (!r) return;
   mapEdit(() => {
-    const nb = { id: mapUid(), t: b.t, rack: r.id, shelf: 0, x: 0, y: 0, on: null, rot: b.rot || 0, items: [] };
+    const nb = { id: mapUid(), t: b.t, rack: r.id, shelf: 0, x: 0, y: 0, on: null, rot: b.rot || 0, tilt: b.tilt || undefined, items: [] };
     if (b.size) nb.size = Object.assign({}, b.size);
     if (b.t === "carton") { nb.items = JSON.parse(JSON.stringify(b.items)); if (b.label) nb.label = b.label; }   // коробка детали — такая же, с тем же содержимым
     mapPlaceBox(L, r, mapBoxPos(L, b).shelf, nb); L.boxes.push(nb); mapSel = nb.id;
@@ -890,9 +896,23 @@ function mapBoxDelete() {
     L.boxes = L.boxes.filter((x) => x !== b); mapSel = null;
   });
 }
-function mapBoxRotate() {
-  const b = mapSelBox(); if (!b) return;
-  mapEdit(() => { b.rot = b.rot ? 0 : 1; });
+// Поворот ящика: "rot" — на 90° вокруг вертикали, "tilt" — коробку на бок / лёжа / снова стоя.
+// Стоящий на полке встаёт на ближайшее свободное место; если повёрнутый не помещается — не поворачиваем.
+function mapBoxRotate(kind) {
+  const L = mapLayout(), b = mapSelBox(); if (!b) return;
+  if (kind === "tilt" && b.t !== "carton") return;
+  const old = { rot: b.rot || 0, tilt: b.tilt || 0, x: b.x };
+  if (kind === "tilt") b.tilt = ((b.tilt || 0) + 1) % 3; else b.rot = b.rot ? 0 : 1;
+  if (!b.tilt) delete b.tilt;
+  let ok = true;
+  if (!b.on) {
+    const r = L.racks.find((x) => x.id === b.rack), x = r ? mapBoxFreeX(L, b, r, b.shelf, b.y, b.x) : null;
+    if (x === null) ok = false; else b.x = x;
+  }
+  const now = { rot: b.rot || 0, tilt: b.tilt || 0, x: b.x };
+  b.rot = old.rot; b.x = old.x; if (old.tilt) b.tilt = old.tilt; else delete b.tilt;
+  if (!ok) { mapSetStatus("Не помещается — рядом нет места"); return; }
+  mapEdit(() => { b.rot = now.rot; b.x = now.x; if (now.tilt) b.tilt = now.tilt; else delete b.tilt; });
 }
 // Стрелки: влево/вправо — сдвиг стопки, вверх/вниз — на полку выше/ниже
 function mapBoxMove(dx, dShelf) {
@@ -1175,7 +1195,10 @@ function mapBoxSideHtml(L, b) {
   if (b.t === "carton") h += mapField("Ширина", "box.w", T.w).replace('step="50"', 'step="10"') + mapField("Глубина, мм", "box.d", T.d).replace('step="50"', 'step="10"') + mapField("Высота, мм", "box.h", T.h).replace('step="50"', 'step="10"');
   if (!b.on) h += mapField("От левой стойки", "box.x", p.x).replace('step="50"', 'step="10"') + mapField("Вглубь", "box.y", p.y).replace('step="50"', 'step="10"');
   else h += `<div class="map-hint">Ярус ${mapBoxChain(L, mapBoxRoot(L, b)).indexOf(b) + 1}</div>`;
-  h += `<div class="map-btns"><button type="button" class="util" data-act="rot">↻ Повернуть</button></div></details>`;
+  h += `</details>`;
+  h += `<div class="map-btns"><button type="button" class="util" data-act="rot" title="Повернуть вокруг вертикали (R)">↻ Повернуть</button>` +
+    (b.t === "carton" ? `<button type="button" class="util" data-act="tilt" title="Положить на бок (T)">⤾ ${["На бок", "Лёжа", "Стоя"][b.tilt || 0]}</button>` : "") +
+    `<span class="map-sub">${D.w}×${D.d}×${D.h}</span></div>`;
   h += `<div class="map-h">Содержимое</div>`;
   const rows = b.items.slice(0, 3); if (rows.length < 3) rows.push({ code: "", name: "", qty: "" });
   h += rows.map((it, i) => {
@@ -1318,6 +1341,7 @@ function mapEnsure3d() {
     if (a === "deltype") mapTypeDelete(b.dataset.t);
     if (a === "delitem") { const sb = mapSelBox(); if (sb) mapEdit(() => { sb.items.splice(+b.dataset.i, 1); }); }
     if (a === "rot") mapRotate();
+    if (a === "tilt") mapBoxRotate("tilt");
     if (a === "dup") mapDuplicate();
     if (a === "del") mapDelete();
     if (a === "desel") { mapSel = null; mapRender(); }
@@ -1337,6 +1361,7 @@ function mapEnsure3d() {
     if (mv) { e.preventDefault(); mapMoveBy(mv[0], mv[1]); return; }
     if (ctrl) return;
     if (k === "r" || k === "к") { e.preventDefault(); mapRotate(); return; }
+    if ((k === "t" || k === "е") && mapSelBox()) { e.preventDefault(); mapBoxRotate("tilt"); return; }
     if (k === "delete" || k === "backspace") { e.preventDefault(); mapDelete(); return; }
     if (k === "escape") { mapSel = null; mapRender(); }
   });
