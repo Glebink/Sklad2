@@ -1314,6 +1314,13 @@ const tests = {
     await p.keyboard.press("Shift+ArrowLeft"); await p.waitForTimeout(100);
     eq(await X(b2), 310, "стрелкой в соседа не заезжает");
     eq(await p.evaluate(() => mapBoxProblems(mapLayout()).size), 0, "нет пересечений");
+    // «+ Сверху» и «Ещё такой» — копия с той же деталью, количеством и названием
+    await p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id); b.items = [{ code: "524TZ80-01-0", name: "Колодка", qty: 20 }]; b.label = "Колодки"; mapSel = id; mapRender(); }, b1);
+    await p.click('#mapSide [data-act="stack"]'); await p.waitForTimeout(80);
+    eq(await p.evaluate(() => { const b = mapSelBox(); return [b.on, b.items, b.label]; }), [b1, [{ code: "524TZ80-01-0", name: "Колодка", qty: 20 }], "Колодки"], "+ Сверху — такой же");
+    await p.click('#mapSide [data-act="dup"]'); await p.waitForTimeout(80);
+    eq(await p.evaluate(() => { const b = mapSelBox(); return [b.items[0].qty, b.label]; }), [20, "Колодки"], "Ещё такой — такой же");
+    await p.evaluate((id) => { mapLayout().boxes = mapLayout().boxes.slice(0, 2); mapSel = id; mapRender(); }, b2);   // копии убираем
     // серединой над соседом — встаёт на него сверху
     const h2 = await (await p.$(`#mapFront [data-box="${b2}"]`)).boundingBox(), h1 = await (await p.$(`#mapFront [data-box="${b1}"]`)).boundingBox();
     await p.mouse.move(h2.x + h2.width / 2, h2.y + h2.height / 2); await p.mouse.down();

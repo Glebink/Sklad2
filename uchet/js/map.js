@@ -915,6 +915,7 @@ function mapBoxStack() {
     const top = mapBoxTop(L, b), p = mapBoxPos(L, top);
     const nb = { id: mapUid(), t: b.t, rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: top.id, rot: b.rot || 0, tilt: b.tilt || undefined, items: [] };
     if (b.size) nb.size = Object.assign({}, b.size);
+    nb.items = JSON.parse(JSON.stringify(b.items)); if (b.label) nb.label = b.label;   // такой же: с той же деталью и количеством
     L.boxes.push(nb); mapSel = nb.id;
   });
 }
@@ -924,7 +925,7 @@ function mapBoxCopy() {
   mapEdit(() => {
     const nb = { id: mapUid(), t: b.t, rack: r.id, shelf: 0, x: 0, y: 0, on: null, rot: b.rot || 0, tilt: b.tilt || undefined, items: [] };
     if (b.size) nb.size = Object.assign({}, b.size);
-    if (b.t === "carton") { nb.items = JSON.parse(JSON.stringify(b.items)); if (b.label) nb.label = b.label; }   // коробка детали — такая же, с тем же содержимым
+    nb.items = JSON.parse(JSON.stringify(b.items)); if (b.label) nb.label = b.label;   // такой же: с той же деталью и количеством
     mapPlaceBox(L, r, mapBoxPos(L, b).shelf, nb); L.boxes.push(nb); mapSel = nb.id;
   });
 }
