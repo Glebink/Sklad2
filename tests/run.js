@@ -1240,7 +1240,7 @@ const tests = {
     eq(await p.evaluate(() => JSON.stringify(mapLayout().racks)), cam, "стеллажи не сдвинулись");
     eq(await p.evaluate(() => mapSel), b1, "ящик выбран");
     // b2 → на b1 сверху
-    await drag(await p.evaluate((id) => map3d.screenOfBox(id), b2), await p.evaluate((id) => map3d.screenOfBox(id), b1));
+    await drag(await p.evaluate((id) => map3d.screenOfBox(id), b2), await p.evaluate((id) => map3d.screenOfBox(id, 0.85), b1));
     eq(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).on, b2), b1, "встал на ящик сверху");
     eq(await p.evaluate((id) => mapBoxAddr(mapLayout(), mapLayout().boxes.find((x) => x.id === id)).slice(0, 3), b2),
       await p.evaluate((id) => mapBoxAddr(mapLayout(), mapLayout().boxes.find((x) => x.id === id)).slice(0, 3), b1), "адрес — тот же стеллаж и полка");
@@ -1250,6 +1250,41 @@ const tests = {
     eq(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).on || null, b2), null, "↶ отменяет перенос");
     await p.waitForTimeout(1800);
     eq(s.kv("sklad_map_v1").layouts[0].boxes.find((x) => x.id === b1).rack, rb, "сохранено на сервере");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "карта склада: ящик в 3D с нижней полки не улетает на полки соседних стеллажей"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    for (let i = 0; i < 2; i++) { await p.click("#mapAddRackBtn"); await p.waitForTimeout(80); }
+    // А — у стены; Б — перед левой половиной А, ближе к камере (его полки закрывают нижнюю полку А)
+    const [ra, rb] = await p.evaluate(() => { const [a, b] = mapLayout().racks;
+      Object.assign(a, { x: 0, y: 0, w: 1840, d: 500 }); Object.assign(b, { x: 0, y: 1300, w: 1000, d: 500 });
+      mapSel = a.id; mapShelfSel = 0; mapRender(); return [a.id, b.id]; });
+    await p.click('#mapSide [data-addbox="carton"]'); await p.waitForTimeout(80);
+    const id = await p.evaluate(() => { const b = mapLayout().boxes[0]; b.size = { w: 440, d: 370, h: 415 }; mapSel = null; mapSetPane(false); mapRender(); return b.id; });
+    await p.waitForTimeout(200);
+    const at = () => p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id), q = mapBoxPos(mapLayout(), b); return [q.rack, q.shelf, q.x]; }, id);
+    const go = async (pts) => {
+      const st = await p.evaluate((id) => map3d.screenOfBox(id, 0.3), id);
+      await p.mouse.move(st.x, st.y); await p.mouse.down();
+      for (const q of pts) { const sc = await p.evaluate((q) => map3d.screenOfFront(q[0], q[1], q[2]), q); await p.mouse.move(sc.x, sc.y, { steps: 10 }); }
+      await p.mouse.up(); await p.waitForTimeout(150);
+    };
+    // вдоль нижней полки — остаётся на ней
+    await go([[ra, 1000, 250], [ra, 1300, 250]]);
+    eq(await at(), [ra, 0, 1080], "по нижней полке А");
+    // вверх на третью полку и обратно вниз
+    await go([[ra, 1300, 1150]]);
+    const up = await at(); eq([up[0], up[1]], [ra, 2], "на третью полку А");
+    // обратно вниз, по пути — за стеллажом Б (его полки ближе к камере), и вправо
+    await go([[ra, 600, 300], [ra, 1500, 300]]);
+    const dn = await at(); eq([dn[0], dn[1]], [ra, 0], "обратно на нижнюю полку А");
+    // на другой стеллаж — через его полку
+    const sc = await p.evaluate((r) => map3d.screenOfShelf(r, 4, 500, 250), rb);
+    const st = await p.evaluate((id) => map3d.screenOfBox(id, 0.3), id);
+    await p.mouse.move(st.x, st.y); await p.mouse.down(); await p.mouse.move(sc.x, sc.y, { steps: 25 }); await p.mouse.up(); await p.waitForTimeout(150);
+    eq((await at())[0], rb, "перешёл на стеллаж Б");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

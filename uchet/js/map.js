@@ -708,27 +708,35 @@ function mapDragTo(hit, rx, ry) {
   mapRenderPlan(mapLayout());
   if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()));
 }
-// Перенос ящика мышью в 3D: t = { on: id ящика } — встать на его стопку сверху; иначе { rack, shelf, x, y } — на полку
+// Перенос ящика мышью в 3D: t = { rack, x, z } — точка на стеллаже (x от левой стойки, z — высота от пола, мм).
+// Как на виде «Спереди»: полка — по высоте; над верхней половиной соседа — встаёт на его стопку,
+// иначе — на полку вплотную к соседям. Возвращает стеллаж, где ящик теперь стоит.
 function mapBoxDragTo(id, t) {
-  const L = mapLayout(), b = mapBoxById(L, id); if (!b || !mapDrag || !mapDrag.box) return;
-  const was = JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]);
-  if (t.on) {
-    const tb = mapBoxById(L, t.on); if (!tb || mapBoxChain(L, b).includes(tb)) return;
-    const top = mapBoxTop(L, tb), root = mapBoxRoot(L, tb);
-    if (mapBoxChain(L, b).includes(top)) return;
-    Object.assign(b, { on: top.id, rack: root.rack, shelf: root.shelf, x: root.x, y: root.y });
-  } else {
-    const r = L.racks.find((x) => x.id === t.rack); if (!r || r.shelves[t.shelf] === undefined) return;
-    const D = mapBoxDims(b), minY = mapMinY(r, D);
-    const y = mapClamp(Math.round((t.y - D.d / 2) / 10) * 10, minY, Math.max(minY, r.d - D.d));
-    const x = mapBoxFreeX(L, b, r, t.shelf, y, Math.round((t.x - D.w / 2) / 10) * 10);   // вплотную к соседям, не внутрь
-    if (x === null) return;
-    Object.assign(b, { on: null, rack: r.id, shelf: t.shelf, x, y });
+  const L = mapLayout(), b = mapBoxById(L, id); if (!b || !mapDrag || !mapDrag.box) return null;
+  const r = L.racks.find((x) => x.id === t.rack); if (!r || !r.shelves.length) return null;
+  const pos = mapBoxPos(L, b), was = JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]);
+  const sh = mapFrontShelfAt(r, t.z), z0 = r.shelves[sh], chain = mapBoxChain(L, b), D = mapBoxDims(b);
+  const under = mapBoxesOn(L, r.id, sh).filter((o) => !o.on && !chain.includes(o) && t.x >= o.x && t.x <= o.x + mapBoxDims(o).w)
+    .sort((a, c) => a.y - c.y)[0];
+  let done = false;
+  if (under) {
+    const top = mapBoxTop(L, under);
+    if (chain.includes(top)) return pos.rack;                       // уже стоит на этой стопке
+    if (t.z > z0 + mapBoxBase(L, top) + mapBoxDims(top).h / 2) {
+      Object.assign(b, { on: top.id, rack: r.id, shelf: sh, x: under.x, y: under.y }); done = true;
+    }
   }
-  if (JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]) === was) return;
+  if (!done) {
+    const minY = mapMinY(r, D), y = mapClamp(pos.rack === r.id ? pos.y : 0, minY, Math.max(minY, r.d - D.d));
+    const x = mapBoxFreeX(L, b, r, sh, y, Math.round((t.x - D.w / 2) / 10) * 10);   // вплотную к соседям, не внутрь
+    if (x === null) return pos.rack;
+    Object.assign(b, { on: null, rack: r.id, shelf: sh, x, y });
+  }
+  if (JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]) === was) return b.rack;
   mapDrag.moved = true; mapShelfSel = mapBoxPos(L, b).shelf;
   if (mapFrontView) mapRenderFront(L);
   if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L));
+  return mapBoxPos(L, b).rack;
 }
 function mapPlanUp() {
   if (!mapDrag) return;
@@ -1261,7 +1269,7 @@ function mapEnsure3d() {
             mapDrag = { id, box: true, before: JSON.stringify(mapData), moved: false };
             mapShelfSel = mapBoxPos(mapLayout(), bx).shelf;
             if (mapSel !== id) { mapSel = id; mapRender(); }
-            return { box: true, exclude: mapBoxChain(mapLayout(), bx).map((x) => x.id) };
+            return { box: true, rack: mapBoxPos(mapLayout(), bx).rack, exclude: mapBoxChain(mapLayout(), bx).map((x) => x.id) };
           }
           const hit = mapFind(id); if (!hit || mapLocked(hit.kind)) return null;   // закреплённые — только выбрать
           mapDrag = { id, dx: 0, dy: 0, before: JSON.stringify(mapData), moved: false };
