@@ -548,7 +548,11 @@ function mapPlanMove(e) {
   if (!mapDrag) return;
   const hit = mapFind(mapDrag.id); if (!hit) return;
   const p = mapSvgPoint(e.currentTarget, e);
-  const x = mapSnap(p.x - mapDrag.dx), y = mapSnap(p.y - mapDrag.dy);
+  mapDragTo(hit, p.x - mapDrag.dx, p.y - mapDrag.dy);
+}
+// общий шаг перетаскивания — с плана и из 3D
+function mapDragTo(hit, rx, ry) {
+  const x = mapSnap(rx), y = mapSnap(ry);
   if (x === hit.o.x && y === hit.o.y) return;
   hit.o.x = x; hit.o.y = y; mapFit(hit.kind, hit.o, mapLayout());
   mapDrag.moved = true;
@@ -966,7 +970,20 @@ function mapEnsure3d() {
   const me = document.querySelector('script[src*="js/map.js"]');
   const src = me ? me.src.replace("js/map.js", "js/map3d.js") : new URL("js/map3d.js", document.baseURI).href;
   map3dLoading = import(src).then((m) => {
-    map3d = m.create(box, { onPick: (id) => { mapSel = id; mapRender(); } });
+    map3d = m.create(box, {
+      onPick: (id) => { mapSel = id; mapRender(); },
+      // стеллаж и паллету можно тащить прямо в 3D (ящики — на виде спереди)
+      drag: {
+        start: (id) => {
+          const hit = mapFind(id); if (!hit) return null;
+          mapDrag = { id, dx: 0, dy: 0, before: JSON.stringify(mapData), moved: false };
+          if (mapSel !== id) { mapSel = id; mapRender(); }
+          return { x: hit.o.x, y: hit.o.y };
+        },
+        move: (id, x, y) => { const hit = mapFind(id); if (hit && mapDrag) mapDragTo(hit, x, y); },
+        end: () => mapPlanUp()
+      }
+    });
     map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()));
     return map3d;
   }).catch((err) => {

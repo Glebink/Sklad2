@@ -226,6 +226,36 @@ export function create(el, opts) {
     }
   }
 
+  // перетаскивание стеллажа или паллеты мышью/пальцем по полу (камера в это время не крутится)
+  const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ray3 = new THREE.Raycaster(), tmp = new THREE.Vector3();
+  const rayAt = (e) => { const r = renderer.domElement.getBoundingClientRect();
+    ray3.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera); return ray3; };
+  const floorAt = (e) => rayAt(e).ray.intersectPlane(floor, tmp) ? { x: tmp.x / S, y: tmp.z / S } : null;
+  let drag = null;
+  el.addEventListener("pointerdown", (e) => {   // capture: раньше OrbitControls
+    if (e.button !== 0 || !opts || !opts.drag || (e.pointerType === "touch" && !e.isPrimary)) return;
+    const hit = rayAt(e).intersectObjects(pickables, true).find((h) => h.object.type === "Mesh");
+    let o = hit && hit.object;
+    while (o && !o.userData.id) o = o.parent;
+    if (!o) return;
+    const start = opts.drag.start(o.userData.id); if (!start) return;
+    const f = floorAt(e); if (!f) return;
+    drag = { id: o.userData.id, dx: f.x - start.x, dy: f.y - start.y, pid: e.pointerId };
+    controls.enabled = false;
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  }, true);
+  el.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const f = floorAt(e); if (f) opts.drag.move(drag.id, f.x - drag.dx, f.y - drag.dy);
+  });
+  const dragEnd = (e) => {
+    if (!drag || (e && e.pointerId !== drag.pid)) return;
+    const id = drag.id; drag = null; controls.enabled = true;
+    opts.drag.end(id);
+  };
+  el.addEventListener("pointerup", dragEnd);
+  el.addEventListener("pointercancel", dragEnd);
+
   // выбор щелчком (без сдвига камеры)
   let down = null;
   renderer.domElement.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
@@ -249,6 +279,13 @@ export function create(el, opts) {
       lastKey = key;
       build(L, sel, boxes);
       render();
+    },
+    // где на экране центр стеллажа/паллеты (для проверок)
+    screenOf(id) {
+      const o = pickables.find((x) => x.userData.id === id); if (!o) return null;
+      const v = new THREE.Vector3(); o.getWorldPosition(v); v.y = 0.08; v.project(camera);
+      const r = renderer.domElement.getBoundingClientRect();
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
     },
     render
   };

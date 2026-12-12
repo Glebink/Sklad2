@@ -1109,6 +1109,26 @@ const tests = {
     eq(d.errors.concat(d2.errors, m.errors), [], "ошибки страницы"); await d.close(); await d2.close(); await m.close();
   },
 
+  async "карта склада: паллету и стеллаж тащат мышью в 3D"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    const pal = await p.evaluate(() => { const o = mapLayout().pallets[0]; return { id: o.id, x: o.x, y: o.y }; });
+    const at = await p.evaluate((id) => map3d.screenOf(id), pal.id);
+    await p.mouse.move(at.x, at.y); await p.mouse.down();
+    await p.mouse.move(at.x + 60, at.y + 40, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(200);
+    const now = await p.evaluate((id) => { const o = mapLayout().pallets.find((x) => x.id === id); return { x: o.x, y: o.y }; }, pal.id);
+    assert(now.x !== pal.x || now.y !== pal.y, "паллета сдвинулась: " + JSON.stringify([pal, now]));
+    eq(await p.evaluate((id) => mapSel === id, pal.id), true, "паллета выбрана");
+    await p.click("#mapUndoBtn"); await p.waitForTimeout(100);
+    eq(await p.evaluate((id) => { const o = mapLayout().pallets.find((x) => x.id === id); return [o.x, o.y]; }, pal.id), [pal.x, pal.y], "отмена возвращает за один шаг");
+    // по пустому полу — камера крутится, ничего не двигается
+    const box = await (await p.$("#map3d")).boundingBox();
+    const L0 = await p.evaluate(() => JSON.stringify(mapLayout()));
+    await p.mouse.move(box.x + 30, box.y + box.height - 30); await p.mouse.down(); await p.mouse.move(box.x + 120, box.y + box.height - 60, { steps: 5 }); await p.mouse.up();
+    eq(await p.evaluate(() => JSON.stringify(mapLayout())), L0, "пустое место — расстановка не меняется");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: ящики на полках — в ряд, стопкой, детали, вид спереди"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForTimeout(300);
