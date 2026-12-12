@@ -27,9 +27,9 @@ function mapClamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 function mapEvenShelves(h, n) {
   n = mapClamp(n | 0, 1, 20);
-  if (n === 1) return [100];
+  if (n === 1) return [120];
   const out = [];
-  for (let i = 0; i < n; i++) out.push(Math.round((100 + i * (h - 100) / (n - 1)) / 10) * 10);
+  for (let i = 0; i < n; i++) out.push(Math.round((120 + i * (h - 120) / (n - 1)) / 10) * 10);
   return out;
 }
 // Верхняя стена помещения: окно во внутренний склад и справа от него дверь туда (800, открывается в помещение,
