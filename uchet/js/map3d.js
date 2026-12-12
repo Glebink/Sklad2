@@ -50,6 +50,46 @@ function bin(W, H, D, mat, edgeMat, lipMat) {
   add(box(W * 0.56, H * 0.28, 0.004, lipMat), 0, H * 0.27, D / 2 + 0.002);       // карман под этикетку
   return g;
 }
+// Куча деталей в ящике: «горка» и мелкие предметы сверху. Цвета — по деталям, раскладка — по id ящика (всегда одинаковая).
+const pileGeo = { dome: null, cube: null, rod: null };
+function rnd(seed) { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
+function pile(W, H, D, colors, seed, matOf) {
+  if (!pileGeo.dome) {
+    pileGeo.dome = new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    pileGeo.cube = new THREE.BoxGeometry(1, 1, 1);
+    pileGeo.rod = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
+    Object.values(pileGeo).forEach((g) => { g.userData.keep = true; });
+  }
+  const g = new THREE.Group(), r = rnd(seed);
+  const rx = W * 0.42, rz = D * 0.36, cz = -D * 0.08, top = H * 0.5;          // горка выше к задней стенке, ниже переда
+  const dome = new THREE.Mesh(pileGeo.dome, matOf(colors[0], 0.8));
+  dome.scale.set(rx, top, rz); dome.position.set(0, 0.006, cz); g.add(dome);
+  const n = 12;
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, k = Math.sqrt(r()) * 0.85;
+    const x = Math.cos(a) * k * rx, z = cz + Math.sin(a) * k * rz;
+    const y = top * Math.sqrt(Math.max(0, 1 - k * k));
+    const sz = Math.min(W, D) * (0.12 + r() * 0.12), rod = r() < 0.4;
+    const m = new THREE.Mesh(rod ? pileGeo.rod : pileGeo.cube, matOf(colors[i % colors.length], 1));
+    if (rod) m.scale.set(sz * 0.35, sz * 1.4, sz * 0.35); else m.scale.set(sz, sz * (0.4 + r() * 0.5), sz * (0.6 + r() * 0.5));
+    m.position.set(x, y + 0.006, z); m.rotation.set(r() * 3, r() * 3, r() * 3);
+    g.add(m);
+  }
+  return g;
+}
+// Фото детали — текстура по ссылке; кэш на всё время, кадрируется в квадрат
+const photoTex = new Map();
+function photoTexture(url, onReady) {
+  if (photoTex.has(url)) return photoTex.get(url);
+  const t = new THREE.TextureLoader().setCrossOrigin("anonymous").load(url, (tex) => {
+    const im = tex.image, a = im.width / im.height;
+    if (a > 1) { tex.repeat.set(1 / a, 1); tex.offset.set((1 - 1 / a) / 2, 0); } else { tex.repeat.set(1, a); tex.offset.set(0, (1 - a) / 2); }
+    tex.needsUpdate = true; onReady();
+  }, undefined, () => {});
+  t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true;
+  photoTex.set(url, t);
+  return t;
+}
 // Сетка-ограждение: прутья 150 мм по вертикали и 300 мм по горизонтали; рамка и стойки (через ~1,5 м) — серые трубы 30 мм
 function meshPanel(len, h, M) {
   const g = new THREE.Group(), pts = [], t = 0.03;
@@ -99,8 +139,8 @@ export function create(el, opts) {
 
   function disposeAll(obj) {
     obj.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+      if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose();
+      if (o.material) { if (o.material.map && !o.material.map.userData.keep) o.material.map.dispose(); o.material.dispose(); }
     });
   }
 
@@ -191,6 +231,8 @@ export function create(el, opts) {
     const deckMat = new THREE.MeshLambertMaterial({ color: dark ? 0x8E949D : 0xA9AEB5 });
     const deckEdge = new THREE.LineBasicMaterial({ color: 0x6B7079 });
     const selLine = new THREE.LineBasicMaterial({ color: dark ? 0x9db2e6 : 0x2B4C9B });
+    const pileMats = {};
+    const matOf = (hex, k) => { const key = hex + k; if (!pileMats[key]) { const c = new THREE.Color(hex); c.multiplyScalar(k); pileMats[key] = new THREE.MeshLambertMaterial({ color: c }); } return pileMats[key]; };
     L.racks.forEach((r) => {
       const g = new THREE.Group(), w = r.w * S, d = r.d * S, h = r.h * S;
       const post = 0.04, bh = 0.05, bt = 0.02;   // стойка 40 мм, перекладина 50×20 мм
@@ -208,6 +250,7 @@ export function create(el, opts) {
         });
         const deck = box(inW - bt * 2, 0.01, inD, deckMat, deckEdge); deck.position.set(0, top - 0.005, 0); g.add(deck);
       });
+      // материалы кучи — общие на все ящики этого кадра
       // ящики на полках: x — от левой стойки, y — от переднего края (перед стеллажа — +Z)
       (boxes || []).filter((b) => b.rack === r.id).forEach((b) => {
         const bw = b.w * S, bd = b.d * S, bh = b.h * S, bm = new THREE.MeshLambertMaterial({ color: new THREE.Color(b.color) });
@@ -216,6 +259,14 @@ export function create(el, opts) {
           // ширина спереди и глубина — как у типа; повёрнутый ящик смотрит открытым боком
           const W = (b.rot ? bd : bw) - 0.004, D = (b.rot ? bw : bd) - 0.004;
           m = bin(W, bh - 0.004, D, bm, b.id === sel ? selLine : edge, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
+          if (b.fill && b.fill.length) {   // не пустой — внутри куча, на кармане фото детали
+            m.add(pile(W, bh - 0.004, D, b.fill, b.id, matOf));
+            if (b.photo) {
+              const ps = Math.min(W * 0.56, (bh - 0.004) * 0.28) * 0.92;
+              const ph = new THREE.Mesh(new THREE.PlaneGeometry(ps, ps), new THREE.MeshBasicMaterial({ map: photoTexture(b.photo, () => renderer.render(scene, camera)) }));
+              ph.position.set(0, (bh - 0.004) * 0.27, D / 2 + 0.005); m.add(ph);
+            }
+          }
           if (b.rot) m.rotation.y = -Math.PI / 2;
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S, d / 2 - b.y * S - bd / 2);
         } else {

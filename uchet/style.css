@@ -2161,3 +2161,5 @@ html body { overflow-x: clip; }
 .mp-item.locked { cursor: pointer; }
 #viewMap .map-f input:disabled { color: var(--muted); background: transparent; }
 .map-lk { font-size: .8em; }
+.mf-pile, .mf-photo { pointer-events: none; }
+.mf-pile path { stroke: rgba(0,0,0,.25); stroke-width: 4; }

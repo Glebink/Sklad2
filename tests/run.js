@@ -1212,6 +1212,28 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: ящик с деталями — куча внутри и фото, пустой — пустой"() {
+    const s = seededServer();
+    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
+    s.db.files["cat5/333.jpg"] = png;
+    Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg" });
+    const d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    for (let i = 0; i < 3; i++) await p.click('#mapSide [data-addbox="green"]');
+    await p.evaluate(() => { const L = mapLayout(); mapEdit(() => {
+      L.boxes[0].items = [{ code: "333", name: "Звонок", qty: 5 }];
+      L.boxes[1].items = [{ code: "", name: "Болт без фото", qty: 2 }]; }); });
+    await p.waitForTimeout(500);
+    const b3 = await p.evaluate(() => mapBoxes3d(mapLayout()).map((b) => [b.fill.length, /^blob:/.test(b.photo)]));
+    eq(b3, [[1, true], [1, false], [0, false]], "куча у наполненных, фото — где есть в «Складе»");
+    const ids = await p.evaluate(() => mapLayout().boxes.map((b) => b.id));
+    eq(await p.$$eval(`#mapFront [data-box="${ids[0]}"] image.mf-photo`, (a) => a.length), 1, "спереди — фото детали");
+    eq(await p.$$eval(`#mapFront [data-box="${ids[1]}"] .mf-pile`, (a) => a.length), 1, "без фото — куча");
+    eq(await p.$$eval(`#mapFront [data-box="${ids[2]}"] .mf-pile, #mapFront [data-box="${ids[2]}"] image`, (a) => a.length), 0, "пустой — пустой");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: ящики на полках — в ряд, стопкой, детали, вид спереди"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForTimeout(300);

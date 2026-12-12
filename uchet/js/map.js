@@ -845,6 +845,23 @@ function mapSetPane(front) {
   document.querySelectorAll("#viewMap [data-pane]").forEach((b) => b.classList.toggle("on", (b.dataset.pane === "front") === mapFrontView));
   if (mapData) mapRenderFront(mapLayout());
 }
+// внутри ящика спереди: фото детали, а нет фото — «куча» цветом деталей
+let mapClipN = 0;
+function mapFrontFill(b, x, y, w, h) {
+  const url = mapBoxPhoto(b), name = b.items.map((it) => it.code || it.name).filter(Boolean).join(", ");
+  if (url) {
+    const id = "mfc" + (++mapClipN);
+    return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath>` +
+      `<image class="mf-photo" href="${escapeHtml(url)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"><title>${escapeHtml(name)}</title></image>`;
+  }
+  const cs = mapPileColors(b), r = h * 0.8, base = y + h;
+  let d = `M${x} ${base}`;
+  const n = 7;
+  for (let i = 0; i <= n; i++) { const px = x + (w * i) / n, k = 1 - Math.abs(i / n - 0.5) * 1.4, py = base - r * Math.max(0.15, k) - ((i * 37) % 5) * h * 0.02; d += `L${px} ${py}`; }
+  d += `L${x + w} ${base}Z`;
+  const dots = [0.18, 0.36, 0.52, 0.68, 0.84].map((f, i) => `<circle cx="${x + w * f}" cy="${base - r * (0.25 + (i % 2) * 0.25)}" r="${h * 0.13}" style="fill:${cs[(i + 1) % cs.length]}"/>`).join("");
+  return `<g class="mf-pile"><path d="${d}" style="fill:${cs[0]}"/>${dots}</g>`;
+}
 function mapRenderFront(L) {
   const svg = document.getElementById("mapFront");
   if (!svg || svg.hasAttribute("hidden")) return;
@@ -880,8 +897,9 @@ function mapRenderFront(L) {
       `<rect x="${x}" y="${y}" width="${D.w}" height="${D.h}" rx="12" style="fill:${t.color}"/>` +
       (b.t === "carton" ? `<path class="mf-tape" d="M${x + D.w / 2} ${y}v${D.h}"/>` : (b.rot ? `<rect class="mf-lip" x="${x}" y="${y}" width="${D.w}" height="${D.h * 0.12}"/>` :
         `<rect class="mf-in" x="${x + D.w * 0.06}" y="${y + D.h * 0.04}" width="${D.w * 0.88}" height="${D.h * 0.46}"/>` +
+        (txt ? mapFrontFill(b, x + D.w * 0.06, y + D.h * 0.04, D.w * 0.88, D.h * 0.46) : "") +
         `<rect class="mf-lip" x="${x + D.w * 0.22}" y="${y + D.h * 0.58}" width="${D.w * 0.56}" height="${D.h * 0.3}" rx="6"/>`)) +
-      (txt ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.3}" text-anchor="middle" font-size="${fs}">${escapeHtml(String(txt).slice(0, 14))}</text>` : "") +
+      (txt && (b.t === "carton" || b.rot || !mapBoxPhoto(b)) ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.3}" text-anchor="middle" font-size="${fs}">${escapeHtml(String(txt).slice(0, 14))}</text>` : "") +
       (qty !== "" ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.75}" text-anchor="middle" font-size="${fs}" class="mf-qty">${qty} шт</text>` : "") +
       `</g>`);
   });
@@ -944,13 +962,44 @@ function mapFrontUp(e) {
   mapRender();
 }
 // Для 3D: где стоит каждый ящик (в мм относительно стеллажа)
+// Наполненный ящик: цвета «кучи» по деталям (сталь, чёрный пластик, латунь, серебро…) и фото первой детали со «Склада»
+const MAP_PILE = ["#8C9096", "#3A3D42", "#C9A64B", "#B8BCC2", "#6E7F95", "#A0735A", "#5E6B5A"];
+function mapPileColors(b) {
+  return b.items.filter((it) => it.code || it.name).map((it) => {
+    let h = 0; for (const ch of String(it.code || it.name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return MAP_PILE[h % MAP_PILE.length];
+  });
+}
+function mapItemPhotoPath(it) {
+  const code = String(it.code || "").toLowerCase(); if (!code || typeof warehouse === "undefined") return "";
+  const p = (warehouse.parts || []).concat(warehouse.consumables || []).find((x) => String(x.code || "").toLowerCase() === code);
+  return (p && p.photo) || "";
+}
+// ссылки на фото — временные; пока нет — берём пачкой и перерисовываем
+let mapPhotoWait = null;
+function mapBoxPhoto(b) {
+  const it = b.items.find((x) => mapItemPhotoPath(x)); if (!it) return "";
+  const path = mapItemPhotoPath(it), c = typeof partPhotoUrls !== "undefined" && partPhotoUrls[path];
+  if (c && c.until > Date.now()) return c.url;
+  if (typeof partPhotoUrlsFor === "function" && window.Auth && Auth.sb) {
+    if (!mapPhotoWait) {
+      mapPhotoWait = new Set();
+      setTimeout(() => {
+        const paths = [...mapPhotoWait];
+        partPhotoUrlsFor(Auth.sb, paths).then(() => { mapPhotoWait = null; if (currentTab === "map") mapRender(); }).catch(() => {});
+      }, 0);
+    }
+    mapPhotoWait.add(path);
+  }
+  return "";
+}
 function mapBoxes3d(L) {
   const bad = mapBoxProblems(L);
   return L.boxes.map((b) => {
     const p = mapBoxPos(L, b), D = mapBoxDims(b), r = L.racks.find((x) => x.id === p.rack);
     if (!r || r.shelves[p.shelf] === undefined) return null;
     return { id: b.id, rack: r.id, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapBoxType(b).color, bad: bad.has(b.id),
-      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot ? 1 : 0 };
+      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot ? 1 : 0, fill: mapPileColors(b), photo: mapBoxPhoto(b) };
   }).filter(Boolean);
 }
 function mapTypesHtml() {
