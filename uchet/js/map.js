@@ -47,7 +47,7 @@ function mapDefaultPallets() {
 function mapNewLayout(name) {
   return {
     id: mapUid(), name: name || "Основная",
-    hall: mapHallDefaults({ w: 24000, d: 10000 }),
+    hall: mapHallDefaults({ w: 12000, d: 8500 }),
     cage: { w: 7000, d: 7000, h: 2500, door: { side: "e", off: 3100, w: 800 } },   // калитка посередине правой сетки
     racks: [], pallets: mapDefaultPallets()
   };
@@ -55,7 +55,7 @@ function mapNewLayout(name) {
 function mapNormalize(d) {
   if (!d || !Array.isArray(d.layouts) || !d.layouts.length) {
     const L = mapNewLayout(); L.boxes = [];
-    return { v: 1, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
+    return { v: 2, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
   }
   d.layouts.forEach((L) => {
     L.hall = L.hall || { w: 12000, d: 10000 };
@@ -73,6 +73,16 @@ function mapNormalize(d) {
     mapHallDefaults(L.hall);
   });
   d.layouts.forEach((L) => { L.boxes = L.boxes || []; });
+  // v2: помещение по умолчанию 24 × 10 м урезано до 12 × 8,5 м (лишнее справа и снизу не нужно)
+  if (!(d.v >= 2)) {
+    d.layouts.forEach((L) => {
+      if (L.hall.w === 24000 && L.hall.d === 10000) {
+        L.hall.w = 12000; L.hall.d = 8500;
+        L.racks.forEach((r) => mapFit("rack", r, L)); L.pallets.forEach((p) => mapFit("pallet", p, L));
+      }
+    });
+    d.v = 2;
+  }
   if (!Array.isArray(d.types) || !d.types.length) d.types = JSON.parse(JSON.stringify(MAP_DEF_TYPES));
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
   return d;
@@ -1018,7 +1028,14 @@ function mapEnsure3d() {
   on("mapMakeCurBtn", mapMakeCurrent);
   on("mapDelLayoutBtn", mapDeleteLayout);
   on("mapMenuBtn", () => mapToggle("menu-open", "mapMenuBtn"));
-  on("mapPlanBtn", () => { if (mapToggle("plan-open", "mapPlanBtn")) mapRender(); });
+  on("mapPlanBtn", () => {
+    if (matchMedia("(max-width: 899px)").matches) { if (mapToggle("plan-open", "mapPlanBtn")) mapRender(); return; }
+    const hidden = mapToggle("plan-off", "mapPlanBtn");
+    document.getElementById("mapPlanBtn").setAttribute("aria-expanded", hidden ? "false" : "true");
+    try { localStorage.setItem("sklad2_map_plan_off", hidden ? "1" : ""); } catch (e) {}
+    mapRender();
+  });
+  try { if (localStorage.getItem("sklad2_map_plan_off") === "1") document.getElementById("viewMap").classList.add("plan-off"); } catch (e) {}
   // на телефоне меню закрывается после действия
   document.getElementById("mapActions").addEventListener("click", (e) => { if (e.target.closest("button")) mapToggle("menu-open", "mapMenuBtn", false); });
   document.getElementById("mapPad").addEventListener("click", (e) => { const b = e.target.closest("[data-mv]"); if (b) mapPadPress(b.dataset.mv); });

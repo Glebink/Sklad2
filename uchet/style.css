@@ -2026,6 +2026,14 @@ html body { overflow-x: clip; }
 .map-actions { display: contents; }
 .map-mob { display: none; }
 .map-pad { display: none; }
+/* на ПК: кнопка «План» прячет/показывает план сверху, 3D тогда на всю высоту */
+@media (min-width: 900px) {
+  #mapPlanBtn { display: inline-flex; align-items: center; }
+  #viewMap:not(.plan-off) #mapPlanBtn { background: var(--accent-soft); }
+  #viewMap.plan-off .map-body { grid-template-rows: minmax(0, 1fr); }
+  #viewMap.plan-off .map-body > .map-pane:first-child { display: none; }
+  #viewMap.plan-off .map-side { grid-row: 1; }
+}
 @media (max-width: 899px) {
   .map-mob { display: inline-flex; margin: 0; }
   #viewMap.menu-open #mapMenuBtn, #viewMap.plan-open #mapPlanBtn { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }

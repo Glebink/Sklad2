@@ -1030,7 +1030,15 @@ const tests = {
     await p.click('#mapSide .map-fold[data-fold=shelves] > summary');
     await p.fill('#mapSide [data-k="shelfN"]', "4"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await p.waitForTimeout(100);
     l = await L(); eq([l.racks[0].w, l.racks[0].shelves.length, l.racks[0].shelves[3]], [1200, 4, 2000], "ширина и полки из панели");
-    eq([l.pallets.length, l.pallets[0].w, l.pallets[0].d, l.hall.w], [2, 1200, 1200, 24000], "по умолчанию — 2 паллеты 1,2×1,2, помещение 24 м");
+    eq([l.pallets.length, l.pallets[0].w, l.pallets[0].d, l.hall.w], [2, 1200, 1200, 12000], "по умолчанию — 2 паллеты 1,2×1,2, помещение 12 м");
+    eq(l.hall.d, 8500, "глубина помещения 8,5 м");
+    // ПК: «План» прячет план сверху, 3D — на всю высоту
+    const h3 = await p.$eval("#map3d", (e) => e.getBoundingClientRect().height);
+    await p.click("#mapPlanBtn"); await p.waitForTimeout(150);
+    eq(await p.isVisible("#mapPlan"), false, "план спрятан");
+    assert(await p.$eval("#map3d", (e) => e.getBoundingClientRect().height) > h3 * 1.5, "3D стало выше");
+    await p.click("#mapPlanBtn"); await p.waitForTimeout(150);
+    eq(await p.isVisible("#mapPlan"), true, "план снова виден");
     eq([l.hall.win.w, l.hall.door.w, l.hall.alarm.off], [1800, 800, 8600], "окно, дверь во внутренний склад, кнопка тревоги");
     eq(await p.$$eval("#mapPlan .mp-win, #mapPlan .mp-hdoor-arc", (a) => a.length), 2, "на плане — окно и дверь");
     await p.click("#mapAddHalfBtn"); await p.waitForTimeout(100);
