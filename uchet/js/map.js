@@ -55,7 +55,7 @@ function mapNewLayout(name) {
 function mapNormalize(d) {
   if (!d || !Array.isArray(d.layouts) || !d.layouts.length) {
     const L = mapNewLayout(); L.boxes = [];
-    return { v: 4, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
+    return { v: 5, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
   }
   d.layouts.forEach((L) => {
     L.hall = L.hall || { w: 12000, d: 10000 };
@@ -94,6 +94,18 @@ function mapNormalize(d) {
     d.v = 4;
   }
   if (!Array.isArray(d.types) || !d.types.length) d.types = JSON.parse(JSON.stringify(MAP_DEF_TYPES));
+  // v5: ящик глубже полки свисает вперёд (до 20% своей глубины), а не торчит сзади
+  if (!(d.v >= 5)) {
+    d.layouts.forEach((L) => L.boxes.forEach((b) => {
+      if (b.on) return;
+      const r = L.racks.find((x) => x.id === b.rack); if (!r) return;
+      const t = b.t === "carton" ? b.size || {} : d.types.find((x) => x.id === b.t) || {};
+      const dd = b.rot ? t.w : t.d; if (!(dd > 0)) return;
+      const back = b.y + dd - r.d;
+      if (back > 0 && b.y - back >= -dd * MAP_OVERHANG) b.y -= back;
+    }));
+    d.v = 5;
+  }
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
   return d;
 }
@@ -596,6 +608,11 @@ function mapRenderSide(L) {
 function mapApplyField(el) {
   const k = el.dataset.k, L = mapLayout(), hit = mapFind(mapSel);
   if (k === "shelfSel") { mapShelfSel = +el.value || 0; mapRender(); return; }
+  if (k === "addCarton") {
+    const v = el.value.trim(); if (!v) return;
+    const p = mapFindPart(v); if (!p) { alert("Нет такой позиции на складе: " + v); return; }
+    el.value = ""; mapBoxAdd("carton", p); return;
+  }
   if (/^(type|box|item)\./.test(k)) { mapApplyBoxField(el); return; }
   mapEdit(() => {
     if (!hit) {
@@ -708,7 +725,9 @@ const MAP_DEF_TYPES = [
   { id: "red", name: "Красный", color: "#C0453A", w: 310, d: 500, h: 250 },
   { id: "blue", name: "Синий", color: "#2F6DB5", w: 310, d: 500, h: 250 }
 ];
-const MAP_POST = 40, MAP_BEAM = 50;      // стойка и перекладина стеллажа, мм
+const MAP_POST = 40, MAP_BEAM = 50;
+const MAP_OVERHANG = 0.2;                 // ящик глубже полки может свисать вперёд на 20% своей глубины
+function mapMinY(r, D) { return Math.min(0, r.d - D.d); }      // стойка и перекладина стеллажа, мм
 let mapFrontView = false;                 // под планом: false — 3D, true — стеллаж спереди
 let mapShelfSel = 0, mapLastRack = null;
 
@@ -742,7 +761,7 @@ function mapBoxProblems(L) {
   L.boxes.forEach((b) => {
     const p = mapBoxPos(L, b), r = L.racks.find((x) => x.id === p.rack); if (!r) return;
     const D = mapBoxDims(b);
-    if (p.x < 0 || p.x + D.w > mapInnerW(r) + 1 || p.y < 0 || p.y + D.d > r.d + 1) bad.set(b.id, "выходит за полку");
+    if (p.x < 0 || p.x + D.w > mapInnerW(r) + 1 || p.y < -D.d * MAP_OVERHANG - 1 || p.y + D.d > r.d + 1) bad.set(b.id, "выходит за полку");
     else if (p.base + D.h > mapShelfGap(L, r, p.shelf)) bad.set(b.id, "не влезает по высоте");
     const below = mapBoxById(L, b.on);
     if (below) { const B = mapBoxDims(below); if (D.w > B.w + 1 || D.d > B.d + 1) bad.set(b.id, "шире нижнего ящика"); }
@@ -761,7 +780,8 @@ function mapPlaceBox(L, r, shelf, b) {
   const D = mapBoxDims(b), W = mapInnerW(r);
   const others = mapBoxesOn(L, r.id, shelf).filter((x) => !x.on && x !== b);
   const free = (x, y) => !others.some((o) => { const O = mapBoxDims(o); return mapOverlap({ x, y, w: D.w, d: D.d }, { x: o.x, y: o.y, w: O.w, d: O.d }); });
-  for (let y = 0; y + D.d <= r.d; y += 10) for (let x = 0; x + D.w <= W; x += 10)
+  const y0 = mapMinY(r, D);
+  if (y0 >= -D.d * MAP_OVERHANG) for (let y = y0; y + D.d <= r.d; y += 10) for (let x = 0; x + D.w <= W; x += 10)
     if (free(x, y)) { Object.assign(b, { rack: r.id, shelf, x, y, on: null }); return true; }
   for (const o of others.slice().sort((a, c) => a.y - c.y || a.x - c.x)) {
     const top = mapBoxTop(L, o), T = mapBoxDims(top);
@@ -769,7 +789,7 @@ function mapPlaceBox(L, r, shelf, b) {
       Object.assign(b, { rack: r.id, shelf, x: o.x, y: o.y, on: top.id }); return true;
     }
   }
-  Object.assign(b, { rack: r.id, shelf, x: 0, y: 0, on: null });
+  Object.assign(b, { rack: r.id, shelf, x: 0, y: Math.max(y0, -D.d * MAP_OVERHANG), on: null });
   return false;
 }
 // Стеллаж для вида спереди: выбранный, стеллаж выбранного ящика или последний открытый
@@ -780,13 +800,16 @@ function mapFrontRack(L) {
   if (b) return L.racks.find((r) => r.id === mapBoxRoot(L, b).rack) || null;
   return L.racks.find((r) => r.id === mapLastRack) || null;
 }
-function mapBoxAdd(typeId) {
+// размер коробки детали со «Склада»: dims = [длина (вглубь), ширина (спереди), высота], мм
+function mapPartSize(p) { const a = p && p.dims; return Array.isArray(a) && a.length === 3 && a.every((n) => n > 0) ? { w: a[1], d: a[0], h: a[2] } : null; }
+function mapBoxAdd(typeId, part) {
   const L = mapLayout(), r = mapFrontRack(L); if (!r) return;
   let ok = true;
   mapEdit(() => {
     const shelf = mapClamp(mapShelfSel, 0, r.shelves.length - 1);
     const b = { id: mapUid(), t: typeId, rack: r.id, shelf, x: 0, y: 0, on: null, rot: 0, items: [] };
-    if (typeId === "carton") { b.size = Object.assign({ w: MAP_CARTON.w, d: MAP_CARTON.d, h: MAP_CARTON.h }, mapData.lastCarton || {}); mapFold.box = true; }
+    if (typeId === "carton") { b.size = Object.assign({ w: MAP_CARTON.w, d: MAP_CARTON.d, h: MAP_CARTON.h }, mapData.lastCarton || {}, mapPartSize(part) || {}); mapFold.box = !part; }
+    if (part) b.items = [{ code: part.code || "", name: part.name || "", qty: part.box || 0 }];
     ok = mapPlaceBox(L, r, shelf, b);
     L.boxes.push(b); mapSel = b.id; mapShelfSel = shelf;
   });
@@ -879,7 +902,10 @@ function mapApplyBoxField(el) {
     }
     if (k === "box.x" || k === "box.y") {
       const v = mapNum(el.value, null); if (v === null) return;
-      const root = mapBoxRoot(L, b); root[k.slice(4)] = Math.max(0, v); return;
+      const root = mapBoxRoot(L, b);
+      if (k === "box.y") { const r = L.racks.find((x) => x.id === root.rack); root.y = Math.max(r ? Math.max(mapMinY(r, mapBoxDims(root)), -mapBoxDims(root).d * MAP_OVERHANG) : 0, v); }
+      else root.x = Math.max(0, v);
+      return;
     }
     const i = +el.dataset.i;
     if (k === "item.part") {
@@ -887,7 +913,11 @@ function mapApplyBoxField(el) {
       if (!v) { b.items.splice(i, 1); return; }
       const p = mapFindPart(v);
       const it = b.items[i] || { qty: 0 };
-      if (p) { it.code = p.code || ""; it.name = p.name || ""; } else { it.code = ""; it.name = v; }
+      if (p) {
+        it.code = p.code || ""; it.name = p.name || "";
+        if (b.t === "carton" && !(it.qty > 0) && p.box) it.qty = p.box;                          // количество — «В коробке» со «Склада»
+        if (b.t === "carton" && i === 0 && mapPartSize(p)) b.size = mapPartSize(p);                // размер — «Размер Д/Ш/В»
+      } else { it.code = ""; it.name = v; }
       b.items[i] = it;
       b.items = b.items.filter(Boolean).slice(0, 3);
       return;
@@ -1081,6 +1111,8 @@ function mapRackBoxesHtml(L, r) {
   let h = `<div class="map-h">Ящики${n ? ` <span class="map-sub">${n}</span>` : ""}</div>`;
   h += `<label class="map-f"><span>Полка</span><select data-k="shelfSel">${r.shelves.map((z, i) => `<option value="${i}"${i === shelf ? " selected" : ""}>Полка ${i + 1}</option>`).join("")}</select></label>`;
   h += `${mapAddBoxBtns()}`;
+  mapPartsDatalist();
+  h += `<label class="map-f map-addpart"><span>Коробка с деталью</span><input type="text" list="mapPartsList" data-k="addCarton" placeholder="код или название" autocomplete="off"></label>`;
   return h;
 }
 function mapPartsDatalist() {

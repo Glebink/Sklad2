@@ -825,7 +825,7 @@ const tests = {
     await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
     await p.waitForTimeout(100);
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(200);
-    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Модель", "Узел 5.0", "В коробке"], "категория, модель и узел — подпись слева");
+    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Модель", "Узел 5.0", "В коробке", "Размер Д/Ш/В"], "категория, модель и узел — подпись слева");
     const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
     assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
     await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await p.waitForTimeout(200);
@@ -1234,6 +1234,38 @@ const tests = {
     // ничего не выбрано — размеров нет
     await p.evaluate(() => { mapSel = null; mapRender(); });
     eq(await p.$$eval("#mapPlan .mp-dim", (a) => a.length), 0, "без выбора — без размеров");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "склад и карта: «Размер Д/Ш/В» и коробка с деталью — размер и количество со «Склада»"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(200);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
+    const lab = await p.$$eval("#whEditOverlay .field-label", (a) => a.filter((e) => e.offsetParent).map((e) => e.textContent.trim()));
+    eq(lab.indexOf("Размер Д/Ш/В"), lab.indexOf("В коробке") + 1, "сразу после «В коробке»");
+    await p.fill("#whEditDims", "400/300"); await p.click("#whEditSave"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => "dims" in warehouse.parts.find((x) => x.code === "333")), false, "два числа — не сохранилось");
+    await p.fill("#whEditBox", "20"); await p.fill("#whEditDims", "400 / 300 / 250"); await p.click("#whEditSave"); await p.waitForTimeout(200);
+    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").dims), [400, 300, 250], "размер сохранён");
+    await sync(p); eq(s.kv("potreblenie_warehouse_v1").parts.find((x) => x.code === "333").dims, [400, 300, 250], "ушло на сервер");
+    // карта: коробка с деталью — размер Ш×Д×В и количество «В коробке»
+    await p.click("#tabMapBtn"); await p.waitForTimeout(300);
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 450; r.shelves = [100, 730, 1370, 2000]; mapRender(); });
+    const lbl = await p.evaluate(() => mapPartLabel(warehouse.parts.find((x) => x.code === "333")));
+    await p.fill('#mapSide [data-k="addCarton"]', lbl); await p.press('#mapSide [data-k="addCarton"]', "Enter"); await p.waitForTimeout(150);
+    const b = await p.evaluate(() => { const b = mapLayout().boxes[0]; return { t: b.t, size: b.size, items: b.items.map((i) => [i.code, i.qty]), y: b.y, bad: mapBoxProblems(mapLayout()).has(b.id) }; });
+    eq([b.t, b.size, b.items], ["carton", { w: 300, d: 400, h: 250 }, [["333", 20]]], "коробка детали: 300 спереди × 400 вглубь × 250, 20 шт");
+    eq(b.bad, false, "встала без ошибок");
+    // ящик 500 вглубь на полке 450 — свисает вперёд на 50, без подсветки
+    await p.click('#mapSide [data-addbox="green"]').catch(async () => { await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); }); await p.click('#mapSide [data-addbox="green"]'); });
+    await p.waitForTimeout(100);
+    eq(await p.evaluate(() => { const b = mapLayout().boxes[1]; return [b.y, mapBoxProblems(mapLayout()).has(b.id)]; }), [-50, false], "ящик глубже полки свисает вперёд");
+    // обычная коробка + деталь в «Содержимое» — тоже подхватывает размер и количество
+    await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
+    await p.click('#mapSide [data-addbox="carton"]'); await p.waitForTimeout(100);
+    await p.fill('#mapSide [data-k="item.part"][data-i="0"]', lbl); await p.press('#mapSide [data-k="item.part"][data-i="0"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => { const b = mapLayout().boxes[2]; return [b.size, b.items[0].qty]; }), [{ w: 300, d: 400, h: 250 }, 20], "деталь в коробке — размер и количество со «Склада»");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

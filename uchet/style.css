@@ -2170,3 +2170,6 @@ html body { overflow-x: clip; }
 .mp-dim text { fill: var(--accent); font-size: 230px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 60px; }
 #viewMap .map-f.cm::after { content: "см"; color: var(--muted); font-size: 13px; margin-left: -6px; }
 #viewMap .map-f.cm input { width: 90px; }
+/* Карта: «Коробка с деталью» — поле поиска детали во всю ширину */
+#viewMap .map-f.map-addpart { flex-wrap: wrap; row-gap: 6px; }
+#viewMap .map-f.map-addpart input { flex: 1 1 100%; width: 100%; text-align: left; }

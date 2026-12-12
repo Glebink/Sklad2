@@ -598,6 +598,8 @@ function openWhEdit(section, index) {
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
   document.getElementById("whEditBox").value = item.box || "";
   document.getElementById("whEditBoxWrap").hidden = !canEditKeys();
+  document.getElementById("whEditDims").value = Array.isArray(item.dims) ? item.dims.join("/") : "";
+  document.getElementById("whEditDimsWrap").hidden = !canEditKeys();
   document.getElementById("whEditPhotoWrap").hidden = !canEditKeys();
   whEditPhotos = [item.photo || "", item.photo2 || ""];
   whEditPhotoShow();
@@ -632,6 +634,14 @@ document.getElementById("whEditSave").addEventListener("click", () => {
     }
   }
 
+  // размер коробки: три числа (мм) через «/», «x» или пробел
+  let dims = null;
+  const dimsRaw = canEditKeys() ? document.getElementById("whEditDims").value.trim() : "";
+  if (dimsRaw) {
+    const n = dimsRaw.split(/[\/xх×*\s]+/i).filter(Boolean).map((v) => Math.round(Number(v.replace(",", "."))));
+    if (n.length !== 3 || !n.every((v) => v > 0)) { alert("Размер Д/Ш/В — три числа в мм через «/», например 500/310/250."); return; }
+    dims = n;
+  }
   pushWhHistory();
   const oldItem = warehouse[section][index];
   const oldKey = countKey(section, oldItem);
@@ -641,6 +651,7 @@ document.getElementById("whEditSave").addEventListener("click", () => {
     if (keys) newItem.keys = keys; else delete newItem.keys;
     const box = Math.round(Number(String(document.getElementById("whEditBox").value).replace(",", ".")));
     if (box > 0) newItem.box = box; else delete newItem.box;   // в коробке, шт.
+    if (dims) newItem.dims = dims; else delete newItem.dims;   // размер коробки Д/Ш/В, мм
     const [ph1, ph2] = whEditPhotos.filter(Boolean);   // осталось одно — оно первое
     if (ph1) newItem.photo = ph1; else delete newItem.photo;
     if (ph2) newItem.photo2 = ph2; else delete newItem.photo2;
