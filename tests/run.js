@@ -1253,6 +1253,30 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: ящик не заезжает в соседа — встаёт вплотную"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    const r = await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 500; mapSel = r.id; mapShelfSel = 0; mapRender(); return r.id; });
+    for (let i = 0; i < 2; i++) { await p.evaluate((id) => { mapSel = id; mapShelfSel = 0; mapRender(); }, r); await p.click('#mapSide [data-addbox="green"]'); await p.waitForTimeout(80); }
+    const [b1, b2] = await p.evaluate(() => { const [a, b] = mapLayout().boxes; a.x = 0; b.x = 1000; mapRender(); return [a.id, b.id]; });
+    const X = (id) => p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).x, id);
+    // вид спереди: тянем второй ящик влево на первый — встаёт вплотную справа от него
+    await p.evaluate((id) => { mapSel = id; mapSetPane(true); mapRender(); }, b2);
+    const g = await (await p.$(`#mapFront [data-box="${b2}"]`)).boundingBox();
+    const g1 = await (await p.$(`#mapFront [data-box="${b1}"]`)).boundingBox();
+    await p.mouse.move(g.x + g.width / 2, g.y + g.height * 0.8); await p.mouse.down();
+    await p.mouse.move(g1.x + g1.width * 0.8, g.y + g.height * 0.8, { steps: 15 }); await p.mouse.up(); await p.waitForTimeout(150);
+    eq(await X(b2), 310, "вплотную к соседу (310 мм — ширина ящика)");
+    eq(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).on || null, b2), null, "не встал сверху");
+    // стрелкой влево — дальше не двигается
+    await p.evaluate((id) => { mapSel = id; mapRender(); document.activeElement && document.activeElement.blur(); }, b2);
+    await p.keyboard.press("Shift+ArrowLeft"); await p.waitForTimeout(100);
+    eq(await X(b2), 310, "стрелкой в соседа не заезжает");
+    eq(await p.evaluate(() => mapBoxProblems(mapLayout()).size), 0, "нет пересечений");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: название стеллажа и паллеты — в заголовке, занятое меняется местами"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForTimeout(300);

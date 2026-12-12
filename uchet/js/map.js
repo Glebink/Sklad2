@@ -720,9 +720,10 @@ function mapBoxDragTo(id, t) {
   } else {
     const r = L.racks.find((x) => x.id === t.rack); if (!r || r.shelves[t.shelf] === undefined) return;
     const D = mapBoxDims(b), minY = mapMinY(r, D);
-    Object.assign(b, { on: null, rack: r.id, shelf: t.shelf,
-      x: mapClamp(Math.round((t.x - D.w / 2) / 10) * 10, 0, Math.max(0, mapInnerW(r) - D.w)),
-      y: mapClamp(Math.round((t.y - D.d / 2) / 10) * 10, minY, Math.max(minY, r.d - D.d)) });
+    const y = mapClamp(Math.round((t.y - D.d / 2) / 10) * 10, minY, Math.max(minY, r.d - D.d));
+    const x = mapBoxFreeX(L, b, r, t.shelf, y, Math.round((t.x - D.w / 2) / 10) * 10);   // вплотную к соседям, не внутрь
+    if (x === null) return;
+    Object.assign(b, { on: null, rack: r.id, shelf: t.shelf, x, y });
   }
   if (JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]) === was) return;
   mapDrag.moved = true; mapShelfSel = mapBoxPos(L, b).shelf;
@@ -802,6 +803,21 @@ function mapBoxProblems(L) {
   return bad;
 }
 // Куда поставить: в ряд у переднего края, потом в глубину, потом сверху на стопку (если хватает высоты)
+// Куда поставить ящик b по ширине полки, чтобы не заехать в соседей (те, что пересекаются с ним по глубине):
+// ближайшее к wantX свободное место — вплотную к соседу. null — на полке нет места.
+function mapBoxFreeX(L, b, r, shelf, y, wantX) {
+  const D = mapBoxDims(b), maxX = Math.max(0, mapInnerW(r) - D.w), chain = mapBoxChain(L, b);
+  const obs = mapBoxesOn(L, r.id, shelf).filter((o) => !o.on && !chain.includes(o)).map((o) => ({ o, O: mapBoxDims(o) }))
+    .filter(({ o, O }) => y < o.y + O.d - 0.5 && y + D.d > o.y + 0.5);
+  const free = (x) => x >= 0 && x <= maxX && !obs.some(({ o, O }) => x < o.x + O.w - 0.5 && x + D.w > o.x + 0.5);
+  const want = mapClamp(wantX, 0, maxX);
+  if (free(want)) return want;
+  const cands = [0, maxX];
+  obs.forEach(({ o, O }) => cands.push(o.x - D.w, o.x + O.w));
+  let best = null;
+  cands.filter(free).forEach((x) => { if (best === null || Math.abs(x - want) < Math.abs(best - want)) best = x; });
+  return best;
+}
 function mapPlaceBox(L, r, shelf, b) {
   const D = mapBoxDims(b), W = mapInnerW(r);
   const others = mapBoxesOn(L, r.id, shelf).filter((x) => !x.on && x !== b);
@@ -883,8 +899,11 @@ function mapBoxMove(dx, dShelf) {
   const L = mapLayout(), b = mapSelBox(); if (!b) return;
   const root = mapBoxRoot(L, b), r = L.racks.find((x) => x.id === root.rack); if (!r) return;
   mapEdit(() => {
-    if (dx) root.x = mapClamp(root.x + dx, 0, Math.max(0, mapInnerW(r) - mapBoxDims(root).w));
-    if (dShelf) { root.shelf = mapClamp(root.shelf + dShelf, 0, r.shelves.length - 1); mapShelfSel = root.shelf; }
+    if (dx) { const x = mapBoxFreeX(L, root, r, root.shelf, root.y, root.x + dx); if (x !== null) root.x = x; }
+    if (dShelf) {
+      const sh = mapClamp(root.shelf + dShelf, 0, r.shelves.length - 1), x = mapBoxFreeX(L, root, r, sh, root.y, root.x);
+      if (x !== null) { root.shelf = sh; root.x = x; mapShelfSel = sh; }
+    }
   });
 }
 function mapTypeAdd() {
@@ -1054,9 +1073,9 @@ function mapFrontMove(e) {
     mapFDrag.moved = true;
     if (b.on) { const p = mapBoxPos(L, b); Object.assign(b, { rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: null }); }
   }
-  const D = mapBoxDims(b);
-  b.x = mapClamp(Math.round((pt.x - MAP_POST - mapFDrag.dx) / 10) * 10, 0, Math.max(0, mapInnerW(r) - D.w));
-  b.shelf = mapFrontShelfAt(r, -pt.y); mapShelfSel = b.shelf;
+  const sh = mapFrontShelfAt(r, -pt.y);   // вплотную к соседям, не внутрь
+  const x = mapBoxFreeX(L, b, r, sh, b.y, Math.round((pt.x - MAP_POST - mapFDrag.dx) / 10) * 10);
+  if (x !== null) { b.x = x; b.shelf = sh; mapShelfSel = sh; }
   mapRenderFront(L);
 }
 function mapFrontUp(e) {
