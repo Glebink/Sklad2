@@ -349,6 +349,11 @@ function mapDoorGeom(L) {
   // снаружи снизу смотрим вверх: левая рука — к левой стене
   return { a: [off, c.d], b: [off + w, c.d], hinge: [off, c.d], free: [off + w, c.d], open: [off, c.d + w] };
 }
+// Секции сетки: a — от стены до калитки, b — от калитки до угла, o — сторона без калитки
+function mapCageSecs(C) {
+  const len = C.door.side === "e" ? C.d : C.w, a = mapClamp(C.door.off, 0, Math.max(0, len - C.door.w));
+  return { a, b: Math.max(0, len - a - C.door.w), o: C.door.side === "e" ? C.w : C.d, len };
+}
 function mapWallSpan(H, o) {
   const w = Math.min(o.w, H.w), x0 = mapClamp(o.off, 0, H.w - w);
   return { x0, x1: x0 + w };
@@ -419,11 +424,12 @@ function mapRenderSide(L) {
   else if (!hit) {
     const C = L.cage;
     h += mapFoldOpen("dims", "Размеры основные");
-    h += `<div class="map-h">Склад деталей (сетка)</div>`;
-    h += mapField("Ширина, мм", "cage.w", C.w) + mapField("Глубина, мм", "cage.d", C.d) + mapField("Высота сетки, мм", "cage.h", C.h);
-    h += `<div class="map-h">Калитка в сетке</div>`;
-    h += `<label class="map-f"><span>Сторона</span><select data-k="door.side">${Object.keys(MAP_DOOR_SIDES).map((k) => `<option value="${k}"${C.door.side === k ? " selected" : ""}>${MAP_DOOR_SIDES[k]}</option>`).join("")}</select></label>`;
-    h += mapField(C.door.side === "s" ? "От левой стены, мм" : "От верхней стены, мм", "door.off", C.door.off) + mapField("Ширина, мм", "door.w", C.door.w);
+    const S = mapCageSecs(C);
+    h += `<div class="map-h">Сетка</div>`;
+    h += `<label class="map-f"><span>Калитка</span><select data-k="door.side">${Object.keys(MAP_DOOR_SIDES).map((k) => `<option value="${k}"${C.door.side === k ? " selected" : ""}>${MAP_DOOR_SIDES[k]}</option>`).join("")}</select></label>`;
+    h += mapField("До калитки", "sec.a", S.a) + mapField("Калитка", "door.w", C.door.w) + mapField("После калитки", "sec.b", S.b);
+    h += mapField("Сторона без калитки", "sec.o", S.o) + mapField("Высота", "cage.h", C.h);
+    h += `<div class="map-hint">Сторона с калиткой — ${S.len} мм</div>`;
     h += `<div class="map-h">Помещение</div>`;
     h += mapField("Ширина, мм", "hall.w", L.hall.w) + mapField("Глубина, мм", "hall.d", L.hall.d);
     h += `<div class="map-h">Окно во внутренний склад</div>`;
@@ -480,11 +486,19 @@ function mapApplyField(el) {
       const C = L.cage;
       if (k === "door.side") { C.door.side = el.value === "e" ? "e" : "s"; return; }
       const v = mapNum(el.value, null); if (v === null) return;
-      if (k === "cage.w") C.w = mapClamp(mapSnap(v), 1000, 50000);
-      if (k === "cage.d") C.d = mapClamp(mapSnap(v), 1000, 50000);
+      // сетка по секциям: до калитки, калитка, после калитки (их сумма — сторона с калиткой) и сторона без калитки
+      if (k === "sec.a" || k === "sec.b" || k === "door.w" || k === "sec.o") {
+        const S = mapCageSecs(C), side = C.door.side === "e" ? "d" : "w", other = side === "d" ? "w" : "d";
+        if (k === "sec.o") { C[other] = mapClamp(Math.round(v), 1000, 50000); }
+        else {
+          const a = k === "sec.a" ? mapClamp(Math.round(v), 0, 50000) : S.a;
+          const dw = k === "door.w" ? mapClamp(Math.round(v), 400, 5000) : C.door.w;
+          const b = k === "sec.b" ? mapClamp(Math.round(v), 0, 50000) : S.b;
+          C.door.off = a; C.door.w = dw; C[side] = mapClamp(a + dw + b, 1000, 50000);
+        }
+      }
       if (k === "cage.h") C.h = mapClamp(v, 500, 10000);
       if (k === "door.off") C.door.off = mapClamp(v, 0, 50000);
-      if (k === "door.w") C.door.w = mapClamp(v, 400, 5000);
       if (k === "hall.w") L.hall.w = mapClamp(mapSnap(v), 1000, 100000);
       if (k === "hall.d") L.hall.d = mapClamp(mapSnap(v), 1000, 100000);
       if (k === "win.off") L.hall.win.off = mapClamp(v, 0, 100000);

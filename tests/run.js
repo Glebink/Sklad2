@@ -1045,8 +1045,21 @@ const tests = {
     eq(await p.isVisible('#mapSide [data-k="door.side"]'), false, "размеры скрыты под кнопкой");
     await p.click('#mapSide .map-fold[data-fold=dims] > summary');
     await p.selectOption('#mapSide [data-k="door.side"]', "e"); await p.waitForTimeout(100);
-    eq(await p.isVisible('#mapSide [data-k="cage.w"]'), true, "после правки блок размеров остаётся раскрытым");
+    eq(await p.isVisible('#mapSide [data-k="sec.o"]'), true, "после правки блок размеров остаётся раскрытым");
     eq((await L()).cage.door.side, "e", "дверь справа");
+    // сетка по секциям: до калитки, калитка, после калитки, сторона без калитки
+    const setF = async (k, v) => { await p.fill(`#mapSide [data-k="${k}"]`, String(v)); await p.press(`#mapSide [data-k="${k}"]`, "Enter"); await p.waitForTimeout(80); };
+    const c0 = (await L()).cage;
+    await setF("sec.a", 2000);
+    eq([(await L()).cage.door.off, (await L()).cage.d], [2000, c0.d - c0.door.off + 2000], "«до калитки» сдвигает калитку, «после» не меняется");
+    await setF("sec.b", 3000);
+    eq((await L()).cage.d, 2000 + c0.door.w + 3000, "сторона с калиткой = до + калитка + после");
+    await setF("door.w", 900);
+    eq([(await L()).cage.door.off, (await L()).cage.d], [2000, 5900], "ширина калитки не трогает секции");
+    await setF("sec.o", 6500);
+    eq((await L()).cage.w, 6500, "сторона без калитки — своя");
+    await setF("sec.a", c0.door.off); await setF("door.w", c0.door.w); await setF("sec.b", c0.d - c0.door.off - c0.door.w); await setF("sec.o", c0.w);
+    eq([(await L()).cage.w, (await L()).cage.d, (await L()).cage.door.off], [c0.w, c0.d, c0.door.off], "вернули как было");
     eq(await p.$$eval("#mapPlan .mp-door-arc", (a) => a.length), 1, "дуга двери");
     // сохранение на сервер
     await p.waitForTimeout(1800);
