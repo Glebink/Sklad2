@@ -1212,6 +1212,31 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: расстояния до соседей — на плане, в 3D и полями в см"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    // две паллеты в ряд по X, между ними 300 мм
+    await p.evaluate(() => { mapEdit(() => { const L = mapLayout(), [a, b] = L.pallets; const Y = L.cage.d + 800; L.hall.d = Math.max(L.hall.d, Y + 3000); L.hall.w = Math.max(L.hall.w, 9000); a.x = 5000; a.y = Y; a.w = 1200; a.d = 1200; a.rot = 0; b.x = 6500; b.y = Y; b.w = 1200; b.d = 1200; b.rot = 0; L.pallets.length = 2; }); mapSel = mapLayout().pallets[0].id; mapRender(); });
+    const g = await p.evaluate(() => mapGaps(mapLayout(), mapFind(mapSel)).map((x) => [x.dir, x.gap, x.to]));
+    eq(g.find((x) => x[0] === "r"), ["r", 300, "П2"], "справа — до П2");
+    eq(g.find((x) => x[0] === "l"), ["l", 5000, "стена"], "слева — до стены");
+    eq(g.find((x) => x[0] === "u"), ["u", 800, "сетка"], "сверху — до сетки склада деталей");
+    eq(await p.$$eval("#mapPlan .mp-dim", (a) => a.length), g.length, "на плане — размерные линии");
+    assert(await p.$$eval("#mapPlan .mp-dim text", (a) => a.some((t) => t.textContent === "30 см")), "подпись 30 см");
+    // поле: 12 см до П2 — паллета встаёт точно, без шага сетки
+    eq(await p.$eval('#mapSide details[data-fold="gaps"]', (e) => e.open), true, "«Расстояния» раскрыты сразу");
+    await p.fill('#mapSide [data-k="gap.r"]', "12"); await p.press('#mapSide [data-k="gap.r"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().pallets[0].x), 6500 - 1200 - 120, "до П2 ровно 12 см");
+    // Ctrl+стрелка — по 1 см
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await p.keyboard.press("Control+ArrowLeft"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().pallets[0].x), 6500 - 1200 - 130, "Ctrl+← — на 1 см");
+    // ничего не выбрано — размеров нет
+    await p.evaluate(() => { mapSel = null; mapRender(); });
+    eq(await p.$$eval("#mapPlan .mp-dim", (a) => a.length), 0, "без выбора — без размеров");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: ящик с деталями — куча внутри и фото, пустой — пустой"() {
     const s = seededServer();
     const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");

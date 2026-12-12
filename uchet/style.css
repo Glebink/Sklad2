@@ -2141,7 +2141,7 @@ html body { overflow-x: clip; }
   #viewMap .map-pad:not([hidden]) { border: 0; border-radius: 18px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
   #viewMap .map-pad-row button { border: 0; background: var(--m-fill); border-radius: 12px; font-weight: 600; }
   #viewMap .map-f input, #viewMap .map-f select { font-size: 16px; height: 36px; }
-  #viewMap .map-f.mm input { width: 110px; }
+  #viewMap .map-f.mm input, #viewMap .map-f.cm input { width: 110px; }
   #viewMap.menu-open .map-actions .util { background: var(--m-fill); }
   #viewMap .map-sel { flex: 1 1 100%; }
   #viewMap .map-status { flex: 1; }
@@ -2163,3 +2163,10 @@ html body { overflow-x: clip; }
 .map-lk { font-size: .8em; }
 .mf-pile, .mf-photo { pointer-events: none; }
 .mf-pile path { stroke: rgba(0,0,0,.25); stroke-width: 4; }
+
+/* Карта: расстояния от выбранного до соседей */
+.mp-dim { pointer-events: none; }
+.mp-dim path { stroke: var(--accent); stroke-width: 24; fill: none; }
+.mp-dim text { fill: var(--accent); font-size: 230px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 60px; }
+#viewMap .map-f.cm::after { content: "см"; color: var(--muted); font-size: 13px; margin-left: -6px; }
+#viewMap .map-f.cm input { width: 90px; }

@@ -7,20 +7,22 @@ import { OrbitControls } from "../../lib/three/OrbitControls.js";
 const S = 0.001;
 const css = (name, def) => (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || def;
 
-function label(text, dark) {
-  const c = document.createElement("canvas");
-  c.width = 256; c.height = 128;
-  const g = c.getContext("2d");
+function label(text, dark, opt) {
+  const wide = !!(opt && opt.top), c = document.createElement("canvas");
+  c.width = wide ? 512 : 256; c.height = 128;
+  const g = c.getContext("2d"), cx = c.width / 2;
   g.font = "600 72px 'IBM Plex Sans', system-ui, sans-serif";
   g.textAlign = "center"; g.textBaseline = "middle";
   g.lineWidth = 10; g.strokeStyle = dark ? "rgba(0,0,0,.75)" : "rgba(255,255,255,.9)";
-  g.strokeText(text, 128, 66);
-  g.fillStyle = dark ? "#E8EBF1" : "#161A22";
-  g.fillText(text, 128, 66);
+  g.strokeText(text, cx, 66);
+  g.fillStyle = wide ? (dark ? "#9db2e6" : "#2B4C9B") : (dark ? "#E8EBF1" : "#161A22");
+  g.fillText(text, cx, 66);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
-  sp.scale.set(0.9, 0.45, 1);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: !wide }));
+  const k = (opt && opt.k) || 1;
+  sp.scale.set(0.9 * k * (wide ? 2 : 1), 0.45 * k, 1);
+  if (wide) sp.renderOrder = 10;
   return sp;
 }
 function box(w, h, d, mat, edgeMat) {
@@ -144,7 +146,7 @@ export function create(el, opts) {
     });
   }
 
-  function build(L, sel, boxes) {
+  function build(L, sel, boxes, dims) {
     disposeAll(world); scene.remove(world);
     world = new THREE.Group(); scene.add(world); pickables = [];
     const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
@@ -299,6 +301,21 @@ export function create(el, opts) {
       world.add(g); pickables.push(g);
     });
 
+    // расстояния от выбранного до соседей: линия по полу с засечками и подпись в см (поверх всего)
+    if (dims && dims.length) {
+      const dm = new THREE.LineBasicMaterial({ color: dark ? 0x9db2e6 : 0x2B4C9B, depthTest: false });
+      const pts = [], y = 0.03, tk = 0.08;
+      dims.forEach((g) => {
+        const x1 = g.x1 * S, z1 = g.y1 * S, x2 = g.x2 * S, z2 = g.y2 * S, hz = z1 === z2;
+        pts.push(x1, y, z1, x2, y, z2);
+        if (hz) pts.push(x1, y, z1 - tk, x1, y, z1 + tk, x2, y, z2 - tk, x2, y, z2 + tk);
+        else pts.push(x1 - tk, y, z1, x1 + tk, y, z1, x2 - tk, y, z2, x2 + tk, y, z2);
+        const lb = label(g.text, dark, { k: 1, top: true });
+        lb.position.set((x1 + x2) / 2, 0.22, (z1 + z2) / 2); world.add(lb);
+      });
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+      const ln = new THREE.LineSegments(geo, dm); ln.renderOrder = 9; world.add(ln);
+    }
     if (!framed) {
       framed = true;
       controls.target.set(C.w * S / 2, 0.6, C.d * S / 2);
@@ -354,11 +371,11 @@ export function create(el, opts) {
 
   resize();
   return {
-    update(L, sel, boxes) {
-      const key = JSON.stringify(L) + "|" + sel + "|" + JSON.stringify(boxes || []);
+    update(L, sel, boxes, dims) {
+      const key = JSON.stringify(L) + "|" + sel + "|" + JSON.stringify(boxes || []) + "|" + JSON.stringify(dims || []);
       if (key === lastKey) return;
       lastKey = key;
-      build(L, sel, boxes);
+      build(L, sel, boxes, dims);
       render();
     },
     // где на экране центр стеллажа/паллеты (для проверок)

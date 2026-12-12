@@ -14,7 +14,7 @@ const MAP_DOOR_SIDES = { s: "Снизу", e: "Справа" };
 function canMap() { return MY_LOGIN === "hleb"; }
 
 let mapData = null, mapAt = null, mapDirty = false;
-const mapFold = {};                         // какие сворачиваемые блоки панели раскрыты: {dims, rack, pallet, box}
+const mapFold = { gaps: true };                       // какие сворачиваемые блоки панели раскрыты: {dims, rack, pallet, box}
 let mapSel = null;                        // id выбранного стеллажа/паллеты или null
 let mapUndo = [], mapRedo = [];
 let mapSaveTimer = null, mapSaving = false, mapStatusText = "";
@@ -361,6 +361,42 @@ function mapOpen() {
   mapEnsure3d();
 }
 // На ПК карта — ровно до низа окна, чтобы страница не прокручивалась ради пары сантиметров
+// Расстояния от выбранного стеллажа/паллеты до соседей по 4 сторонам (мм): соседний предмет, сетка или стена.
+// Паллеты: соседние паллеты, клетка склада деталей, стены помещения. Стеллажи: соседние стеллажи, стены и сетка клетки.
+function mapGaps(L, hit) {
+  const me = mapRectOf(hit.o), out = [];
+  const obs = (hit.kind === "rack" ? L.racks : L.pallets).filter((o) => o !== hit.o).map((o) => ({ r: mapRectOf(o), name: o.name }));
+  if (hit.kind === "pallet") obs.push({ r: { x: 0, y: 0, w: L.cage.w, d: L.cage.d }, name: "сетка" });
+  const B = mapBounds(hit.kind, L), rack = hit.kind === "rack";
+  const wall = { l: "стена", u: "стена", r: rack ? "сетка" : "стена", d: rack ? "сетка" : "стена" };
+  const mid = (a1, a2, b1, b2) => (Math.max(a1, b1) + Math.min(a2, b2)) / 2;
+  [["l", -1, 0], ["r", 1, 0], ["u", 0, -1], ["d", 0, 1]].forEach(([dir, sx, sy]) => {
+    let best = null;
+    obs.forEach(({ r, name }) => {
+      if (sx) {
+        if (!(r.y < me.y + me.d && me.y < r.y + r.d)) return;
+        const g = sx < 0 ? me.x - (r.x + r.w) : r.x - (me.x + me.w);
+        if (g >= 0 && (!best || g < best.gap)) best = { gap: g, to: name, at: mid(me.y, me.y + me.d, r.y, r.y + r.d) };
+      } else {
+        if (!(r.x < me.x + me.w && me.x < r.x + r.w)) return;
+        const g = sy < 0 ? me.y - (r.y + r.d) : r.y - (me.y + me.d);
+        if (g >= 0 && (!best || g < best.gap)) best = { gap: g, to: name, at: mid(me.x, me.x + me.w, r.x, r.x + r.w) };
+      }
+    });
+    const wg = dir === "l" ? me.x : dir === "u" ? me.y : dir === "r" ? B.w - me.x - me.w : B.d - me.y - me.d;
+    if (!best || wg < best.gap) best = { gap: wg, to: wall[dir], at: sx ? me.y + me.d / 2 : me.x + me.w / 2 };
+    if (best.gap <= 0) return;
+    const e = sx < 0 ? me.x : sx > 0 ? me.x + me.w : sy < 0 ? me.y : me.y + me.d;
+    const f = e + (sx || sy) * best.gap;
+    out.push(Object.assign(best, { dir, x1: sx ? e : best.at, y1: sx ? best.at : e, x2: sx ? f : best.at, y2: sx ? best.at : f }));
+  });
+  return out;
+}
+function mapCm(mm) { const v = Math.round(mm) / 10; return (Number.isInteger(v) ? v : v.toFixed(1).replace(".", ",")) + " см"; }
+function mapDims3d(L) {
+  const hit = mapFind(mapSel); if (!hit) return [];
+  return mapGaps(L, hit).map((g) => ({ x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2, text: mapCm(g.gap) }));
+}
 function mapFitHeight() {
   const v = document.getElementById("viewMap"), body = v && v.querySelector(".map-body");
   if (!body || !v.offsetParent) return;
@@ -387,7 +423,7 @@ function mapRender() {
   mapRenderFront(L);
   mapRenderPad(L);
   mapSetStatus(mapStatusText || (mapDirty ? "Не сохранено…" : "Сохранено"));
-  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L));
+  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L));
 }
 function mapRenderBar(L) {
   const sel = document.getElementById("mapLayoutSel");
@@ -469,6 +505,14 @@ function mapRenderPlan(L) {
     out.push(`<g class="${cls}" data-id="${o.id}"><rect x="${o.x}" y="${o.y}" width="${f.w}" height="${f.d}"/>${front}` +
       `<text class="mp-name" x="${o.x + f.w / 2}" y="${o.y + f.d / 2 + fs * 0.35}" text-anchor="middle" font-size="${fs}">${escapeHtml(o.name)}</text></g>`);
   });
+  // размеры до соседей у выбранного
+  const selHit = mapFind(mapSel);
+  if (selHit) mapGaps(L, selHit).forEach((g) => {
+    const hz = g.y1 === g.y2, tk = 90, cx = (g.x1 + g.x2) / 2, cy = (g.y1 + g.y2) / 2;
+    const ticks = hz ? `M${g.x1} ${g.y1 - tk}V${g.y1 + tk}M${g.x2} ${g.y2 - tk}V${g.y2 + tk}` : `M${g.x1 - tk} ${g.y1}H${g.x1 + tk}M${g.x2 - tk} ${g.y2}H${g.x2 + tk}`;
+    out.push(`<g class="mp-dim"><path d="M${g.x1} ${g.y1}L${g.x2} ${g.y2}${ticks}"/>` +
+      `<text x="${hz ? cx : cx + 120}" y="${hz ? cy - 110 : cy + 70}" text-anchor="${hz ? "middle" : "start"}">${mapCm(g.gap)}</text></g>`);
+  });
   svg.innerHTML = out.join("");
 }
 
@@ -519,6 +563,13 @@ function mapRenderSide(L) {
     h += dm;
     if (!lk) h += `<div class="map-btns"><button type="button" class="util" data-act="rot">↻ Повернуть · ${o.rot || 0}°</button></div>`;
     h += `</details>`;
+    const gaps = mapGaps(L, hit);
+    if (gaps.length) {
+      const ar = { l: "←", r: "→", u: "↑", d: "↓" };
+      h += mapFoldOpen("gaps", "Расстояния");
+      h += gaps.map((g) => `<label class="map-f cm"><span>${ar[g.dir]} ${escapeHtml(g.to)}</span><input type="number" data-k="gap.${g.dir}" value="${Math.round(g.gap) / 10}" step="1" min="0" inputmode="decimal"${lk ? " disabled" : ""}></label>`).join("");
+      h += `</details>`;
+    }
     if (rack) {
       h += mapFoldOpen("shelves", "Полки", o.shelves.length);
       h += `<div class="map-shelf-n"><label class="map-f"><span>Количество</span><input type="number" data-k="shelfN" value="${o.shelves.length}" min="1" max="20" step="1"></label><button type="button" class="util" data-act="even">Равномерно</button></div>`;
@@ -578,7 +629,14 @@ function mapApplyField(el) {
     const o = hit.o;
     if (k === "name") { const n = el.value.trim(); if (n) o.name = n; return; }
     const v = mapNum(el.value, null); if (v === null) return;
-    if (mapLocked(hit.kind, L) && /^(w|d|h|x|y)$/.test(k)) return;   // закреплено — размеры и место не меняются
+    if (mapLocked(hit.kind, L) && /^(w|d|h|x|y|gap\..)$/.test(k)) return;   // закреплено — размеры и место не меняются
+    if (k.startsWith("gap.")) {   // расстояние до соседа, см — сдвигаем вплотную к нужному, без шага сетки
+      const g = mapGaps(L, hit).find((x) => x.dir === k.slice(4)); if (!g || v < 0) return;
+      const want = Math.round(Number(String(el.value).replace(",", ".")) * 10), dlt = g.gap - want;
+      const dx = g.dir === "l" ? -dlt : g.dir === "r" ? dlt : 0, dy = g.dir === "u" ? -dlt : g.dir === "d" ? dlt : 0;
+      mapMoveTo(hit.kind, o, L, o.x + dx, o.y + dy);
+      return;
+    }
     if (k === "w") o.w = mapClamp(v, 100, 20000);
     if (k === "d") o.d = mapClamp(v, 100, 20000);
     if (k === "x") o.x = v;
@@ -626,7 +684,7 @@ function mapDragTo(hit, rx, ry) {
   if (hit.o.x === ox && hit.o.y === oy) return;
   mapDrag.moved = true;
   mapRenderPlan(mapLayout());
-  if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()));
+  if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()));
 }
 function mapPlanUp() {
   if (!mapDrag) return;
@@ -1108,7 +1166,7 @@ function mapEnsure3d() {
         end: () => mapPlanUp()
       }
     });
-    map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()));
+    map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()));
     return map3d;
   }).catch((err) => {
     console.error("3D не загрузилось:", err);
@@ -1189,10 +1247,11 @@ function mapEnsure3d() {
     if (ctrl && (k === "z" || k === "я")) { e.preventDefault(); mapUndoRedo(!e.shiftKey); return; }
     if (ctrl && (k === "y" || k === "н")) { e.preventDefault(); mapUndoRedo(false); return; }
     if (ctrl && (k === "d" || k === "в")) { e.preventDefault(); mapDuplicate(); return; }
-    if (ctrl || e.altKey || !mapSel) return;
-    const st = e.shiftKey ? 500 : MAP_GRID;
+    if (e.altKey || !mapSel) return;
+    const st = e.shiftKey ? 500 : ctrl ? 10 : MAP_GRID;   // Ctrl — по 1 см
     const mv = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k];
     if (mv) { e.preventDefault(); mapMoveBy(mv[0], mv[1]); return; }
+    if (ctrl) return;
     if (k === "r" || k === "к") { e.preventDefault(); mapRotate(); return; }
     if (k === "delete" || k === "backspace") { e.preventDefault(); mapDelete(); return; }
     if (k === "escape") { mapSel = null; mapRender(); }
