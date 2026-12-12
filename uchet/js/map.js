@@ -110,6 +110,29 @@ function mapFit(kind, o, L) {
   o.x = mapClamp(o.x, 0, Math.max(0, b.w - f.w));
   o.y = mapClamp(o.y, 0, Math.max(0, b.d - f.d));
 }
+// Сдвиг с упором: стеллаж/паллета не заезжает на соседей (и паллета — на склад деталей), а встаёт вплотную.
+// Сначала по X, потом по Y — вдоль соседа можно скользить. С кем уже пересекался до сдвига — не мешает (можно выехать).
+function mapMoveTo(kind, o, L, tx, ty) {
+  const f = mapFoot(o), b = mapBounds(kind, L);
+  tx = mapClamp(tx, 0, Math.max(0, b.w - f.w)); ty = mapClamp(ty, 0, Math.max(0, b.d - f.d));
+  const me = mapRectOf(o);
+  const obs = mapItems(L).filter((it) => it.o !== o).map((it) => mapRectOf(it.o));
+  if (kind === "pallet") obs.push({ x: 0, y: 0, w: L.cage.w, d: L.cage.d });
+  const free = obs.filter((r) => !mapOverlap(me, r));
+  let x = o.x, y = o.y;
+  free.forEach((r) => {
+    if (!(r.y < y + f.d && y < r.y + r.d)) return;            // не на пути по X
+    if (tx > x && r.x >= x + f.w) tx = Math.min(tx, r.x - f.w);
+    if (tx < x && r.x + r.w <= x) tx = Math.max(tx, r.x + r.w);
+  });
+  x = tx;
+  free.forEach((r) => {
+    if (!(r.x < x + f.w && x < r.x + r.w)) return;            // не на пути по Y
+    if (ty > y && r.y >= y + f.d) ty = Math.min(ty, r.y - f.d);
+    if (ty < y && r.y + r.d <= y) ty = Math.max(ty, r.y + r.d);
+  });
+  o.x = x; o.y = ty;
+}
 // Что с чем пересекается (подсветка пунктиром)
 function mapClashes(L) {
   const bad = new Set(), it = mapItems(L);
@@ -282,7 +305,7 @@ function mapRotate() {
 function mapMoveBy(dx, dy) {
   if (mapSelBox()) { mapBoxMove(Math.sign(dx) * (Math.abs(dx) >= 500 ? 100 : 10), dy > 0 ? -1 : dy < 0 ? 1 : 0); return; }
   const hit = mapFind(mapSel); if (!hit) return;
-  mapEdit(() => { hit.o.x += dx; hit.o.y += dy; mapFit(hit.kind, hit.o, mapLayout()); });
+  mapEdit(() => { const L = mapLayout(); mapMoveTo(hit.kind, hit.o, L, hit.o.x + dx, hit.o.y + dy); });
 }
 
 /* ---------- расстановки: текущая и черновики ---------- */
@@ -565,7 +588,9 @@ function mapPlanMove(e) {
 function mapDragTo(hit, rx, ry) {
   const x = mapSnap(rx), y = mapSnap(ry);
   if (x === hit.o.x && y === hit.o.y) return;
-  hit.o.x = x; hit.o.y = y; mapFit(hit.kind, hit.o, mapLayout());
+  const ox = hit.o.x, oy = hit.o.y;
+  mapMoveTo(hit.kind, hit.o, mapLayout(), x, y);
+  if (hit.o.x === ox && hit.o.y === oy) return;
   mapDrag.moved = true;
   mapRenderPlan(mapLayout());
   if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()));

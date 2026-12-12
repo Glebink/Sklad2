@@ -1139,6 +1139,23 @@ const tests = {
     eq(await p.evaluate((id) => mapSel === id, pal.id), true, "паллета выбрана");
     await p.click("#mapUndoBtn"); await p.waitForTimeout(100);
     eq(await p.evaluate((id) => { const o = mapLayout().pallets.find((x) => x.id === id); return [o.x, o.y]; }, pal.id), [pal.x, pal.y], "отмена возвращает за один шаг");
+    // упор: паллета не заезжает на соседнюю, а встаёт вплотную
+    const [p1, p2] = await p.evaluate(() => mapLayout().pallets.map((o) => ({ id: o.id, x: o.x, y: o.y, d: mapFoot(o).d })));
+    await p.evaluate((id) => { mapSel = id; mapRender(); }, p1.id);
+    for (let i = 0; i < 6; i++) await p.keyboard.press("Shift+ArrowDown");
+    await p.waitForTimeout(100);
+    eq(await p.evaluate((id) => { const o = mapLayout().pallets.find((x) => x.id === id); return [o.y, mapClashes(mapLayout()).size]; }, p1.id), [p2.y - p1.d, 0], "стрелками — до упора в соседнюю паллету");
+    // мышью на плане: тянем П1 прямо на П2 — встаёт вплотную, не на неё
+    await p.evaluate((id) => { const o = mapLayout().pallets.find((x) => x.id === id); o.y = 2400; mapSel = null; mapRender(); }, p1.id);
+    const g1 = await (await p.$(`#mapPlan .mp-item[data-id="${p1.id}"]`)).boundingBox(), g2 = await (await p.$(`#mapPlan .mp-item[data-id="${p2.id}"]`)).boundingBox();
+    await p.mouse.move(g1.x + g1.width / 2, g1.y + g1.height / 2); await p.mouse.down();
+    await p.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2, { steps: 12 }); await p.mouse.up(); await p.waitForTimeout(150);
+    eq(await p.evaluate((id) => { const o = mapLayout().pallets.find((x) => x.id === id); return [o.x, o.y, mapClashes(mapLayout()).size]; }, p1.id), [p1.x, p2.y - p1.d, 0], "мышью — вплотную, без пересечения");
+    // в склад деталей паллета не заезжает
+    await p.evaluate((id) => { mapSel = id; mapRender(); }, p1.id);
+    for (let i = 0; i < 30; i++) await p.keyboard.press("Shift+ArrowLeft");
+    await p.waitForTimeout(100);
+    eq(await p.evaluate((id) => [mapLayout().pallets.find((x) => x.id === id).x, mapLayout().cage.w], p1.id).then(([x, w]) => x >= w), true, "упирается в сетку склада деталей");
     // по пустому полу — камера крутится, ничего не двигается
     const box = await (await p.$("#map3d")).boundingBox();
     const L0 = await p.evaluate(() => JSON.stringify(mapLayout()));
