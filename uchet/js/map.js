@@ -611,28 +611,31 @@ function mapRenderSide(L) {
     const o = hit.o, rack = hit.kind === "rack", lk = mapLocked(hit.kind, L);
     // название — прямо в заголовке: нажать и вписать (занятое у другого — они меняются названиями)
     h += `<div class="map-title">${rack ? "Стеллаж" : "Паллета"} <input class="map-name-in" type="text" data-k="name" value="${escapeHtml(o.name)}" maxlength="12" size="${Math.max(2, String(o.name).length + 1)}" title="Переименовать" autocomplete="off" spellcheck="false">${lk ? ' <span class="map-lk" title="Закреплено">🔒</span>' : ""}${MAP_CLOSE}</div>`;
-    h += mapFoldOpen(rack ? "rack" : "pallet", "Размеры");
-    let dm = mapField("Ширина, мм", "w", o.w) + mapField("Глубина, мм", "d", o.d);
-    if (rack) dm += mapField("Высота, мм", "h", o.h);
-    dm += mapField("X", "x", o.x) + mapField("Y", "y", o.y);
-    if (lk) dm = dm.replace(/<input /g, "<input disabled ");
-    h += dm;
-    if (!lk) h += `<div class="map-btns"><button type="button" class="util" data-act="rot">↻ Повернуть · ${o.rot || 0}°</button></div>`;
-    if (rack) h += `<div class="map-btns"><button type="button" class="util" data-act="flip" title="Лицевая сторона — в другую сторону; стеллаж и ящики остаются на месте">⇅ Лицом в другую сторону</button></div>`;
-    h += `</details>`;
-    const gaps = mapGaps(L, hit);
-    if (gaps.length) {
+    // настройки — тремя кнопками в строку; нажал — раскрылась нужная (повторно — свернулась)
+    const gaps = mapGaps(L, hit), tabs = [["dims", "Размеры"]];
+    if (gaps.length) tabs.push(["gaps", "Расстояния"]);
+    if (rack) tabs.push(["shelves", "Полки", o.shelves.length]);
+    const tab = tabs.some((t) => t[0] === mapTab) ? mapTab : null;
+    h += `<div class="map-seg map-rtabs">${tabs.map(([k, t, v]) => `<button type="button" data-rtab="${k}"${k === tab ? ' class="on" aria-pressed="true"' : ""}>${t}${v != null ? ` <b>${v}</b>` : ""}</button>`).join("")}</div>`;
+    if (tab === "dims") {
+      let dm = mapField("Ширина, мм", "w", o.w) + mapField("Глубина, мм", "d", o.d);
+      if (rack) dm += mapField("Высота, мм", "h", o.h);
+      dm += mapField("X", "x", o.x) + mapField("Y", "y", o.y);
+      if (lk) dm = dm.replace(/<input /g, "<input disabled ");
+      h += `<div class="map-tabbody">${dm}`;
+      h += `<div class="map-btns">${lk ? "" : `<button type="button" class="util" data-act="rot">↻ Повернуть · ${o.rot || 0}°</button>`}` +
+        (rack ? `<button type="button" class="util" data-act="flip" title="Лицевая сторона — в другую сторону; стеллаж и ящики остаются на месте">⇅ Лицом в другую сторону</button>` : "") + `</div></div>`;
+    }
+    if (tab === "gaps") {
       const ar = { l: "←", r: "→", u: "↑", d: "↓" };
-      h += mapFoldOpen("gaps", "Расстояния");
-      h += gaps.map((g) => `<label class="map-f cm"><span>${ar[g.dir]} ${escapeHtml(g.to)}</span><input type="number" data-k="gap.${g.dir}" value="${Math.round(g.gap) / 10}" step="1" min="0" inputmode="decimal"${lk ? " disabled" : ""}></label>`).join("");
-      h += `</details>`;
+      h += `<div class="map-tabbody">` + gaps.map((g) => `<label class="map-f cm"><span>${ar[g.dir]} ${escapeHtml(g.to)}</span><input type="number" data-k="gap.${g.dir}" value="${Math.round(g.gap) / 10}" step="1" min="0" inputmode="decimal"${lk ? " disabled" : ""}></label>`).join("") + `</div>`;
     }
     if (rack) {
-      h += mapFoldOpen("shelves", "Полки", o.shelves.length);
-      h += `<div class="map-shelf-n"><label class="map-f"><span>Количество</span><input type="number" data-k="shelfN" value="${o.shelves.length}" min="1" max="20" step="1"></label><button type="button" class="util" data-act="even">Равномерно</button></div>`;
-      h += `<div class="map-shelves">${o.shelves.map((z, i) => ({ z, i })).reverse().map(({ z, i }) =>
-        `<label class="map-f mm"><span>Полка ${i + 1}</span><input type="number" data-k="shelf" data-i="${i}" value="${z}" step="10"></label>`).join("")}</div>`;
-      h += `</details>`;
+      if (tab === "shelves") {
+        h += `<div class="map-tabbody"><div class="map-shelf-n"><label class="map-f"><span>Количество</span><input type="number" data-k="shelfN" value="${o.shelves.length}" min="1" max="20" step="1"></label><button type="button" class="util" data-act="even">Равномерно</button></div>`;
+        h += `<div class="map-shelves">${o.shelves.map((z, i) => ({ z, i })).reverse().map(({ z, i }) =>
+          `<label class="map-f mm"><span>Полка ${i + 1}</span><input type="number" data-k="shelf" data-i="${i}" value="${z}" step="10"></label>`).join("")}</div></div>`;
+      }
       if (o.h > L.cage.h) h += `<div class="map-hint map-warn">Выше сетки</div>`;
       h += mapRackBoxesHtml(L, o);
     }
@@ -653,11 +656,15 @@ function mapRenderSide(L) {
 function mapApplyField(el) {
   const k = el.dataset.k, L = mapLayout(), hit = mapFind(mapSel);
   if (k === "shelfSel") { mapShelfSel = +el.value || 0; mapRender(); return; }
-  if (k === "addCarton") {
-    const v = el.value.trim(); if (!v) return;
+  if (k === "add.part") {   // деталь для нового ящика/коробки: количество и размер — со «Склада»
+    const v = el.value.trim();
+    if (!v) { mapAdd.part = null; mapAdd.qty = ""; mapAdd.size = null; mapRender(); return; }
     const p = mapFindPart(v); if (!p) { alert("Нет такой позиции на складе: " + v); return; }
-    el.value = ""; mapBoxAdd("carton", p); return;
+    if (mapAdd.part === p) return;
+    mapAdd.part = p; mapAdd.qty = p.box || ""; mapAdd.size = mapPartSize(p); mapRender(); return;
   }
+  if (k === "add.qty") { mapAdd.qty = el.value === "" ? "" : Math.max(0, mapNum(el.value, 0)); return; }
+  if (/^add\.[wdh]$/.test(k)) { const v = mapNum(el.value, null); if (v > 0) mapAdd.size = Object.assign(mapAddSize(), { [k.slice(4)]: v }); return; }
   if (/^(type|box|item)\./.test(k)) { mapApplyBoxField(el); return; }
   mapEdit(() => {
     if (!hit) {
@@ -904,14 +911,16 @@ function mapFrontRack(L) {
 }
 // размер коробки детали со «Склада»: dims = [длина (вглубь), ширина (спереди), высота], мм
 function mapPartSize(p) { const a = p && p.dims; return Array.isArray(a) && a.length === 3 && a.every((n) => n > 0) ? { w: a[1], d: a[0], h: a[2] } : null; }
-function mapBoxAdd(typeId, part) {
+function mapBoxAdd(typeId, part, opt) {
   const L = mapLayout(), r = mapFrontRack(L); if (!r) return;
   let ok = true;
   mapEdit(() => {
     const shelf = mapClamp(mapShelfSel, 0, r.shelves.length - 1);
     const b = { id: mapUid(), t: typeId, rack: r.id, shelf, x: 0, y: 0, on: null, rot: 0, items: [] };
     if (typeId === "carton") { b.size = Object.assign({ w: MAP_CARTON.w, d: MAP_CARTON.d, h: MAP_CARTON.h }, mapData.lastCarton || {}, mapPartSize(part) || {}); mapFold.box = !part; }
+    if (opt && opt.size && typeId === "carton") b.size = Object.assign({}, opt.size);
     if (part) b.items = [{ code: part.code || "", name: part.name || "", qty: part.box || 0 }];
+    if (part && opt && opt.qty !== "" && opt.qty != null) b.items[0].qty = Math.max(0, +opt.qty || 0);
     ok = mapPlaceBox(L, r, shelf, b);
     L.boxes.push(b); mapSel = b.id; mapShelfSel = shelf;
   });
@@ -1236,15 +1245,35 @@ function mapAddBoxBtns() {
 function mapFoldOpen(key, title, val) {
   return `<details class="map-fold" data-fold="${key}"${mapFold[key] ? " open" : ""}><summary>${title}${val != null ? `<span class="map-fold-v">${val}</span>` : ""}</summary>`;
 }
+// Ящики стеллажа: сначала полка, потом «+ Ящик» или «+ Коробка» — под кнопкой раскрываются деталь, количество
+// (у коробки — ещё размер) и чем ставить. Деталь подставляет из «Склада» количество «В коробке» и «Размер Д/Ш/В».
 function mapRackBoxesHtml(L, r) {
   const shelf = mapClamp(mapShelfSel, 0, r.shelves.length - 1), n = L.boxes.filter((b) => mapBoxRoot(L, b).rack === r.id).length;
   let h = `<div class="map-h">Ящики${n ? ` <span class="map-sub">${n}</span>` : ""}</div>`;
-  h += `<label class="map-f"><span>Полка</span><select data-k="shelfSel">${r.shelves.map((z, i) => `<option value="${i}"${i === shelf ? " selected" : ""}>Полка ${i + 1}</option>`).join("")}</select></label>`;
-  h += `${mapAddBoxBtns()}`;
-  mapPartsDatalist();
-  h += `<label class="map-f map-addpart"><span>Коробка с деталью</span><input type="text" list="mapPartsList" data-k="addCarton" placeholder="код или название" autocomplete="off"></label>`;
+  h += `<div class="map-seg map-shelfsel"><span>Полка</span>${r.shelves.map((z, i) => `<button type="button" data-shelfsel="${i}"${i === shelf ? ' class="on" aria-pressed="true"' : ""}>${i + 1}</button>`).join("")}</div>`;
+  h += `<div class="map-seg map-adds">${[["bin", "+ Ящик"], ["carton", "+ Коробка"]].map(([k, t]) => `<button type="button" data-add="${k}"${mapAddOpen === k ? ' class="on" aria-pressed="true"' : ""}>${t}</button>`).join("")}</div>`;
+  if (mapAddOpen) {
+    mapPartsDatalist();
+    const A = mapAdd, part = A.part ? mapPartLabel(A.part) : "";
+    h += `<div class="map-addform">`;
+    h += `<label class="map-f map-addpart"><span>Деталь</span><input type="text" list="mapPartsList" data-k="add.part" value="${escapeHtml(part)}" placeholder="код или название" autocomplete="off"></label>`;
+    if (A.part) h += `<label class="map-f"><span>Количество, шт</span><input type="number" data-k="add.qty" value="${A.qty === "" ? "" : A.qty}" min="0" step="1" inputmode="numeric" placeholder="—"></label>`;
+    if (mapAddOpen === "carton") {
+      const z = mapAddSize();
+      h += mapField("Ширина спереди", "add.w", z.w).replace('step="50"', 'step="10"') + mapField("Глубина", "add.d", z.d).replace('step="50"', 'step="10"') + mapField("Высота", "add.h", z.h).replace('step="50"', 'step="10"');
+      h += `<div class="map-btns"><button type="button" class="map-addbox map-go" data-addbox="carton"><i style="background:${MAP_CARTON.color}"></i>Поставить на полку ${shelf + 1}</button></div>`;
+    } else {
+      h += `<div class="map-sub map-go-h">Поставить на полку ${shelf + 1}:</div>`;
+      h += `<div class="map-btns">${mapData.types.map((t) => `<button type="button" class="map-addbox" data-addbox="${t.id}"><i style="background:${t.color}"></i>${escapeHtml(t.name)}</button>`).join("")}</div>`;
+    }
+    h += `</div>`;
+  }
   return h;
 }
+// Черновик добавления: деталь, количество и размер коробки (остаётся, чтобы ставить ещё такие же)
+let mapAddOpen = null, mapTab = null;
+const mapAdd = { part: null, qty: "", size: null };
+function mapAddSize() { return Object.assign({ w: MAP_CARTON.w, d: MAP_CARTON.d, h: MAP_CARTON.h }, mapData.lastCarton || {}, mapAdd.size || {}); }
 function mapPartsDatalist() {
   const dl = document.getElementById("mapPartsList"); if (!dl) return;
   const all = (warehouse.parts || []).concat(warehouse.consumables || []);
@@ -1402,7 +1431,18 @@ function mapEnsure3d() {
     const pick = e.target.closest("[data-pick]");
     if (pick) { mapSel = pick.dataset.pick; mapRender(); return; }
     const ab = e.target.closest("[data-addbox]");
-    if (ab) { mapBoxAdd(ab.dataset.addbox); return; }
+    if (ab) {
+      if (!ab.closest(".map-addform")) { mapBoxAdd(ab.dataset.addbox); return; }
+      side.querySelectorAll(".map-addform [data-k]").forEach((f) => { if (f.dataset.k !== "add.part") mapApplyField(f); });   // что вписано, но не подтверждено
+      mapBoxAdd(ab.dataset.addbox, mapAdd.part, { qty: mapAdd.qty, size: ab.dataset.addbox === "carton" ? mapAddSize() : null });
+      return;
+    }
+    const tb = e.target.closest("[data-rtab]");
+    if (tb) { mapTab = mapTab === tb.dataset.rtab ? null : tb.dataset.rtab; mapRender(); return; }
+    const ss = e.target.closest("[data-shelfsel]");
+    if (ss) { mapShelfSel = +ss.dataset.shelfsel; if (mapSelBox()) mapSel = mapBoxPos(mapLayout(), mapSelBox()).rack; mapRender(); return; }
+    const ad = e.target.closest("[data-add]");
+    if (ad) { mapAddOpen = mapAddOpen === ad.dataset.add ? null : ad.dataset.add; mapRender(); return; }
     const b = e.target.closest("[data-act]"); if (!b) return;
     if (b.tagName === "A") e.preventDefault();
     const a = b.dataset.act;

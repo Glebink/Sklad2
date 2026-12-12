@@ -140,6 +140,7 @@ let browser, base;
 const FAKE_AUTH = fs.readFileSync(path.join(__dirname, "fake-auth.js"), "utf8");
 async function device(server, { login = "hleb", role = "requester", width = 1280, height = 800, touch = false, standalone = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, serviceWorkers: "block" });
+  ctx.setDefaultTimeout(5000);
   const errors = [];
   await ctx.route(/\/auth\.js/, (r) => r.fulfill({ contentType: "application/javascript", body: FAKE_AUTH.replace("__LOGIN__", login).replace("__ROLE__", role) }));
   await ctx.route(/\/__srv$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(server.handle(JSON.parse(r.request().postData()))) }));
@@ -154,6 +155,12 @@ async function device(server, { login = "hleb", role = "requester", width = 1280
 const sync = (p) => p.evaluate(() => syncNow("safe"));
 // дождаться отрисовки (два кадра) — вместо фиксированных пауз
 const tick = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+// карта: поставить ящик/коробку — кнопка видна сразу (панель ящика) или под «+ Ящик» / «+ Коробка» у стеллажа
+async function addBox(p, t) {
+  const sel = `#mapSide [data-addbox="${t}"]`;
+  if (!(await p.$(sel))) { await p.click(`#mapSide [data-add="${t === "carton" ? "carton" : "bin"}"]`); await tick(p); }
+  await p.click(sel);
+}
 const names = (p, key) => p.evaluate((k) => dataByDate[k].sections.parts.map((x) => x.name), key);
 // позиция выбирается из подсказки — так она получает код склада
 async function addItem(p, name, qty) {
@@ -1027,9 +1034,9 @@ const tests = {
     await p.keyboard.press("r"); await p.keyboard.press("ArrowLeft"); await tick(p);
     l = await L(); eq([l.racks[0].rot, l.racks[0].x % 50], [90, 0], "R — поворот, стрелка — сдвиг");
     eq(await p.isVisible('#mapSide [data-k="w"]'), false, "размеры стеллажа скрыты под кнопкой");
-    await p.click('#mapSide .map-fold[data-fold=rack] > summary');
+    await p.click('#mapSide [data-rtab="dims"]'); await tick(p);
     await p.fill('#mapSide [data-k="w"]', "1200"); await p.press('#mapSide [data-k="w"]', "Enter");
-    await p.click('#mapSide .map-fold[data-fold=shelves] > summary');
+    await p.click('#mapSide [data-rtab="shelves"]'); await tick(p);
     await p.fill('#mapSide [data-k="shelfN"]', "4"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await tick(p);
     l = await L(); eq([l.racks[0].w, l.racks[0].shelves.length, l.racks[0].shelves[3]], [1200, 4, 2000], "ширина и полки из панели");
     eq([l.pallets.length, l.pallets[0].w, l.pallets[0].d, l.hall.w], [2, 1200, 1200, 12000], "по умолчанию — 2 паллеты 1,2×1,2, помещение 12 м");
@@ -1194,13 +1201,13 @@ const tests = {
     eq(await snap(), before, "ничего не сдвинулось, не повернулось и не удалилось");
     eq(await p.evaluate(() => mapLayout().racks.length), 1, "копия не появилась");
     // панель: размеры недоступны, кнопок двигать нет, полки и ящики — есть
-    await p.click('#mapSide details[data-fold="rack"] summary');
+    await p.click('#mapSide [data-rtab="dims"]'); await tick(p);
     eq(await p.$$eval('#mapSide [data-k="w"], #mapSide [data-k="x"]', (a) => a.map((x) => x.disabled)), [true, true], "размеры и место не правятся");
     eq(await p.$$eval('#mapSide [data-act="rot"], #mapSide [data-act="del"], #mapSide [data-act="dup"]', (a) => a.length), 0, "нет поворота, удаления, копии");
-    await p.click('#mapSide [data-addbox="green"]'); await tick(p);
+    await addBox(p, "green"); await tick(p);
     eq(await p.evaluate(() => mapLayout().boxes.length), 1, "ящик на полку ставится");
     await p.evaluate((id) => { mapSel = id; mapRender(); }, r);
-    await p.click('#mapSide details[data-fold="shelves"] summary');
+    await p.click('#mapSide [data-rtab="shelves"]'); await tick(p);
     await p.fill('#mapSide [data-k="shelfN"]', "5"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await tick(p);
     eq(await p.evaluate(() => mapLayout().racks[0].shelves.length), 5, "полки правятся");
     // снять замок — снова двигается
@@ -1224,9 +1231,9 @@ const tests = {
     const top = await p.evaluate(() => mapLayout().racks[0].shelves.length - 1);
     // два ящика на верхней полке стеллажа А
     await p.evaluate((id) => { mapSel = id[0]; mapShelfSel = id[1]; mapRender(); }, [ra, top]);
-    await p.click('#mapSide [data-addbox="green"]'); await tick(p);
+    await addBox(p, "green"); await tick(p);
     await p.evaluate((id) => { mapSel = id[0]; mapShelfSel = id[1]; mapRender(); }, [ra, top]);
-    await p.click('#mapSide [data-addbox="red"]'); await tick(p);
+    await addBox(p, "red"); await tick(p);
     const [b1, b2] = await p.evaluate(() => mapLayout().boxes.map((b) => b.id));
     await p.evaluate(() => { mapSel = null; mapSetPane(false); mapRender(); });
     await tick(p);
@@ -1263,7 +1270,7 @@ const tests = {
     const [ra, rb] = await p.evaluate(() => { const [a, b] = mapLayout().racks;
       Object.assign(a, { x: 0, y: 0, w: 1840, d: 500 }); Object.assign(b, { x: 0, y: 1300, w: 1000, d: 500 });
       mapSel = a.id; mapShelfSel = 0; mapRender(); return [a.id, b.id]; });
-    await p.click('#mapSide [data-addbox="carton"]'); await tick(p);
+    await addBox(p, "carton"); await tick(p);
     const id = await p.evaluate(() => { const b = mapLayout().boxes[0]; b.size = { w: 440, d: 370, h: 415 }; mapSel = null; mapSetPane(false); mapRender(); return b.id; });
     await tick(p);
     const at = () => p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id), q = mapBoxPos(mapLayout(), b); return [q.rack, q.shelf, q.x]; }, id);
@@ -1295,7 +1302,7 @@ const tests = {
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
     await p.click("#mapAddRackBtn"); await tick(p);
     const r = await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 500; mapSel = r.id; mapShelfSel = 0; mapRender(); return r.id; });
-    for (let i = 0; i < 2; i++) { await p.evaluate((id) => { mapSel = id; mapShelfSel = 0; mapRender(); }, r); await p.click('#mapSide [data-addbox="green"]'); await tick(p); }
+    for (let i = 0; i < 2; i++) { await p.evaluate((id) => { mapSel = id; mapShelfSel = 0; mapRender(); }, r); await addBox(p, "green"); await tick(p); }
     const [b1, b2] = await p.evaluate(() => { const [a, b] = mapLayout().boxes; a.x = 0; b.x = 1000; mapRender(); return [a.id, b.id]; });
     const X = (id) => p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).x, id);
     // вид спереди: тянем второй ящик влево на первый — встаёт вплотную справа от него
@@ -1346,7 +1353,7 @@ const tests = {
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
     await p.click("#mapAddRackBtn"); await tick(p);
     await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 500; r.shelves = [120, 800, 1400]; mapSel = r.id; mapShelfSel = 0; mapRender(); });
-    await p.click('#mapSide [data-act="addcarton"], #mapSide [data-addbox="carton"]'); await tick(p);
+    await addBox(p, "carton"); await tick(p);
     const id = await p.evaluate(() => { const b = mapLayout().boxes[0]; b.size = { w: 440, d: 370, h: 415 }; mapSel = b.id; mapRender(); return b.id; });
     const dims = () => p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id); const D = mapBoxDims(b); return [D.w, D.d, D.h]; }, id);
     eq(await dims(), [440, 370, 415], "стоит");
@@ -1369,7 +1376,7 @@ const tests = {
     eq(rots.map((r) => (r + 4 - rots[3]) % 4), [1, 2, 3, 0], "↻ — по кругу на 90°");
     // у пластикового ящика кнопки «На бок» нет
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapShelfSel = 1; mapRender(); });
-    await p.click('#mapSide [data-addbox="green"]'); await tick(p);
+    await addBox(p, "green"); await tick(p);
     await p.evaluate(() => { mapSel = mapLayout().boxes[1].id; mapRender(); });
     eq(await p.$$eval('#mapSide [data-act="tilt"]', (a) => a.length), 0, "у ящика — только поворот");
     eq(await p.$$eval('#mapSide [data-act="rot"]', (a) => a.length), 1, "поворот на виду");
@@ -1398,9 +1405,9 @@ const tests = {
     // кнопка
     await p.click("#mapAddRackBtn"); await tick(p);
     await p.evaluate(() => { const r = mapLayout().racks[0]; Object.assign(r, { x: 1000, y: 2000, rot: 0, w: 1000 }); mapSel = r.id; mapShelfSel = 0; mapRender(); });
-    await p.click('#mapSide [data-addbox="green"]'); await tick(p);
+    await addBox(p, "green"); await tick(p);
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
-    await p.click('#mapSide details[data-fold="rack"] summary');
+    await p.click('#mapSide [data-rtab="dims"]'); await tick(p);
     await p.click('#mapSide [data-act="flip"]'); await tick(p);
     eq(await p.evaluate(() => [mapLayout().racks[0].rot, mapLayout().racks[0].x, mapLayout().racks[0].y, mapLayout().boxes[0].x]), [180, 1000, 2000, 920 - 310], "развернулся на месте");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -1435,7 +1442,9 @@ const tests = {
     eq(await p.$$eval("#mapPlan .mp-dim", (a) => a.length), g.length, "на плане — размерные линии");
     assert(await p.$$eval("#mapPlan .mp-dim text", (a) => a.some((t) => t.textContent === "30 см")), "подпись 30 см");
     // поле: 12 см до П2 — паллета встаёт точно, без шага сетки
-    eq(await p.$eval('#mapSide details[data-fold="gaps"]', (e) => e.open), true, "«Расстояния» раскрыты сразу");
+    eq(await p.$$eval('#mapSide .map-tabbody', (a) => a.length), 0, "настройки свёрнуты — три кнопки в строку");
+    eq(await p.$$eval('#mapSide .map-rtabs [data-rtab]', (a) => a.map((b) => b.dataset.rtab)), ["dims", "gaps"], "у паллеты — Размеры и Расстояния");
+    await p.click('#mapSide [data-rtab="gaps"]'); await tick(p);
     await p.fill('#mapSide [data-k="gap.r"]', "12"); await p.press('#mapSide [data-k="gap.r"]', "Enter"); await tick(p);
     eq(await p.evaluate(() => mapLayout().pallets[0].x), 6500 - 1200 - 120, "до П2 ровно 12 см");
     // Ctrl+стрелка — по 1 см
@@ -1464,17 +1473,24 @@ const tests = {
     await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
     await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 450; r.shelves = [100, 730, 1370, 2000]; mapRender(); });
     const lbl = await p.evaluate(() => mapPartLabel(warehouse.parts.find((x) => x.code === "333")));
-    await p.fill('#mapSide [data-k="addCarton"]', lbl); await p.press('#mapSide [data-k="addCarton"]', "Enter"); await p.waitForTimeout(150);
+    // сначала полка, потом «+ Коробка»: деталь подставляет количество и размер, «Поставить» — на выбранную полку
+    eq(await p.$$eval('#mapSide [data-shelfsel]', (a) => a.length), 4, "полки — кнопками");
+    eq(await p.$$eval('#mapSide .map-addform', (a) => a.length), 0, "форма добавления свёрнута");
+    await p.click('#mapSide [data-add="carton"]'); await tick(p);
+    await p.fill('#mapSide [data-k="add.part"]', lbl); await p.press('#mapSide [data-k="add.part"]', "Enter"); await tick(p);
+    eq(await p.$$eval('#mapSide .map-addform [data-k^="add."]', (a) => a.map((x) => [x.dataset.k, x.value])), [["add.part", lbl], ["add.qty", "20"], ["add.w", "300"], ["add.d", "400"], ["add.h", "250"]], "количество и размер со «Склада»");
+    await p.click('#mapSide [data-addbox="carton"]'); await tick(p);
     const b = await p.evaluate(() => { const b = mapLayout().boxes[0]; return { t: b.t, size: b.size, items: b.items.map((i) => [i.code, i.qty]), y: b.y, bad: mapBoxProblems(mapLayout()).has(b.id) }; });
     eq([b.t, b.size, b.items], ["carton", { w: 300, d: 400, h: 250 }, [["333", 20]]], "коробка детали: 300 спереди × 400 вглубь × 250, 20 шт");
     eq(b.bad, false, "встала без ошибок");
     // ящик 500 вглубь на полке 450 — свисает вперёд на 50, без подсветки
-    await p.click('#mapSide [data-addbox="green"]').catch(async () => { await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); }); await p.click('#mapSide [data-addbox="green"]'); });
+    await addBox(p, "green").catch(async () => { await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); }); await addBox(p, "green"); });
     await p.waitForTimeout(100);
     eq(await p.evaluate(() => { const b = mapLayout().boxes[1]; return [b.y, mapBoxProblems(mapLayout()).has(b.id)]; }), [-50, false], "ящик глубже полки свисает вперёд");
     // обычная коробка + деталь в «Содержимое» — тоже подхватывает размер и количество
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
-    await p.click('#mapSide [data-addbox="carton"]'); await p.waitForTimeout(100);
+    await p.fill('#mapSide [data-k="add.part"]', ""); await p.press('#mapSide [data-k="add.part"]', "Enter"); await tick(p);
+    await addBox(p, "carton"); await p.waitForTimeout(100);
     await p.fill('#mapSide [data-k="item.part"][data-i="0"]', lbl); await p.press('#mapSide [data-k="item.part"][data-i="0"]', "Enter"); await p.waitForTimeout(100);
     eq(await p.evaluate(() => { const b = mapLayout().boxes[2]; return [b.size, b.items[0].qty]; }), [{ w: 300, d: 400, h: 250 }, 20], "деталь в коробке — размер и количество со «Склада»");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -1484,7 +1500,7 @@ const tests = {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
     await p.click("#mapAddRackBtn"); await tick(p);
-    for (let i = 0; i < 3; i++) await p.click('#mapSide [data-addbox="green"]');
+    for (let i = 0; i < 3; i++) await addBox(p, "green");
     const lbl = await p.evaluate(() => mapPartLabel(warehouse.parts.find((x) => x.code === "333")));
     const name = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").name);
     await p.evaluate(() => { mapSel = mapLayout().boxes[0].id; mapRender(); });
@@ -1515,7 +1531,7 @@ const tests = {
     eq(await p.evaluate(() => mapData.types.map((t) => [t.name, t.w, t.d, t.h])), [["Зелёный", 310, 500, 250], ["Красный", 310, 500, 250], ["Синий", 310, 500, 250]], "типы по умолчанию — 310 × 500 × 250");
     // стеллаж под три ящика в ряд, между полками — на два ящика стопкой
     await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1080; r.shelves = [100, 700, 1300, 1900]; mapRender(); });
-    for (let i = 0; i < 4; i++) await p.click('#mapSide [data-addbox="green"]');
+    for (let i = 0; i < 4; i++) await addBox(p, "green");
     await tick(p);
     const B = () => p.evaluate(() => mapLayout().boxes.map((b) => ({ x: b.x, y: b.y, on: !!b.on, addr: mapBoxAddr(mapLayout(), b) })));
     let bx = await B();
@@ -1554,12 +1570,12 @@ const tests = {
     eq([sv.types.length, sv.layouts[0].boxes.length], [3, 5], "ящики на сервере");
     // коробка — свой размер у каждой, новая берёт размер последней
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
-    await p.click('#mapSide [data-addbox="carton"]'); await tick(p);
+    await addBox(p, "carton"); await tick(p);
     await p.fill('#mapSide [data-k="box.w"]', "600"); await p.press('#mapSide [data-k="box.w"]', "Enter");
     await p.fill('#mapSide [data-k="box.h"]', "250"); await p.press('#mapSide [data-k="box.h"]', "Enter"); await tick(p);
     eq(await p.evaluate(() => { const b = mapSelBox(); return [b.t, mapBoxDims(b).w, mapBoxDims(b).h]; }), ["carton", 600, 250], "размер коробки");
     eq(await p.$$eval("#mapFront .mf-tape", (a) => a.length), 1, "коробка на виде спереди");
-    await p.click('#mapSide [data-addbox="carton"]'); await tick(p);
+    await addBox(p, "carton"); await tick(p);
     eq(await p.evaluate(() => { const b = mapSelBox(); return [mapBoxDims(b).w, mapBoxDims(b).d, mapBoxDims(b).h]; }), [600, 300, 250], "новая коробка — размер последней");
     await p.fill('#mapSide [data-k="box.w"]', "350"); await p.press('#mapSide [data-k="box.w"]', "Enter"); await tick(p);
     eq(await p.evaluate(() => mapLayout().boxes.filter((b) => b.t === "carton").map((b) => mapBoxDims(b).w)), [600, 350], "у каждой коробки свой размер");

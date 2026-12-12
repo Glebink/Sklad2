@@ -2186,3 +2186,24 @@ html body { overflow-x: clip; }
 #viewMap .map-title .map-name-in { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 2px dashed var(--line-strong); border-radius: 0; padding: 0 2px; margin: 0; width: auto; min-width: 2ch; height: auto; box-shadow: none; }
 #viewMap .map-title .map-name-in:hover { border-bottom-color: var(--accent); }
 #viewMap .map-title .map-name-in:focus { outline: none; border-bottom: 2px solid var(--accent); background: var(--accent-soft); }
+
+/* панель стеллажа: сегменты-кнопки в строку (настройки, полка, что добавить) */
+#viewMap .map-seg { display: flex; gap: 4px; padding: 3px; margin: 10px 0 0; background: var(--m-fill, rgba(0,0,0,.05)); border-radius: 10px; align-items: center; }
+#viewMap .map-seg > span { padding: 0 8px 0 6px; font-size: 13px; color: var(--muted); }
+#viewMap .map-seg button { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--fg); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#viewMap .map-seg button b { font-weight: 500; color: var(--muted); }
+#viewMap .map-seg button:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+#viewMap .map-seg button.on { background: var(--surface, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+#viewMap .map-seg button.on b { color: var(--fg); }
+#viewMap .map-shelfsel button { flex: 0 1 36px; }
+#viewMap .map-adds { margin-top: 6px; }
+#viewMap .map-tabbody, #viewMap .map-addform { margin: 6px 0 0; padding: 2px 12px 10px; border-radius: 10px; background: var(--m-fill, rgba(0,0,0,.035)); }
+#viewMap .map-tabbody .map-f:last-child, #viewMap .map-addform .map-f:last-of-type { border-bottom: 0; }
+#viewMap .map-addform .map-go-h { margin: 10px 0 0; }
+#viewMap .map-addform .map-btns { margin-top: 8px; }
+#viewMap .map-addform .map-addbox { background: var(--surface, #fff); }
+#viewMap .map-addform .map-go { width: 100%; justify-content: center; font-weight: 600; }
+#viewMap .map-tabbody .map-shelf-n { display: flex; align-items: center; gap: 8px; }
+#viewMap .map-tabbody .map-shelf-n .map-f { flex: 1; min-width: 0; }
+#viewMap .map-tabbody .map-shelf-n .map-f input { width: 60px; }
+#viewMap .map-tabbody .map-shelf-n .util { flex: none; }
