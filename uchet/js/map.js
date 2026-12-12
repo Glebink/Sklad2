@@ -123,7 +123,19 @@ function mapNormalize(d) {
     d.v = 7;
   }
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
+  d.layouts.forEach((L) => mapKeepOnShelves(L, d.types));   // вылезшие раньше — обратно на полку
   return d;
+}
+// Ящики не выходят за полку: сзади (сетка/стена), с боков (стойки) и вперёд дальше допустимого свеса.
+// После любой правки: смена глубины стеллажа, поворот, «на бок», поля — что бы ни сдвинуло, возвращает на полку.
+function mapKeepOnShelves(L, types) {
+  L.boxes.forEach((b) => {
+    if (b.on) return;
+    const r = L.racks.find((x) => x.id === b.rack); if (!r) return;
+    const D = mapBoxDims(b, types), minY = Math.max(mapMinY(r, D), -Math.floor(D.d * MAP_OVERHANG));
+    b.x = mapClamp(b.x, 0, Math.max(0, mapInnerW(r) - D.w));
+    b.y = mapClamp(b.y, minY, Math.max(minY, r.d - D.d));
+  });
 }
 // Перед стеллажа (на плане): rot 0 — вниз, 90 — влево, 180 — вверх, 270 — вправо.
 // Полоса 150 мм перед (front) или за (!front) стеллажом больше чем наполовину упирается в стену/сетку склада деталей
@@ -282,6 +294,7 @@ window.addEventListener("pagehide", () => { if (mapDirty) mapPush().catch(() => 
 function mapEdit(fn) {
   const before = JSON.stringify(mapData);
   fn();
+  mapData.layouts.forEach((L) => mapKeepOnShelves(L));
   if (JSON.stringify(mapData) === before) { mapRender(); return; }
   mapUndo.push(before); if (mapUndo.length > 100) mapUndo.shift();
   mapRedo = [];

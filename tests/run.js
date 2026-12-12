@@ -1277,6 +1277,22 @@ const tests = {
       return [set(a, "box.y", 900), set(a, "box.y", -500), set(a, "box.x", 9999), set(b, "box.x", 0), set(b, "box.y", 150), mapBoxProblems(mapLayout()).size];
     });
     eq(res, [[0, 200], [0, 0], [300, 0], [0, 0], [0, 150], 0], "вглубь — до задней кромки, вперёд — до края, вбок — до соседа");
+    // глубину стеллажа уменьшили, коробку повернули / положили на бок — всё равно не дальше задней кромки
+    const res2 = await p.evaluate(() => {
+      const L = mapLayout(), r = L.racks[0], [a, b] = L.boxes;
+      mapSel = a.id; mapApplyField({ dataset: { k: "box.y" }, value: "900" });   // a у задней кромки: y 200
+      mapSel = r.id; mapApplyField({ dataset: { k: "d" }, value: "400" });
+      const y1 = a.y;
+      a.size = { w: 300, d: 300, h: 450 }; mapSel = a.id; mapApplyField({ dataset: { k: "box.y" }, value: "900" });
+      mapSel = a.id; mapBoxRotate("tilt");
+      const D = mapBoxDims(a);
+      return [y1, a.y + D.d <= 400, a.x + D.w <= mapInnerW(r)];
+    });
+    eq(res2, [100, true, true], "после смены глубины и «на бок» — на полке");
+    // уже вылезшая (старые данные) — при загрузке обратно на полку
+    const fixed = await p.evaluate(() => { const d = JSON.parse(JSON.stringify(mapData)); const L = d.layouts.find((x) => x.id === mapLayout().id);
+      L.boxes[0].y = 670; L.boxes[0].x = 5000; mapNormalize(d); const b = L.boxes[0], D = mapBoxDims(b, d.types); return [b.y + D.d <= L.racks[0].d, b.x + D.w <= mapInnerW(L.racks[0])]; });
+    eq(fixed, [true, true], "старые вылезшие — на полку при загрузке");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
