@@ -303,11 +303,17 @@ export function create(el, opts) {
           if (b.rot) m.rotation.y = -Math.PI / 2;
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S, d / 2 - b.y * S - bd / 2);
         } else {
-          m = box(bw - 0.004, bh - 0.004, bd - 0.004, bm, b.id === sel ? selLine : edge);
-          if (b.label) {   // коробка — наклейка с названием на лицевой стороне
-            const tw = (bw - 0.004) * 0.8, th = Math.min((bh - 0.004) * 0.5, tw * 0.5);
-            const lp = tag(b.label, tw, th); lp.position.set(0, 0, (bd - 0.004) / 2 + 0.002); m.add(lp);
+          // коробка строится в своём размере (base), наклейка — на её лицевой стороне, и поворачивается вместе с ней:
+          // tilt 1 — на боку (вокруг оси «перёд-зад»), 2 — лёжа (наклейкой вверх), rot — на 90° вокруг вертикали
+          const B = b.base || { w: b.w, d: b.d, h: b.h }, cw = B.w * S - 0.004, ch = B.h * S - 0.004, cd = B.d * S - 0.004;
+          const c = box(cw, ch, cd, bm, b.id === sel ? selLine : edge);
+          if (b.label) {
+            const tw = cw * 0.8, th = Math.min(ch * 0.5, tw * 0.5);
+            const lp = tag(b.label, tw, th); lp.position.set(0, 0, cd / 2 + 0.002); c.add(lp);
           }
+          if (b.tilt === 1) c.rotation.z = Math.PI / 2; else if (b.tilt === 2) c.rotation.x = -Math.PI / 2;
+          const turn = new THREE.Group(); turn.add(c); if (b.rot) turn.rotation.y = -Math.PI / 2;
+          m = new THREE.Group(); m.add(turn);
           if (b.id === sel) m.add(selFrame(bw + 0.01, bh + 0.01, bd + 0.01, 0.012, true));
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);
         }

@@ -1155,7 +1155,8 @@ function mapBoxes3d(L) {
     const p = mapBoxPos(L, b), D = mapBoxDims(b), r = L.racks.find((x) => x.id === p.rack);
     if (!r || r.shelves[p.shelf] === undefined) return null;
     return { id: b.id, rack: r.id, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapBoxType(b).color, bad: bad.has(b.id),
-      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot ? 1 : 0, fill: mapPileColors(b), label: mapBoxLabel(b) };
+      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot ? 1 : 0, fill: mapPileColors(b), label: mapBoxLabel(b),
+      tilt: b.t === "carton" ? b.tilt || 0 : 0, base: (({ w, d, h }) => ({ w, d, h }))(mapBoxType(b)) };
   }).filter(Boolean);
 }
 function mapTypesHtml() {
