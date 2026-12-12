@@ -1032,6 +1032,7 @@ const tests = {
     l = await L(); eq([l.racks[0].w, l.racks[0].shelves.length, l.racks[0].shelves[3]], [1200, 4, 2000], "ширина и полки из панели");
     eq([l.pallets.length, l.pallets[0].w, l.pallets[0].d, l.hall.w], [2, 1200, 1200, 12000], "по умолчанию — 2 паллеты 1,2×1,2, помещение 12 м");
     eq(l.hall.d, 8500, "глубина помещения 8,5 м");
+    eq(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, "карта влезает в окно — страница не прокручивается");
     // ПК: «План» прячет план сверху, 3D — на всю высоту
     const h3 = await p.$eval("#map3d", (e) => e.getBoundingClientRect().height);
     await p.click("#mapPlanBtn"); await p.waitForTimeout(150);

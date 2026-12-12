@@ -346,8 +346,23 @@ function mapOpen() {
   mapPull().catch(() => mapSetStatus("Нет связи — правки на устройстве"));
   mapEnsure3d();
 }
+// На ПК карта — ровно до низа окна, чтобы страница не прокручивалась ради пары сантиметров
+function mapFitHeight() {
+  const v = document.getElementById("viewMap"), body = v && v.querySelector(".map-body");
+  if (!body || !v.offsetParent) return;
+  if (matchMedia("(max-width: 899px)").matches) { v.style.removeProperty("--map-h"); return; }
+  const top = body.getBoundingClientRect().top + window.scrollY;
+  const page = document.querySelector(".page"), padB = page ? parseFloat(getComputedStyle(page).paddingBottom) || 0 : 0;
+  const vPad = parseFloat(getComputedStyle(v).paddingBottom) || 0;
+  let h = Math.max(380, Math.floor(window.innerHeight - top - vPad - padB - 4));
+  v.style.setProperty("--map-h", h + "px");
+  const extra = document.documentElement.scrollHeight - window.innerHeight;   // что ещё ниже карты (отступы страницы) — тоже убираем
+  if (extra > 0 && h > 380) v.style.setProperty("--map-h", Math.max(380, h - extra) + "px");
+}
+window.addEventListener("resize", () => { if (typeof currentTab !== "undefined" && currentTab === "map") mapFitHeight(); });
 function mapRender() {
   if (!mapData) return;
+  mapFitHeight();
   const L = mapLayout();
   mapViewId = L.id;
   if (!mapSelValid()) mapSel = null;

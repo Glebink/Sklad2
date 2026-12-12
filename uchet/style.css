@@ -1910,7 +1910,7 @@ html body { overflow-x: clip; }
 .map-status { min-width: 150px; text-align: right; color: var(--muted); font-size: 13px; }
 /* план сверху (помещение вытянутое — на всю ширину) над 3D, панель справа */
 .map-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px;
-  height: calc(100vh - var(--sticky-bottom, 110px) - 70px); min-height: 640px; }
+  height: var(--map-h, calc(100vh - 180px)); min-height: 380px; }   /* --map-h считает map.js: ровно до низа окна, без прокрутки */
 .map-side { grid-column: 2; grid-row: 1 / span 2; }
 #viewMap.front-on .map-body { grid-template-rows: minmax(0, .65fr) minmax(0, 1.35fr); }   /* вид спереди — крупнее */
 .map-pane { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
