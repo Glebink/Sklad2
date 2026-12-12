@@ -2178,3 +2178,8 @@ html body { overflow-x: clip; }
 .mf-box.sel rect:first-child { stroke: #FFC400; stroke-width: 30; }
 .mp-item.sel rect:first-child { stroke: #FFC400; stroke-width: 70; }
 #viewMap .mp-item.sel rect:first-child { stroke: #FFC400; stroke-width: 70; }
+
+/* Карта: название стеллажа/паллеты правится прямо в заголовке */
+#viewMap .map-title .map-name-in { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 2px dashed var(--line-strong); border-radius: 0; padding: 0 2px; margin: 0; width: auto; min-width: 2ch; height: auto; box-shadow: none; }
+#viewMap .map-title .map-name-in:hover { border-bottom-color: var(--accent); }
+#viewMap .map-title .map-name-in:focus { outline: none; border-bottom: 2px solid var(--accent); background: var(--accent-soft); }

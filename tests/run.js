@@ -1212,6 +1212,23 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: название стеллажа и паллеты — в заголовке, занятое меняется местами"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForTimeout(300);
+    await p.click("#mapAddRackBtn"); await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    const [a, b] = await p.evaluate(() => mapLayout().racks.map((r) => r.id));
+    await p.evaluate((id) => { mapSel = id; mapRender(); }, a);
+    await p.fill('#mapSide .map-title [data-k="name"]', "Ж"); await p.press('#mapSide .map-title [data-k="name"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().racks.map((r) => r.name)), ["Ж", "Б"], "переименован в заголовке");
+    await p.fill('#mapSide .map-title [data-k="name"]', "Б"); await p.press('#mapSide .map-title [data-k="name"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().racks.map((r) => r.name)), ["Б", "Ж"], "занятое — поменялись названиями");
+    const [p1, p2] = await p.evaluate(() => mapLayout().pallets.map((x) => x.id));
+    await p.evaluate((id) => { mapSel = id; mapRender(); }, p2);
+    await p.fill('#mapSide .map-title [data-k="name"]', "П1"); await p.press('#mapSide .map-title [data-k="name"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().pallets.map((x) => x.name)), ["П2", "П1"], "паллеты — тоже");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: расстояния до соседей — на плане, в 3D и полями в см"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);

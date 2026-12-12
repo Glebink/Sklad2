@@ -565,9 +565,9 @@ function mapRenderSide(L) {
     h += mapTypesHtml();
   } else {
     const o = hit.o, rack = hit.kind === "rack", lk = mapLocked(hit.kind, L);
-    h += `<div class="map-title">${rack ? "Стеллаж" : "Паллета"} ${escapeHtml(o.name)}${lk ? ' <span class="map-lk" title="Закреплено">🔒</span>' : ""}</div>`;
+    // название — прямо в заголовке: нажать и вписать (занятое у другого — они меняются названиями)
+    h += `<div class="map-title">${rack ? "Стеллаж" : "Паллета"} <input class="map-name-in" type="text" data-k="name" value="${escapeHtml(o.name)}" maxlength="12" size="${Math.max(2, String(o.name).length + 1)}" title="Переименовать" autocomplete="off" spellcheck="false">${lk ? ' <span class="map-lk" title="Закреплено">🔒</span>' : ""}</div>`;
     h += mapFoldOpen(rack ? "rack" : "pallet", "Размеры");
-    h += mapField("Название", "name", o.name, { text: 1 });
     let dm = mapField("Ширина, мм", "w", o.w) + mapField("Глубина, мм", "d", o.d);
     if (rack) dm += mapField("Высота, мм", "h", o.h);
     dm += mapField("X", "x", o.x) + mapField("Y", "y", o.y);
@@ -644,7 +644,12 @@ function mapApplyField(el) {
       return;
     }
     const o = hit.o;
-    if (k === "name") { const n = el.value.trim(); if (n) o.name = n; return; }
+    if (k === "name") {
+      const n = el.value.trim(); if (!n || n === o.name) return;
+      const twin = (hit.kind === "rack" ? L.racks : L.pallets).find((x) => x !== o && x.name.toLowerCase() === n.toLowerCase());
+      if (twin) twin.name = o.name;   // такое уже есть — меняются названиями
+      o.name = n; return;
+    }
     const v = mapNum(el.value, null); if (v === null) return;
     if (mapLocked(hit.kind, L) && /^(w|d|h|x|y|gap\..)$/.test(k)) return;   // закреплено — размеры и место не меняются
     if (k.startsWith("gap.")) {   // расстояние до соседа, см — сдвигаем вплотную к нужному, без шага сетки
