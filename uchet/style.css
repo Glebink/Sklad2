@@ -2087,6 +2087,8 @@ html body { overflow-x: clip; }
 #viewMap .map-tabs button { font-weight: 500; border-radius: 7px; padding: 4px 12px; }
 #viewMap .map-tabs button.on { box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .map-title { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 12px; }
+#viewMap .map-close { margin-left: auto; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--line); color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
+#viewMap .map-close:hover { background: var(--line-strong); color: var(--fg); }
 .map-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 #viewMap .map-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 6px; }
 #viewMap .map-h:first-child { margin-top: 0; }

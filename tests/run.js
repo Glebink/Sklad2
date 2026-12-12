@@ -1314,6 +1314,16 @@ const tests = {
     await p.keyboard.press("Shift+ArrowLeft"); await p.waitForTimeout(100);
     eq(await X(b2), 310, "стрелкой в соседа не заезжает");
     eq(await p.evaluate(() => mapBoxProblems(mapLayout()).size), 0, "нет пересечений");
+    // зажатый соседями: 90° не встаёт — сразу 180°
+    await p.evaluate(([a, b]) => { const L = mapLayout(), A = L.boxes.find((x) => x.id === a), B = L.boxes.find((x) => x.id === b); B.x = 310; B.rot = 0; A.rot = 0;
+      const r = L.racks[0]; r.w = 620 + 80; mapSel = a; mapRender(); }, [b1, b2]);
+    await p.click('#mapSide [data-act="rot"]'); await p.waitForTimeout(80);
+    eq(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).rot, b1), 2, "нижний зажатый ящик — на 180°");
+    await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; mapRender(); });
+    // крестик закрывает панель, кнопки «Готово» нет
+    eq(await p.$$eval('#mapSide .map-btns [data-act="desel"]', (a) => a.length), 0, "нет «Готово»");
+    await p.click('#mapSide .map-title .map-close'); await p.waitForTimeout(80);
+    eq(await p.evaluate(() => mapSel), null, "× закрыл");
     // «+ Сверху» и «Ещё такой» — копия с той же деталью, количеством и названием
     await p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id); b.items = [{ code: "524TZ80-01-0", name: "Колодка", qty: 20 }]; b.label = "Колодки"; mapSel = id; mapRender(); }, b1);
     await p.click('#mapSide [data-act="stack"]'); await p.waitForTimeout(80);
@@ -1374,7 +1384,15 @@ const tests = {
         pallets: [], boxes: [{ id: "x", t: "green", rack: "a", shelf: 0, x: 0, y: 0, on: null, rot: 0, items: [] }] }] });
       const L = d.layouts[0]; return [d.v, L.racks.map((r) => r.rot), L.boxes[0].x];
     });
-    eq(n, [6, [270, 0], 1760 - 310], "лицом в стену → в проход, ящик на том же месте");
+    eq(n, [7, [270, 0], 1760 - 310], "лицом в стену → в проход, ящик на том же месте");
+    // v7: лицом в сетку, а сзади другой стеллаж — тоже внутрь; ящики, повёрнутые на 180° ради наклейки, — снова 0°
+    const n7 = await p.evaluate(() => {
+      const d = mapNormalize({ v: 6, cur: "L", types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)), layouts: [{ id: "L", name: "x", cage: { w: 4100, d: 6000, h: 2500, door: { side: "e", off: 2300, w: 900 } },
+        racks: [{ id: "k", name: "К", x: 0, y: 5000, rot: 180, w: 1840, d: 500, h: 2000, shelves: [120] }, { id: "i", name: "И", x: 0, y: 5500, rot: 0, w: 1840, d: 500, h: 2000, shelves: [120] }],
+        pallets: [], boxes: [{ id: "a", t: "green", rack: "i", shelf: 0, x: 0, y: 0, on: null, rot: 0, items: [] }, { id: "b", t: "green", rack: "i", shelf: 0, x: 0, y: 0, on: "a", rot: 2, items: [] }] }] });
+      const L = d.layouts[0]; return [d.v, L.racks.map((r) => r.rot), L.boxes.map((b) => b.rot)];
+    });
+    eq(n7, [7, [180, 180], [0, 0]], "И лицом внутрь, наклейки внутрь");
     // кнопка
     await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
     await p.evaluate(() => { const r = mapLayout().racks[0]; Object.assign(r, { x: 1000, y: 2000, rot: 0, w: 1000 }); mapSel = r.id; mapShelfSel = 0; mapRender(); });
