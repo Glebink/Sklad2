@@ -1165,6 +1165,53 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: замок — стеллажи и паллеты не двигаются, полки и ящики можно"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    await p.evaluate(() => { mapSel = null; mapRender(); });
+    eq(await p.$$eval('#mapSide [data-lock]', (a) => a.map((x) => [x.dataset.lock, x.checked])), [["rack", false], ["pallet", false]], "два переключателя, выключены");
+    await p.click('#mapSide .map-sw:has([data-lock="rack"])'); await p.click('#mapSide .map-sw:has([data-lock="pallet"])'); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().lock), { rack: true, pallet: true }, "закреплено в расстановке");
+    const snap = () => p.evaluate(() => JSON.stringify(mapLayout().racks.concat(mapLayout().pallets).map((o) => [o.x, o.y, o.w, o.d, o.rot || 0])));
+    const before = await snap();
+    // план: тянем мышью — только выбор
+    const r = await p.evaluate(() => mapLayout().racks[0].id), pl = await p.evaluate(() => mapLayout().pallets[0].id);
+    for (const id of [r, pl]) {
+      const g = await (await p.$(`#mapPlan .mp-item[data-id="${id}"]`)).boundingBox();
+      await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await p.mouse.down(); await p.mouse.move(g.x + g.width / 2 + 80, g.y + g.height / 2 + 60, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(100);
+      eq(await p.evaluate(() => mapSel), id, "выбран");
+    }
+    // 3D: тянем паллету
+    const at = await p.evaluate((id) => map3d.screenOf(id), pl);
+    await p.mouse.move(at.x, at.y); await p.mouse.down(); await p.mouse.move(at.x + 60, at.y + 40, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(100);
+    // клавиши: стрелки, поворот, удаление, копия
+    await p.evaluate((id) => { mapSel = id; mapRender(); document.activeElement && document.activeElement.blur(); }, r);
+    for (const k of ["Shift+ArrowRight", "ArrowDown", "r", "Delete", "Control+d"]) await p.keyboard.press(k);
+    await p.waitForTimeout(100);
+    eq(await snap(), before, "ничего не сдвинулось, не повернулось и не удалилось");
+    eq(await p.evaluate(() => mapLayout().racks.length), 1, "копия не появилась");
+    // панель: размеры недоступны, кнопок двигать нет, полки и ящики — есть
+    await p.click('#mapSide details[data-fold="rack"] summary');
+    eq(await p.$$eval('#mapSide [data-k="w"], #mapSide [data-k="x"]', (a) => a.map((x) => x.disabled)), [true, true], "размеры и место не правятся");
+    eq(await p.$$eval('#mapSide [data-act="rot"], #mapSide [data-act="del"], #mapSide [data-act="dup"]', (a) => a.length), 0, "нет поворота, удаления, копии");
+    await p.click('#mapSide [data-addbox="green"]'); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().boxes.length), 1, "ящик на полку ставится");
+    await p.evaluate((id) => { mapSel = id; mapRender(); }, r);
+    await p.click('#mapSide details[data-fold="shelves"] summary');
+    await p.fill('#mapSide [data-k="shelfN"]', "5"); await p.press('#mapSide [data-k="shelfN"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => mapLayout().racks[0].shelves.length), 5, "полки правятся");
+    // снять замок — снова двигается
+    await p.evaluate(() => { mapSel = null; mapRender(); });
+    await p.click('#mapSide .map-sw:has([data-lock="rack"])'); await p.waitForTimeout(100);
+    await p.evaluate((id) => { mapSel = id; mapRender(); document.activeElement && document.activeElement.blur(); }, r);
+    await p.keyboard.press("Shift+ArrowRight"); await p.waitForTimeout(100);
+    assert(await snap() !== before, "без замка стеллаж двигается");
+    await p.waitForTimeout(1800);
+    eq(s.kv("sklad_map_v1").layouts[0].lock, { rack: false, pallet: true }, "замок на сервере");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: ящики на полках — в ряд, стопкой, детали, вид спереди"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForTimeout(300);
