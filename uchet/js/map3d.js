@@ -199,7 +199,8 @@ export function create(el, opts) {
     });
   }
 
-  function build(L, sel, boxes, dims) {
+  function build(L, sel, boxes, dims, layer) {
+    const only = layer == null ? null : layer;   // слой: видна только эта полка на всех стеллажах
     disposeAll(world); scene.remove(world);
     world = new THREE.Group(); scene.add(world); pickables = []; decks = []; boxMeshes = [];
     const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
@@ -300,10 +301,13 @@ export function create(el, opts) {
     L.racks.forEach((r) => {
       const g = new THREE.Group(), w = r.w * S, d = r.d * S, h = r.h * S;
       const post = 0.04, bh = 0.05, bt = 0.02;   // стойка 40 мм, перекладина 50×20 мм
+      // в слое стойки — только до следующей полки, чтобы верх не мешал
+      const ph = only == null ? h : Math.max(0.1, Math.min(h, ((r.shelves || [])[only + 1] != null ? r.shelves[only + 1] : r.shelves[only] != null ? r.h : 100) * S));
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-        const p = box(post, h, post, postMat, null); p.position.set(sx * (w - post) / 2, h / 2, sz * (d - post) / 2); g.add(p);
+        const p = box(post, ph, post, postMat, null); p.position.set(sx * (w - post) / 2, ph / 2, sz * (d - post) / 2); g.add(p);
       });
       (r.shelves || []).forEach((z, si) => {
+        if (only != null && si !== only) return;
         const top = Math.max(bh, Math.min(h, z * S));
         const inW = w - post * 2, inD = d - bt * 2;
         [-1, 1].forEach((sz) => {   // спереди и сзади
@@ -317,7 +321,7 @@ export function create(el, opts) {
       });
       // материалы кучи — общие на все ящики этого кадра
       // ящики на полках: x — от левой стойки, y — от переднего края (перед стеллажа — +Z)
-      (boxes || []).filter((b) => b.rack === r.id).forEach((b) => {
+      (boxes || []).filter((b) => b.rack === r.id && (only == null || b.shelf === only)).forEach((b) => {
         const bw = b.w * S, bd = b.d * S, bh = b.h * S, bm = new THREE.MeshLambertMaterial({ color: new THREE.Color(b.color) });
         let m;
         if (b.kind === "bin") {
@@ -498,11 +502,11 @@ export function create(el, opts) {
 
   resize();
   return {
-    update(L, sel, boxes, dims) {
-      const key = JSON.stringify(L) + "|" + sel + "|" + JSON.stringify(boxes || []) + "|" + JSON.stringify(dims || []);
+    update(L, sel, boxes, dims, layer) {
+      const key = JSON.stringify(L) + "|" + sel + "|" + JSON.stringify(boxes || []) + "|" + JSON.stringify(dims || []) + "|" + layer;
       if (key === lastKey) return;
       lastKey = key;
-      build(L, sel, boxes, dims);
+      build(L, sel, boxes, dims, layer);
       render();
     },
     // где на экране центр стеллажа/паллеты (для проверок)

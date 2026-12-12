@@ -2207,3 +2207,11 @@ html body { overflow-x: clip; }
 #viewMap .map-tabbody .map-shelf-n .map-f { flex: 1; min-width: 0; }
 #viewMap .map-tabbody .map-shelf-n .map-f input { width: 60px; }
 #viewMap .map-tabbody .map-shelf-n .util { flex: none; }
+
+/* слой в 3D: «Все» или одна полка на всех стеллажах */
+#viewMap .map-layers { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 9px; background: var(--m-fill); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#viewMap .map-layers[hidden], #viewMap.front-on .map-layers { display: none; }
+#viewMap .map-layers > span { padding: 0 6px 0 8px; font-size: 12px; color: var(--muted); }
+#viewMap .map-layers button { min-width: 30px; height: 28px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--fg); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+#viewMap .map-layers button:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+#viewMap .map-layers button.on { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); }

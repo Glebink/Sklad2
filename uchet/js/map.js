@@ -491,8 +491,9 @@ function mapRender() {
   mapRenderSide(L);
   mapRenderFront(L);
   mapRenderPad(L);
+  mapRenderLayers(L);
   mapSetStatus(mapStatusText || (mapDirty ? "Не сохранено…" : "Сохранено"));
-  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L));
+  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L), mapLayer);
 }
 function mapRenderBar(L) {
   const sel = document.getElementById("mapLayoutSel");
@@ -771,7 +772,7 @@ function mapDragTo(hit, rx, ry) {
   if (hit.o.x === ox && hit.o.y === oy) return;
   mapDrag.moved = true;
   mapRenderPlan(mapLayout());
-  if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()));
+  if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()), mapLayer);
 }
 // Перенос ящика мышью в 3D: t = { rack, x, z } — точка на стеллаже (x от левой стойки, z — высота от пола, мм).
 // t.depth — курсор на своей полке (мм от лицевого края): ящик скользит по ней вширь и вглубь, полка не меняется.
@@ -782,7 +783,8 @@ function mapBoxDragTo(id, t) {
   const r = L.racks.find((x) => x.id === t.rack); if (!r || !r.shelves.length) return null;
   const pos = mapBoxPos(L, b), was = JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]);
   const flat = t.depth != null && pos.rack === r.id;
-  const sh = flat ? pos.shelf : mapFrontShelfAt(r, t.z), z0 = r.shelves[sh], chain = mapBoxChain(L, b), D = mapBoxDims(b);
+  if (mapLayer != null && mapLayer >= r.shelves.length) return pos.rack;   // у стеллажа нет этого слоя
+  const sh = mapLayer != null ? mapLayer : flat ? pos.shelf : mapFrontShelfAt(r, t.z), z0 = r.shelves[sh], chain = mapBoxChain(L, b), D = mapBoxDims(b);
   const under = mapBoxesOn(L, r.id, sh).filter((o) => !o.on && !chain.includes(o) && t.x >= o.x && t.x <= o.x + mapBoxDims(o).w)
     .sort((a, c) => a.y - c.y)[0];
   let done = false;
@@ -814,7 +816,7 @@ function mapBoxDragTo(id, t) {
   if (JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]) === was) return b.rack;
   mapDrag.moved = true; mapShelfSel = mapBoxPos(L, b).shelf;
   if (mapFrontView) mapRenderFront(L);
-  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L));
+  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L), mapLayer);
   return mapBoxPos(L, b).rack;
 }
 function mapPlanUp() {
@@ -842,7 +844,24 @@ const MAP_DEF_TYPES = [
 const MAP_POST = 40, MAP_BEAM = 50;
 const MAP_OVERHANG = 0.2;                 // ящик глубже полки может свисать вперёд на 20% своей глубины
 function mapMinY(r, D) { return Math.min(0, r.d - D.d); }      // стойка и перекладина стеллажа, мм
-let mapFrontView = false;                 // под планом: false — 3D, true — стеллаж спереди
+let mapFrontView = false;
+// Слой в 3D: null — все полки; число — видна только эта полка (с 0) на всех стеллажах, перенос — только по ней
+let mapLayer = null;
+try { const v = localStorage.getItem("sklad_map_layer"); if (v !== null && v !== "") mapLayer = +v; } catch (e) {}
+function mapSetLayer(n) {
+  mapLayer = n == null ? null : n;
+  try { localStorage.setItem("sklad_map_layer", mapLayer == null ? "" : String(mapLayer)); } catch (e) {}
+  if (mapLayer != null) mapShelfSel = mapLayer;
+  mapRender();
+}
+function mapRenderLayers(L) {
+  const el = document.getElementById("mapLayers"); if (!el) return;
+  const n = Math.max(0, ...L.racks.map((r) => r.shelves.length));
+  if (mapLayer != null && mapLayer >= n) mapLayer = null;
+  el.hidden = n < 2;
+  el.innerHTML = `<span>Слой</span><button type="button" data-layer=""${mapLayer == null ? ' class="on"' : ""}>Все</button>` +
+    Array.from({ length: n }, (_, i) => `<button type="button" data-layer="${i}"${mapLayer === i ? ' class="on"' : ""} title="Полка ${i + 1} на всех стеллажах">${i + 1}</button>`).join("");
+}                 // под планом: false — 3D, true — стеллаж спереди
 let mapShelfSel = 0, mapLastRack = null;
 
 function mapType(id, types) { types = types || (mapData && mapData.types) || MAP_DEF_TYPES; return types.find((t) => t.id === id) || types[0] || MAP_DEF_TYPES[0]; }
@@ -1260,7 +1279,7 @@ function mapBoxes3d(L) {
   return L.boxes.map((b) => {
     const p = mapBoxPos(L, b), D = mapBoxDims(b), r = L.racks.find((x) => x.id === p.rack);
     if (!r || r.shelves[p.shelf] === undefined) return null;
-    return { id: b.id, rack: r.id, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapBoxType(b).color, bad: bad.has(b.id),
+    return { id: b.id, rack: r.id, shelf: p.shelf, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapBoxType(b).color, bad: bad.has(b.id),
       kind: b.t === "carton" ? "carton" : "bin", rot: b.rot || 0, fill: mapPileColors(b), label: mapBoxLabel(b),
       tilt: b.t === "carton" ? b.tilt || 0 : 0, base: (({ w, d, h }) => ({ w, d, h }))(mapBoxType(b)) };
   }).filter(Boolean);
@@ -1410,7 +1429,7 @@ function mapEnsure3d() {
         end: () => mapPlanUp()
       }
     });
-    map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()));
+    map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()), mapLayer);
     return map3d;
   }).catch((err) => {
     console.error("3D не загрузилось:", err);
@@ -1434,6 +1453,7 @@ function mapEnsure3d() {
   front.addEventListener("pointerup", mapFrontUp);
   front.addEventListener("pointercancel", mapFrontUp);
   document.querySelectorAll("#viewMap [data-pane]").forEach((b) => b.addEventListener("click", () => mapSetPane(b.dataset.pane === "front")));
+  document.getElementById("mapLayers").addEventListener("click", (e) => { const b = e.target.closest("[data-layer]"); if (b) mapSetLayer(b.dataset.layer === "" ? null : +b.dataset.layer); });
   document.getElementById("mapLayoutSel").addEventListener("change", (e) => { mapViewId = e.target.value; mapSel = null; mapRender(); });
   const on = (id, fn) => document.getElementById(id).addEventListener("click", fn);
   on("mapAddRackBtn", mapAddRack);
