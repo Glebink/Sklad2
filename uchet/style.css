@@ -1967,6 +1967,7 @@ html body { overflow-x: clip; }
 .mf-box .mf-tape { stroke: rgba(0,0,0,.22); stroke-width: 40; }
 .mf-box text { fill: #fff; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 6; }
 .mf-box.back { opacity: .45; }
+.mf-box.drag { opacity: .85; cursor: grabbing; pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
 .mf-box.sel rect:first-child { stroke: var(--fg); stroke-width: 22; }
 .mf-box.bad rect:first-child { stroke: var(--danger); stroke-width: 18; stroke-dasharray: 40 24; }
 .map-type { display: grid; grid-template-columns: 30px minmax(0, 1fr) 52px 52px 52px 22px; gap: 4px; align-items: center; margin: 4px 0; }

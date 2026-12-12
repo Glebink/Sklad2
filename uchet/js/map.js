@@ -764,8 +764,9 @@ function mapBoxDragTo(id, t) {
   if (!done) {
     const minY = mapMinY(r, D), y = mapClamp(pos.rack === r.id ? pos.y : 0, minY, Math.max(minY, r.d - D.d));
     const x = mapBoxFreeX(L, b, r, sh, y, Math.round((t.x - D.w / 2) / 10) * 10);   // вплотную к соседям, не внутрь
-    if (x === null) return pos.rack;
-    Object.assign(b, { on: null, rack: r.id, shelf: sh, x, y });
+    if (x !== null) Object.assign(b, { on: null, rack: r.id, shelf: sh, x, y });
+    else if (under) Object.assign(b, { on: mapBoxTop(L, under).id, rack: r.id, shelf: sh, x: under.x, y: under.y });   // полка занята — на стопку
+    else return pos.rack;
   }
   if (JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]) === was) return b.rack;
   mapDrag.moved = true; mapShelfSel = mapBoxPos(L, b).shelf;
@@ -1104,6 +1105,7 @@ function mapRenderFront(L) {
       `</g>`);
   });
   svg.innerHTML = out.join("");
+  mapFrontGhost();   // ящик, который сейчас тащим, — за курсором
 }
 // Мышь/палец в виде спереди: щелчок по полке — выбрать полку; ящик — тащить (со всем, что на нём стоит).
 // Отпустили над другим ящиком (выше его середины) — встаёт на него сверху.
@@ -1121,39 +1123,48 @@ function mapFrontDown(e) {
   if (e.pointerType === "touch") { mapShelfSel = mapBoxPos(L, b).shelf; if (mapSel !== b.id) { mapSel = b.id; mapRender(); } return; }
   e.preventDefault();
   const pt = mapSvgPoint(e.currentTarget, e), p = mapBoxPos(L, b);
-  mapFDrag = { id: b.id, dx: pt.x - (MAP_POST + p.x), before: JSON.stringify(mapData), moved: false, sx: pt.x, sy: pt.y };
+  mapFDrag = { id: b.id, dx: 0, dy: 0, before: JSON.stringify(mapData), moved: false, sx: pt.x, sy: pt.y };
   mapShelfSel = p.shelf;
   if (mapSel !== b.id) { mapSel = b.id; mapRender(); }
   try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
 }
 function mapFrontShelfAt(r, z) { let s = 0; r.shelves.forEach((sz, i) => { if (z >= sz - 20) s = i; }); return s; }
+// Перенос мышью на виде спереди: пока тянем — ящик (со всеми, кто стоит на нём) едет за курсором как есть;
+// отпустили — над стопкой встаёт на неё сверху, иначе — на полку вплотную к соседям; некуда — остаётся на месте
+function mapFrontGhost() {
+  if (!mapFDrag || !mapFDrag.moved) return;
+  const L = mapLayout(), b = mapBoxById(L, mapFDrag.id); if (!b) return;
+  mapBoxChain(L, b).forEach((o) => {
+    const g = document.querySelector(`#mapFront [data-box="${o.id}"]`);
+    if (g) { g.setAttribute("transform", `translate(${mapFDrag.dx} ${mapFDrag.dy})`); g.classList.add("drag"); g.parentNode.appendChild(g); }
+  });
+}
 function mapFrontMove(e) {
   if (!mapFDrag) return;
-  const L = mapLayout(), b = mapBoxById(L, mapFDrag.id), r = mapFrontRack(L); if (!b || !r) return;
   const pt = mapSvgPoint(e.currentTarget, e);
   if (!mapFDrag.moved && Math.hypot(pt.x - mapFDrag.sx, pt.y - mapFDrag.sy) < 30) return;
-  if (!mapFDrag.moved) {   // снимаем со стопки — верхние едут вместе с ним
-    mapFDrag.moved = true;
-    if (b.on) { const p = mapBoxPos(L, b); Object.assign(b, { rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: null }); }
-  }
-  const sh = mapFrontShelfAt(r, -pt.y);   // вплотную к соседям, не внутрь
-  const x = mapBoxFreeX(L, b, r, sh, b.y, Math.round((pt.x - MAP_POST - mapFDrag.dx) / 10) * 10);
-  if (x !== null) { b.x = x; b.shelf = sh; mapShelfSel = sh; }
-  mapRenderFront(L);
+  mapFDrag.moved = true;
+  mapFDrag.dx = pt.x - mapFDrag.sx; mapFDrag.dy = pt.y - mapFDrag.sy;
+  mapFrontGhost();
 }
 function mapFrontUp(e) {
   if (!mapFDrag) return;
   const d = mapFDrag; mapFDrag = null;
   const L = mapLayout(), b = mapBoxById(L, d.id), r = mapFrontRack(L);
   if (d.moved && b && r) {
-    const pt = mapSvgPoint(e.currentTarget, e), chain = mapBoxChain(L, b);
-    const px = pt.x - MAP_POST, pz = -pt.y, z0 = r.shelves[b.shelf];
-    const under = mapBoxesOn(L, r.id, b.shelf).filter((o) => !o.on && !chain.includes(o) && px >= o.x && px <= o.x + mapBoxDims(o).w)
+    const p = mapBoxPos(L, b), D = mapBoxDims(b), chain = mapBoxChain(L, b);
+    const gx = p.x + d.dx, gz = r.shelves[p.shelf] + p.base - d.dy;   // где теперь левый нижний угол ящика, мм
+    const sh = mapFrontShelfAt(r, gz + 60), cx = gx + D.w / 2;
+    const under = mapBoxesOn(L, r.id, sh).filter((o) => !o.on && !chain.includes(o) && cx >= o.x && cx <= o.x + mapBoxDims(o).w)
       .sort((a, c) => a.y - c.y)[0];
     if (under) {
-      const top = mapBoxTop(L, under), T = mapBoxDims(top);
-      if (pz > z0 + mapBoxBase(L, top) + T.h / 2) { b.on = top.id; b.x = under.x; b.y = under.y; }
+      const top = mapBoxTop(L, under);
+      if (!chain.includes(top)) Object.assign(b, { on: top.id, rack: r.id, shelf: sh, x: under.x, y: under.y });
+    } else {
+      const x = mapBoxFreeX(L, b, r, sh, p.y, Math.round(gx / 10) * 10);
+      if (x !== null) Object.assign(b, { on: null, rack: r.id, shelf: sh, x, y: p.y });
     }
+    mapShelfSel = mapBoxPos(L, b).shelf;
   }
   if (d.moved && JSON.stringify(mapData) !== d.before) {
     mapUndo.push(d.before); if (mapUndo.length > 100) mapUndo.shift();

@@ -1301,7 +1301,12 @@ const tests = {
     const g = await (await p.$(`#mapFront [data-box="${b2}"]`)).boundingBox();
     const g1 = await (await p.$(`#mapFront [data-box="${b1}"]`)).boundingBox();
     await p.mouse.move(g.x + g.width / 2, g.y + g.height * 0.8); await p.mouse.down();
-    await p.mouse.move(g1.x + g1.width * 0.8, g.y + g.height * 0.8, { steps: 15 }); await p.mouse.up(); await p.waitForTimeout(150);
+    await p.mouse.move(g1.x + g1.width * 1.3, g.y + g.height * 0.8, { steps: 15 });
+    // пока тащим — ящик едет за курсором, данные не меняются
+    const gb = await (await p.$(`#mapFront [data-box="${b2}"]`)).boundingBox();
+    assert(Math.abs(gb.x + gb.width / 2 - (g1.x + g1.width * 1.3)) < 4, "ящик идёт за мышью");
+    eq(await X(b2), 1000, "до отпускания — на старом месте");
+    await p.mouse.up(); await p.waitForTimeout(150);
     eq(await X(b2), 310, "вплотную к соседу (310 мм — ширина ящика)");
     eq(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).on || null, b2), null, "не встал сверху");
     // стрелкой влево — дальше не двигается
@@ -1309,6 +1314,11 @@ const tests = {
     await p.keyboard.press("Shift+ArrowLeft"); await p.waitForTimeout(100);
     eq(await X(b2), 310, "стрелкой в соседа не заезжает");
     eq(await p.evaluate(() => mapBoxProblems(mapLayout()).size), 0, "нет пересечений");
+    // серединой над соседом — встаёт на него сверху
+    const h2 = await (await p.$(`#mapFront [data-box="${b2}"]`)).boundingBox(), h1 = await (await p.$(`#mapFront [data-box="${b1}"]`)).boundingBox();
+    await p.mouse.move(h2.x + h2.width / 2, h2.y + h2.height / 2); await p.mouse.down();
+    await p.mouse.move(h1.x + h1.width / 2, h1.y - h1.height / 2, { steps: 15 }); await p.mouse.up(); await p.waitForTimeout(150);
+    eq(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).on, b2), b1, "встал на соседа сверху");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
