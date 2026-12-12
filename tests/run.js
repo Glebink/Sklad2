@@ -1095,7 +1095,7 @@ const tests = {
     await r.tap("#tabMapBtn"); await r.waitForTimeout(400);
     eq(await r.evaluate(() => [currentTab, mapLayout().racks.length]), ["map", 1], "карта открылась на телефоне");
     eq(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "без прокрутки вбок");
-    eq(await r.$eval("#mapPlan .mp-item", (g) => getComputedStyle(g).touchAction), "none", "стеллаж тащится пальцем");
+    eq([await r.$eval("#mapPlan", (g) => getComputedStyle(g).touchAction), await r.$eval("#mapPlan .mp-item", (g) => getComputedStyle(g).touchAction)], ["pan-y", "auto"], "пальцем стеллаж не тащится — листается страница");
     eq(await r.isVisible("#mapAddRackBtn"), false, "кнопки — в «Действия»");
     eq(await r.isVisible("#mapPlan"), false, "план — по кнопке");
     await r.tap("#mapPlanBtn"); await r.waitForTimeout(100);
@@ -1113,6 +1113,16 @@ const tests = {
     await r.tap('#mapPad [data-mv="rot"]'); await r.waitForTimeout(80);
     eq(await r.evaluate(() => mapFind(mapSel).o.rot), 90, "↻ поворот");
     await r.tap('#mapPad [data-mv="done"]'); await r.waitForTimeout(80);
+    // пальцем в 3D стеллаж не тащится (двигают стрелками)
+    await r.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 });
+    const pl = await r.evaluate(() => { const o = mapLayout().racks[0]; return [o.id, o.x, o.y]; });
+    await r.evaluate(() => document.getElementById("map3d").scrollIntoView({ block: "center" })); await r.waitForTimeout(150);
+    const at = await r.evaluate((id) => map3d.screenOf(id), pl[0]);
+    eq(await r.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return !!e && e.tagName === "CANVAS"; }, at), true, "стеллаж виден в 3D");
+    const cdp = await r.context().newCDPSession(r);
+    const touch = (type, dx) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at.x + dx, y: at.y + dx }] });
+    await touch("touchStart", 0); for (let i = 1; i <= 6; i++) await touch("touchMove", i * 10); await touch("touchEnd", 60); await r.waitForTimeout(150);
+    eq(await r.evaluate((id) => { const o = mapLayout().racks.find((x) => x.id === id); return [o.id, o.x, o.y]; }, pl[0]), pl, "палец по стеллажу в 3D его не двигает");
     eq(await r.isVisible("#mapPad"), false, "✓ — стрелки убрались");
     eq(d.errors.concat(d2.errors, m.errors), [], "ошибки страницы"); await d.close(); await d2.close(); await m.close();
   },

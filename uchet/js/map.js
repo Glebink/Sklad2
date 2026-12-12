@@ -549,6 +549,7 @@ function mapPlanDown(e) {
   if (!g) { if (mapSel) { mapSel = null; mapRender(); } return; }
   e.preventDefault();
   const hit = mapFind(g.dataset.id); if (!hit) return;
+  if (e.pointerType === "touch") { if (mapSel !== hit.o.id) { mapSel = hit.o.id; mapRender(); } return; }   // пальцем — только выбрать, двигают стрелками
   const p = mapSvgPoint(svg, e);
   mapDrag = { id: hit.o.id, dx: p.x - hit.o.x, dy: p.y - hit.o.y, before: JSON.stringify(mapData), moved: false };
   if (mapSel !== hit.o.id) { mapSel = hit.o.id; mapRender(); }
@@ -837,8 +838,9 @@ function mapFrontDown(e) {
     if (z) { mapShelfSel = +z.dataset.shelf; if (mapSelBox()) mapSel = r.id; mapRender(); }
     return;
   }
-  e.preventDefault();
   const b = mapBoxById(L, g.dataset.box); if (!b) return;
+  if (e.pointerType === "touch") { mapShelfSel = mapBoxPos(L, b).shelf; if (mapSel !== b.id) { mapSel = b.id; mapRender(); } return; }
+  e.preventDefault();
   const pt = mapSvgPoint(e.currentTarget, e), p = mapBoxPos(L, b);
   mapFDrag = { id: b.id, dx: pt.x - (MAP_POST + p.x), before: JSON.stringify(mapData), moved: false, sx: pt.x, sy: pt.y };
   mapShelfSel = p.shelf;
@@ -984,7 +986,8 @@ function mapEnsure3d() {
       onPick: (id) => { mapSel = id; mapRender(); },
       // стеллаж и паллету можно тащить прямо в 3D (ящики — на виде спереди)
       drag: {
-        start: (id) => {
+        start: (id, touch) => {
+          if (touch) return null;   // пальцем не тащим — только выбор, двигают стрелками
           const hit = mapFind(id); if (!hit) return null;
           mapDrag = { id, dx: 0, dy: 0, before: JSON.stringify(mapData), moved: false };
           if (mapSel !== id) { mapSel = id; mapRender(); }

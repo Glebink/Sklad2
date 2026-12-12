@@ -1959,7 +1959,8 @@ html body { overflow-x: clip; }
 .mf-post { fill: #1F3F8F; }
 .mf-num { fill: var(--muted); font-size: 80px; font-weight: 700; }
 .mf-num.on { fill: var(--accent); }
-.mf-box { cursor: grab; touch-action: none; }
+.mf-box { cursor: grab; }
+@media (hover: hover) { .mf-box { touch-action: none; } }
 .mf-box rect:first-child { stroke: rgba(0,0,0,.45); stroke-width: 8; }
 .mf-box .mf-lip { fill: rgba(0,0,0,.18); }
 .mf-box .mf-tape { stroke: rgba(0,0,0,.22); stroke-width: 40; }
@@ -2014,8 +2015,7 @@ html body { overflow-x: clip; }
   .map-body { display: flex; flex-direction: column; height: auto; min-height: 0; }
   .map-pane:first-child { aspect-ratio: var(--map-ar, 1); min-height: 200px; }
   .map-pane:nth-child(2) { height: 62vh; }
-  .map-plan { touch-action: pan-y; }      /* палец по пустому месту — листает страницу, по стеллажу — тащит его */
-  .mp-item { touch-action: none; }
+  .map-plan { touch-action: pan-y; }      /* пальцем — листать и выбирать; двигают стрелками */
   .map-side { overflow: visible; }
   .map-f input, .map-f select { height: 36px; font-size: 16px; width: 130px; }   /* 16px — без приближения в iOS */
   .map-f input[type="text"] { width: 160px; }

@@ -238,7 +238,7 @@ export function create(el, opts) {
     let o = hit && hit.object;
     while (o && !o.userData.id) o = o.parent;
     if (!o) return;
-    const start = opts.drag.start(o.userData.id); if (!start) return;
+    const start = opts.drag.start(o.userData.id, e.pointerType === "touch"); if (!start) return;
     const f = floorAt(e); if (!f) return;
     drag = { id: o.userData.id, dx: f.x - start.x, dy: f.y - start.y, pid: e.pointerId };
     controls.enabled = false;
