@@ -2173,3 +2173,8 @@ html body { overflow-x: clip; }
 /* Карта: «Коробка с деталью» — поле поиска детали во всю ширину */
 #viewMap .map-f.map-addpart { flex-wrap: wrap; row-gap: 6px; }
 #viewMap .map-f.map-addpart input { flex: 1 1 100%; width: 100%; text-align: left; }
+
+/* Карта: выбранное — ярко-жёлтым, как в 3D */
+.mf-box.sel rect:first-child { stroke: #FFC400; stroke-width: 30; }
+.mp-item.sel rect:first-child { stroke: #FFC400; stroke-width: 70; }
+#viewMap .mp-item.sel rect:first-child { stroke: #FFC400; stroke-width: 70; }

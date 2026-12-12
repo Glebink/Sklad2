@@ -105,6 +105,23 @@ function tagTexture(text, aspect) {
   tagTex.set(key, t);
   return t;
 }
+// Выделение: яркая жёлтая рамка из брусков (видна сквозь соседей) и лёгкая подсветка объёма
+const SEL_COLOR = 0xFFC400;
+function selFrame(w, h, d, t, fill) {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: SEL_COLOR, depthTest: false, transparent: true, opacity: 0.95 });
+  const bar = (bw, bh, bd, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m); b.position.set(x, y, z); b.renderOrder = 8; g.add(b); };
+  const X = w / 2, Y = h / 2, Z = d / 2;
+  [-1, 1].forEach((a) => [-1, 1].forEach((c) => {
+    bar(w + t, t, t, 0, a * Y, c * Z);      // вдоль X
+    bar(t, h + t, t, a * X, 0, c * Z);      // вдоль Y
+    bar(t, t, d + t, a * X, c * Y, 0);      // вдоль Z
+  }));
+  if (fill) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: SEL_COLOR, transparent: true, opacity: 0.22, depthTest: false, depthWrite: false }));
+    f.renderOrder = 7; g.add(f);
+  }
+  return g;
+}
 function tag(text, w, h) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tagTexture(text, w / h) }));
 }
@@ -281,6 +298,7 @@ export function create(el, opts) {
           if (b.label) {   // название — на кармане спереди
             const lp = tag(b.label, W * 0.56, (bh - 0.004) * 0.28); lp.position.set(0, (bh - 0.004) * 0.27, D / 2 + 0.005); m.add(lp);
           }
+          if (b.id === sel) { const f = selFrame(W + 0.01, bh + 0.01, D + 0.01, 0.012, true); f.position.y = bh / 2; m.add(f); }
           if (b.rot) m.rotation.y = -Math.PI / 2;
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S, d / 2 - b.y * S - bd / 2);
         } else {
@@ -289,13 +307,14 @@ export function create(el, opts) {
             const tw = (bw - 0.004) * 0.8, th = Math.min((bh - 0.004) * 0.5, tw * 0.5);
             const lp = tag(b.label, tw, th); lp.position.set(0, 0, (bd - 0.004) / 2 + 0.002); m.add(lp);
           }
+          if (b.id === sel) m.add(selFrame(bw + 0.01, bh + 0.01, bd + 0.01, 0.012, true));
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);
         }
         m.userData.id = b.id;
         g.add(m);
       });
       if (r.id === sel) {   // выбранный — рамка вокруг, цвета стеллажа не меняются
-        const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w + 0.06, h + 0.06, d + 0.06)), selLine);
+        const frame = selFrame(w + 0.06, h + 0.06, d + 0.06, 0.03, false);
         frame.position.y = h / 2; g.add(frame);
       }
       const lb = label(r.name, dark); lb.position.set(0, h + 0.22, 0); g.add(lb);
@@ -309,6 +328,7 @@ export function create(el, opts) {
     L.pallets.forEach((p) => {
       const g = new THREE.Group(), w = p.w * S, d = p.d * S, h = 0.144;
       const m = box(w, h, d, p.id === sel ? rackSelMat : palMat, edge); m.position.y = h / 2; g.add(m);
+      if (p.id === sel) { const f = selFrame(w + 0.04, h + 0.04, d + 0.04, 0.03, false); f.position.y = h / 2; g.add(f); }
       const lb = label(p.name, dark); lb.position.set(0, h + 0.25, 0); g.add(lb);
       const foot = (p.rot || 0) % 180 !== 0 ? [p.d, p.w] : [p.w, p.d];
       g.position.set((p.x + foot[0] / 2) * S, 0, (p.y + foot[1] / 2) * S);
