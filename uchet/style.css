@@ -2062,3 +2062,78 @@ html body { overflow-x: clip; }
   .tabs-strip:has(#tabMapBtn:not([hidden])) .tab-btn { font-size: 11.5px; }
   .tabs-strip:has(#tabMapBtn:not([hidden])) #tabInvBtn, #tabMapBtn { width: 31px; }
 }
+
+
+/* ===== Карта: минималистичный вид (в духе Apple) — без рамок, тонкие разделители, текстовые кнопки ===== */
+#viewMap { --m-r: 14px; --m-sep: color-mix(in srgb, var(--fg) 9%, transparent); --m-fill: color-mix(in srgb, var(--fg) 5%, transparent); }
+#viewMap .map-bar { gap: 2px 4px; }
+#viewMap .map-bar .util { border: 0; background: transparent; box-shadow: none; color: var(--accent); font-weight: 500; padding: 0 10px; height: 34px; border-radius: 8px; }
+#viewMap .map-bar .util:hover:not(:disabled) { background: var(--m-fill); }
+#viewMap .map-sel { border: 0; background: transparent; font-size: 17px; font-weight: 700; padding: 0 4px; min-width: 0; height: 34px; }
+#viewMap .map-status { font-size: 12px; }
+#viewMap .map-pane, #viewMap .map-side { border: 0; border-radius: var(--m-r); }
+#viewMap .map-side { padding: 14px 16px 16px; }
+#viewMap .map-tabs { top: 10px; left: 10px; border: 0; background: var(--m-fill); border-radius: 9px; padding: 2px; }
+#viewMap .map-tabs button { font-weight: 500; border-radius: 7px; padding: 4px 12px; }
+#viewMap .map-tabs button.on { box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.map-title { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 12px; }
+.map-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+#viewMap .map-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 6px; }
+#viewMap .map-h:first-child { margin-top: 0; }
+#viewMap .map-sub { font-size: inherit; letter-spacing: 0; }
+/* сворачиваемый блок — строка списка со стрелкой › */
+#viewMap .map-fold { margin: 0; border-bottom: 1px solid var(--m-sep); }
+#viewMap .map-fold > summary { border: 0; border-radius: 0; padding: 11px 0; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+#viewMap .map-fold > summary::after { content: "›"; float: none; margin-left: auto; font-size: 20px; line-height: 1; color: var(--muted); opacity: .7; transition: transform .2s; }
+#viewMap .map-fold[open] > summary::after { content: "›"; transform: rotate(90deg); }
+#viewMap .map-fold[open] > summary { margin-bottom: 0; }
+#viewMap .map-fold[open] { padding-bottom: 10px; }
+.map-fold-v { color: var(--muted); font-weight: 400; margin-left: auto; }
+#viewMap .map-fold > summary:has(.map-fold-v)::after { margin-left: 0; }
+/* поле — строка: подпись слева, число справа без рамки */
+#viewMap .map-f { margin: 0; padding: 4px 0; min-height: 36px; border-bottom: 1px solid var(--m-sep); font-size: 15px; }
+#viewMap .map-f span { color: var(--fg); flex: 1; min-width: 0; }
+#viewMap .map-fold .map-f:last-of-type, #viewMap .map-shelves .map-f:last-child { border-bottom: 0; }
+#viewMap .map-f input, #viewMap .map-f select { border: 0; background: transparent; text-align: right; font-size: 15px; color: var(--fg); width: 120px; border-radius: 6px; }
+#viewMap .map-f select { text-align: left; width: auto; max-width: 170px; color: var(--accent); font-weight: 500; }
+#viewMap .map-f input:focus, #viewMap .map-f select:focus { outline: none; background: var(--m-fill); }
+#viewMap .map-f.mm::after { content: "мм"; color: var(--muted); font-size: 13px; margin-left: -6px; }
+#viewMap .map-f.mm input { width: 90px; }
+#viewMap .map-shelf-n .util { border: 0; background: transparent; color: var(--accent); font-weight: 500; }
+/* кнопки — текстом; удалить — красным */
+#viewMap .map-side .util { border: 0; background: var(--m-fill); box-shadow: none; color: var(--accent); font-weight: 500; border-radius: 9px; height: 34px; padding: 0 12px; }
+#viewMap .map-side .util:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+#viewMap .map-side .map-del { color: var(--danger); }
+#viewMap .map-btns { gap: 6px; margin: 12px 0 0; }
+#viewMap .map-hint { font-size: 13px; }
+/* список стеллажей и паллет — «таблетки» */
+#viewMap .map-list { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+#viewMap .map-li { border: 0; background: var(--m-fill); border-radius: 9px; padding: 6px 12px; font-weight: 600; min-width: 40px; justify-content: center; }
+#viewMap .map-li:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+/* добавить ящик — цветная точка и название */
+.map-addbox { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--m-fill, rgba(0,0,0,.05)); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
+.map-addbox:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+#viewMap .map-addbox i { width: 10px; height: 10px; border-radius: 50%; margin: 0; }
+/* типы ящиков */
+#viewMap .map-type input { border: 0; background: var(--m-fill); border-radius: 7px; text-align: center; }
+#viewMap .map-type input[type="text"] { text-align: left; }
+#viewMap .map-type input[type="color"] { background: transparent; border-radius: 50%; padding: 0; width: 22px; height: 22px; }
+.map-type-h { margin-bottom: 0; }
+.map-type-h span { font-size: 11px; color: var(--muted); text-align: center; }
+/* содержимое ящика */
+#viewMap .map-item input { border: 0; background: var(--m-fill); border-radius: 8px; padding: 0 10px; }
+/* план: тише линии */
+#viewMap .mp-grid { stroke: var(--m-sep); stroke-width: 10; }
+#viewMap .mp-wall { stroke-width: 90; }
+#viewMap .mp-item rect { stroke-width: 22; }
+#viewMap .mp-item.sel rect:first-child { stroke-width: 40; }
+/* пульт на телефоне — как панель iOS */
+@media (max-width: 899px) {
+  #viewMap .map-pad:not([hidden]) { border: 0; border-radius: 18px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+  #viewMap .map-pad-row button { border: 0; background: var(--m-fill); border-radius: 12px; font-weight: 600; }
+  #viewMap .map-f input, #viewMap .map-f select { font-size: 16px; height: 36px; }
+  #viewMap .map-f.mm input { width: 110px; }
+  #viewMap.menu-open .map-actions .util { background: var(--m-fill); }
+  #viewMap .map-sel { flex: 1 1 100%; }
+  #viewMap .map-status { flex: 1; }
+}

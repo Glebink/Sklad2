@@ -363,23 +363,15 @@ function mapRenderPlan(L) {
   out.push(`<rect class="mp-hall" x="0" y="0" width="${H.w}" height="${H.d}"/>`);
   out.push(`<rect class="mp-cage" x="0" y="0" width="${C.w}" height="${C.d}"/>`);
   let g = "";
-  for (let x = 500; x < H.w; x += 500) g += `M${x} 0V${H.d}`;
-  for (let y = 500; y < H.d; y += 500) g += `M0 ${y}H${H.w}`;
-  out.push(`<path class="mp-grid" d="${g}"/>`);
-  g = "";
   for (let x = 1000; x < H.w; x += 1000) g += `M${x} 0V${H.d}`;
   for (let y = 1000; y < H.d; y += 1000) g += `M0 ${y}H${H.w}`;
-  out.push(`<path class="mp-grid mp-grid-m" d="${g}"/>`);
-  // подписи метров
-  for (let x = 0; x <= H.w; x += 1000) out.push(`<text class="mp-axis" x="${x}" y="${-120}" text-anchor="middle">${x / 1000}</text>`);
-  for (let y = 1000; y <= H.d; y += 1000) out.push(`<text class="mp-axis" x="${-120}" y="${y + 60}" text-anchor="end">${y / 1000}</text>`);
+  out.push(`<path class="mp-grid" d="${g}"/>`);   // сетка 1 м, без подписей
   // стены помещения
   out.push(`<rect class="mp-wall" x="-60" y="-60" width="${H.w + 120}" height="${H.d + 120}"/>`);
   // окно (проём в стене + две тонкие линии) и дверь во внутренний склад: петли справа, открывается в помещение
   const Wn = mapWallSpan(H, H.win), Dr = mapWallSpan(H, H.door);
   out.push(`<rect class="mp-gap" x="${Wn.x0}" y="-130" width="${Wn.x1 - Wn.x0}" height="140"/>`);
   out.push(`<path class="mp-win" d="M${Wn.x0} -100H${Wn.x1}M${Wn.x0} -20H${Wn.x1}M${Wn.x0} -130V10M${Wn.x1} -130V10"/>`);
-  out.push(`<text class="mp-label" x="${(Wn.x0 + Wn.x1) / 2}" y="420" text-anchor="middle">окно</text>`);
   const ax = mapClamp(H.alarm.off, 0, H.w);
   out.push(`<rect class="mp-alarm" x="${ax - 90}" y="0" width="180" height="120"><title>Кнопка пожарной тревоги</title></rect>`);
   out.push(`<rect class="mp-gap" x="${Dr.x0}" y="-130" width="${Dr.x1 - Dr.x0}" height="140"/>`);
@@ -396,7 +388,6 @@ function mapRenderPlan(L) {
   const r = C.door.w;
   out.push(`<path class="mp-door" d="M${D.hinge[0]} ${D.hinge[1]}L${D.open[0]} ${D.open[1]}"/>`);
   out.push(`<path class="mp-door-arc" d="M${D.free[0]} ${D.free[1]}A${r} ${r} 0 0 1 ${D.open[0]} ${D.open[1]}"/>`);
-  out.push(`<text class="mp-label mp-label-s" x="${C.w / 2}" y="${C.d - 300}" text-anchor="middle">склад деталей</text>`);
   // стеллажи и паллеты
   const bad = mapClashes(L), selB = mapSelBox(), selRack = selB ? mapBoxRoot(L, selB).rack : null;
   mapItems(L).forEach(({ kind, o }) => {
@@ -415,7 +406,8 @@ function mapRenderPlan(L) {
 }
 
 function mapField(label, key, val, attrs) {
-  return `<label class="map-f"><span>${label}</span><input type="${attrs && attrs.text ? "text" : "number"}" data-k="${key}" value="${escapeHtml(String(val))}"${attrs && attrs.text ? "" : ' step="50" inputmode="numeric"'}></label>`;
+  label = String(label).replace(/, мм$/, "");
+  return `<label class="map-f${attrs && attrs.text ? "" : " mm"}"><span>${label}</span><input type="${attrs && attrs.text ? "text" : "number"}" data-k="${key}" value="${escapeHtml(String(val))}"${attrs && attrs.text ? "" : ' step="50" inputmode="numeric"'}></label>`;
 }
 function mapRenderSide(L) {
   const side = document.getElementById("mapSide");
@@ -432,46 +424,41 @@ function mapRenderSide(L) {
     h += `<div class="map-h">Калитка в сетке</div>`;
     h += `<label class="map-f"><span>Сторона</span><select data-k="door.side">${Object.keys(MAP_DOOR_SIDES).map((k) => `<option value="${k}"${C.door.side === k ? " selected" : ""}>${MAP_DOOR_SIDES[k]}</option>`).join("")}</select></label>`;
     h += mapField(C.door.side === "s" ? "От левой стены, мм" : "От верхней стены, мм", "door.off", C.door.off) + mapField("Ширина, мм", "door.w", C.door.w);
-    h += `<div class="map-hint">Петли слева (если смотреть снаружи), открывается наружу.</div>`;
     h += `<div class="map-h">Помещение</div>`;
     h += mapField("Ширина, мм", "hall.w", L.hall.w) + mapField("Глубина, мм", "hall.d", L.hall.d);
-    h += `<div class="map-h">Окно во внутренний склад <span class="map-sub">в верхней стене</span></div>`;
+    h += `<div class="map-h">Окно во внутренний склад</div>`;
     h += mapField("От левой стены, мм", "win.off", L.hall.win.off) + mapField("Ширина, мм", "win.w", L.hall.win.w);
-    h += mapField("Кнопка пожарной тревоги, от левой стены, мм", "alarm.off", L.hall.alarm.off);
+    h += mapField("Кнопка тревоги", "alarm.off", L.hall.alarm.off);
     h += `<div class="map-h">Дверь во внутренний склад</div>`;
     h += mapField("От левой стены, мм", "hdoor.off", L.hall.door.off) + mapField("Ширина, мм", "hdoor.w", L.hall.door.w);
-    h += `<div class="map-hint">Открывается в помещение, петли справа.</div>`;
     h += `</details>`;
-    h += `<div class="map-h">Стеллажи и паллеты</div>`;
-    const items = mapItems(L);
-    h += items.length ? `<div class="map-list">${items.map(({ kind, o }) => {
-      const f = mapFoot(o);
-      return `<button type="button" class="map-li" data-pick="${o.id}"><b>${escapeHtml(o.name)}</b><span>${kind === "rack" ? "стеллаж " + o.w + "×" + o.d + "×" + o.h + ", полок " + o.shelves.length : "паллета " + f.w + "×" + f.d}</span></button>`;
-    }).join("")}</div>` : `<div class="map-hint">Пока пусто. «+ Стеллаж» — поставить в склад деталей, «+ Паллета» — перед сеткой.</div>`;
+    const items = mapItems(L), racks = items.filter((x) => x.kind === "rack"), pals = items.filter((x) => x.kind !== "rack");
+    const chips = (arr) => `<div class="map-list">${arr.map(({ o }) => `<button type="button" class="map-li" data-pick="${o.id}">${escapeHtml(o.name)}</button>`).join("")}</div>`;
+    if (racks.length) h += `<div class="map-h">Стеллажи</div>` + chips(racks);
+    if (pals.length) h += `<div class="map-h">Паллеты</div>` + chips(pals);
+    if (!items.length) h += `<div class="map-hint">Пусто</div>`;
     h += mapTypesHtml();
   } else {
-    const o = hit.o, rack = hit.kind === "rack", f = mapFoot(o);
-    h += `<div class="map-h">${rack ? "Стеллаж" : "Паллета"} ${escapeHtml(o.name)} <span class="map-sub">${rack ? o.w + "×" + o.d + "×" + o.h + " · полок " + o.shelves.length : f.w + "×" + f.d}</span></div>`;
+    const o = hit.o, rack = hit.kind === "rack";
+    h += `<div class="map-title">${rack ? "Стеллаж" : "Паллета"} ${escapeHtml(o.name)}</div>`;
     h += mapFoldOpen(rack ? "rack" : "pallet", "Размеры");
     h += mapField("Название", "name", o.name, { text: 1 });
     h += mapField("Ширина, мм", "w", o.w) + mapField("Глубина, мм", "d", o.d);
     if (rack) h += mapField("Высота, мм", "h", o.h);
-    h += mapField(rack ? "X от левой стены, мм" : "X, мм", "x", o.x) + mapField(rack ? "Y от верхней стены, мм" : "Y, мм", "y", o.y);
-    h += `<div class="map-btns"><button type="button" class="util" data-act="rot">↻ Повернуть (${o.rot || 0}°)</button></div>`;
+    h += mapField("X", "x", o.x) + mapField("Y", "y", o.y);
+    h += `<div class="map-btns"><button type="button" class="util" data-act="rot">↻ Повернуть · ${o.rot || 0}°</button></div>`;
     h += `</details>`;
     if (rack) {
-      h += mapFoldOpen("shelves", "Полки · " + o.shelves.length);
-      h += `<div class="map-hint">Высота от пола, мм</div>`;
+      h += mapFoldOpen("shelves", "Полки", o.shelves.length);
       h += `<div class="map-shelf-n"><label class="map-f"><span>Количество</span><input type="number" data-k="shelfN" value="${o.shelves.length}" min="1" max="20" step="1"></label><button type="button" class="util" data-act="even">Равномерно</button></div>`;
       h += `<div class="map-shelves">${o.shelves.map((z, i) => ({ z, i })).reverse().map(({ z, i }) =>
-        `<label class="map-f"><span>Полка ${i + 1}${i === 0 ? " (низ)" : ""}</span><input type="number" data-k="shelf" data-i="${i}" value="${z}" step="10"></label>`).join("")}</div>`;
+        `<label class="map-f mm"><span>Полка ${i + 1}</span><input type="number" data-k="shelf" data-i="${i}" value="${z}" step="10"></label>`).join("")}</div>`;
       h += `</details>`;
-      if (o.h > L.cage.h) h += `<div class="map-hint map-warn">Выше сетки (${L.cage.h} мм).</div>`;
+      if (o.h > L.cage.h) h += `<div class="map-hint map-warn">Выше сетки</div>`;
       h += mapRackBoxesHtml(L, o);
     }
-    if (mapClashes(L).has(o.id)) h += `<div class="map-hint map-warn">${rack ? "Пересекается с другим стеллажом." : "Пересекается с другой паллетой или со складом деталей."}</div>`;
+    if (mapClashes(L).has(o.id)) h += `<div class="map-hint map-warn">Пересекается</div>`;
     h += `<div class="map-btns"><button type="button" class="util" data-act="dup">Копировать</button><button type="button" class="util map-del" data-act="del">Удалить</button><button type="button" class="util" data-act="desel">Готово</button></div>`;
-    h += `<div class="map-hint map-kbd">Мышью — двигать. Стрелки — на 50 мм (Shift — на 500), R — повернуть, Del — удалить, Ctrl+D — копия, Ctrl+Z — отменить.</div>`;
   }
   // не перерисовываем, пока человек печатает в поле этой панели
   const fo = document.activeElement;
@@ -782,7 +769,6 @@ function mapRenderFront(L) {
   const top = Math.max(r.h, ...r.shelves.map((z, i) => z + mapShelfGap(L, r, i))), W = r.w;
   svg.setAttribute("viewBox", `${-260} ${-(top + 260)} ${W + 420} ${top + 420}`);
   const out = [], shelf = mapClamp(mapShelfSel, 0, r.shelves.length - 1);
-  out.push(`<text class="mf-title" x="${W / 2}" y="${-(top + 90)}" text-anchor="middle">Стеллаж ${escapeHtml(r.name)} · спереди</text>`);
   out.push(`<line class="mf-floor" x1="-200" y1="0" x2="${W + 200}" y2="0"/>`);
   // полки: зона над полкой — щелчок выбирает полку
   r.shelves.forEach((z, i) => {
@@ -876,24 +862,25 @@ function mapBoxes3d(L) {
   }).filter(Boolean);
 }
 function mapTypesHtml() {
-  let h = `<div class="map-h">Типы ящиков <span class="map-sub">ширина спереди × глубина × высота, мм</span></div>`;
+  let h = mapFoldOpen("types", "Типы ящиков", mapData.types.length);
+  h += `<div class="map-type map-type-h"><span></span><span></span><span>Шир.</span><span>Глуб.</span><span>Выс.</span><span></span></div>`;
   h += mapData.types.map((t) => `<div class="map-type"><input type="color" data-k="type.color" data-t="${t.id}" value="${t.color}" title="Цвет">` +
     `<input type="text" data-k="type.name" data-t="${t.id}" value="${escapeHtml(t.name)}">` +
     ["w", "d", "h"].map((f) => `<input type="number" data-k="type.${f}" data-t="${t.id}" value="${t[f]}" step="10" inputmode="numeric">`).join("") +
     `<button type="button" class="map-x" data-act="deltype" data-t="${t.id}" title="Удалить тип">×</button></div>`).join("");
-  h += `<div class="map-btns"><button type="button" class="util" data-act="addtype">+ Тип ящика</button></div>`;
+  h += `<div class="map-btns"><button type="button" class="util" data-act="addtype">+ Тип</button></div></details>`;
   return h;
 }
 function mapAddBoxBtns() {
-  return `<div class="map-btns">${mapData.types.concat(MAP_CARTON).map((t) => `<button type="button" class="util map-addbox" data-addbox="${t.id}"><i style="background:${t.color}"></i>+ ${escapeHtml(t.name)}</button>`).join("")}</div>`;
+  return `<div class="map-btns">${mapData.types.concat(MAP_CARTON).map((t) => `<button type="button" class="map-addbox" data-addbox="${t.id}"><i style="background:${t.color}"></i>${escapeHtml(t.name)}</button>`).join("")}</div>`;
 }
-function mapFoldOpen(key, title) {
-  return `<details class="map-fold" data-fold="${key}"${mapFold[key] ? " open" : ""}><summary>${title}</summary>`;
+function mapFoldOpen(key, title, val) {
+  return `<details class="map-fold" data-fold="${key}"${mapFold[key] ? " open" : ""}><summary>${title}${val != null ? `<span class="map-fold-v">${val}</span>` : ""}</summary>`;
 }
 function mapRackBoxesHtml(L, r) {
   const shelf = mapClamp(mapShelfSel, 0, r.shelves.length - 1), n = L.boxes.filter((b) => mapBoxRoot(L, b).rack === r.id).length;
-  let h = `<div class="map-h">Ящики <span class="map-sub">на стеллаже: ${n}</span></div>`;
-  h += `<label class="map-f"><span>На полку</span><select data-k="shelfSel">${r.shelves.map((z, i) => `<option value="${i}"${i === shelf ? " selected" : ""}>Полка ${i + 1}</option>`).join("")}</select></label>`;
+  let h = `<div class="map-h">Ящики${n ? ` <span class="map-sub">${n}</span>` : ""}</div>`;
+  h += `<label class="map-f"><span>Полка</span><select data-k="shelfSel">${r.shelves.map((z, i) => `<option value="${i}"${i === shelf ? " selected" : ""}>Полка ${i + 1}</option>`).join("")}</select></label>`;
   h += `${mapAddBoxBtns()}`;
   return h;
 }
@@ -908,14 +895,14 @@ function mapBoxSideHtml(L, b) {
   mapPartsDatalist();
   const p = mapBoxPos(L, b), D = mapBoxDims(b), prob = mapBoxProblems(L).get(b.id);
   const T = mapBoxType(b);
-  let h = `<div class="map-h">Ящик ${escapeHtml(mapBoxAddr(L, b))} <span class="map-sub">${T ? escapeHtml(T.name) + " " + T.w + "×" + T.d + "×" + T.h : ""}</span></div>`;
-  h += mapFoldOpen("box", "Тип и положение");
-  h += `<label class="map-f"><span>Тип</span><select data-k="box.t">${mapData.types.map((t) => `<option value="${t.id}"${t.id === b.t ? " selected" : ""}>${escapeHtml(t.name)} ${t.w}×${t.d}×${t.h}</option>`).join("")}<option value="carton"${b.t === "carton" ? " selected" : ""}>Коробка</option></select></label>`;
-  if (b.t === "carton") h += mapField("Ширина спереди, мм", "box.w", T.w).replace('step="50"', 'step="10"') + mapField("Глубина, мм", "box.d", T.d).replace('step="50"', 'step="10"') + mapField("Высота, мм", "box.h", T.h).replace('step="50"', 'step="10"');
-  if (!b.on) h += mapField("От левой стойки, мм", "box.x", p.x).replace('step="50"', 'step="10"') + mapField("От края полки вглубь, мм", "box.y", p.y).replace('step="50"', 'step="10"');
-  else h += `<div class="map-hint">Стоит сверху на другом ящике (ярус ${mapBoxChain(L, mapBoxRoot(L, b)).indexOf(b) + 1}).</div>`;
+  let h = `<div class="map-title"><i class="map-dot" style="background:${T.color}"></i>Ящик ${escapeHtml(mapBoxAddr(L, b))}</div>`;
+  h += mapFoldOpen("box", "Размер и положение");
+  h += `<label class="map-f"><span>Тип</span><select data-k="box.t">${mapData.types.map((t) => `<option value="${t.id}"${t.id === b.t ? " selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}<option value="carton"${b.t === "carton" ? " selected" : ""}>Коробка</option></select></label>`;
+  if (b.t === "carton") h += mapField("Ширина", "box.w", T.w).replace('step="50"', 'step="10"') + mapField("Глубина, мм", "box.d", T.d).replace('step="50"', 'step="10"') + mapField("Высота, мм", "box.h", T.h).replace('step="50"', 'step="10"');
+  if (!b.on) h += mapField("От левой стойки", "box.x", p.x).replace('step="50"', 'step="10"') + mapField("Вглубь", "box.y", p.y).replace('step="50"', 'step="10"');
+  else h += `<div class="map-hint">Ярус ${mapBoxChain(L, mapBoxRoot(L, b)).indexOf(b) + 1}</div>`;
   h += `<div class="map-btns"><button type="button" class="util" data-act="rot">↻ Повернуть</button></div></details>`;
-  h += `<div class="map-h">Что лежит <span class="map-sub">до 3 деталей</span></div>`;
+  h += `<div class="map-h">Содержимое</div>`;
   const rows = b.items.slice(0, 3); if (rows.length < 3) rows.push({ code: "", name: "", qty: "" });
   h += rows.map((it, i) => {
     const info = it.code && typeof oneCInfoFor === "function" ? oneCInfoFor(it.code, it) : null;
@@ -924,10 +911,9 @@ function mapBoxSideHtml(L, b) {
       (it.code || it.name ? `<button type="button" class="map-x" data-act="delitem" data-i="${i}" title="Убрать">×</button>` : "") +
       (info ? `<div class="map-sub map-1c">1С: ${info.qty} шт</div>` : "") + `</div>`;
   }).join("");
-  if (prob) h += `<div class="map-hint map-warn">Ящик ${prob}.</div>`;
+  if (prob) h += `<div class="map-hint map-warn">${prob[0].toUpperCase() + prob.slice(1)}</div>`;
   h += `<div class="map-btns"><button type="button" class="util" data-act="stack">+ Сверху</button><button type="button" class="util" data-act="dup">Ещё такой</button><button type="button" class="util map-del" data-act="del">Удалить</button><button type="button" class="util" data-act="desel">Готово</button></div>`;
   h += `<div class="map-h">Добавить на полку ${p.shelf + 1}</div>${mapAddBoxBtns()}`;
-  h += `<div class="map-hint map-kbd">Стрелки ←→ — сдвиг на 10 мм (Shift — 100), ↑↓ — на полку выше/ниже, R — повернуть, Del — удалить.</div>`;
   return h;
 }
 
@@ -939,7 +925,7 @@ function mapRenderPad(L) {
   pad.hidden = !hit && !b;
   document.getElementById("viewMap").classList.toggle("pad-on", !pad.hidden);
   if (pad.hidden) return;
-  document.getElementById("mapPadName").textContent = b ? "Ящик " + mapBoxAddr(L, b) + " · ▲▼ — полка" : (hit.kind === "rack" ? "Стеллаж " : "Паллета ") + hit.o.name;
+  document.getElementById("mapPadName").textContent = b ? "Ящик " + mapBoxAddr(L, b) : (hit.kind === "rack" ? "Стеллаж " : "Паллета ") + hit.o.name;
   document.getElementById("mapPadStep").textContent = b ? (mapPadBig ? "10 см" : "1 см") : (mapPadBig ? "50 см" : "5 см");
 }
 function mapPadPress(mv) {
