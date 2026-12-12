@@ -1280,9 +1280,22 @@ const tests = {
       for (const q of pts) { const sc = await p.evaluate((q) => map3d.screenOfFront(q[0], q[1], q[2]), q); await p.mouse.move(sc.x, sc.y, { steps: 10 }); }
       await p.mouse.up(); await tick(p);
     };
-    // вдоль нижней полки — остаётся на ней
-    await go([[ra, 1000, 250], [ra, 1300, 250]]);
-    eq(await at(), [ra, 0, 1080], "по нижней полке А");
+    // вдоль нижней полки — остаётся на ней (скользит по полке за курсором)
+    const along = async (pts) => {
+      const st = await p.evaluate((id) => map3d.screenOfBox(id, 0.3), id);
+      await p.mouse.move(st.x, st.y); await p.mouse.down();
+      for (const q of pts) { const sc = await p.evaluate((q) => map3d.screenOfShelf(q[0], 0, q[1], q[2]), q); await p.mouse.move(sc.x, sc.y, { steps: 10 }); }
+      await p.mouse.up(); await tick(p);
+    };
+    await along([[ra, 1000, 200], [ra, 1300, 200]]);
+    const a1 = await at(); eq(a1[1], 0, "по нижней полке А"); assert(a1[2] > 600, "уехал вправо: " + a1[2]);
+    // глубже: стеллаж 500, коробка 370 — от края до 130 мм вглубь; полка не меняется
+    const dep = () => p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).y, id);
+    const X = a1[2] + 220;
+    await along([[ra, X, 200], [ra, X, 500]]);
+    eq([...(await at()).slice(0, 2), await dep()], [ra, 0, 130], "задвинул вглубь до упора, на той же полке");
+    await along([[ra, X, 200], [ra, X, -100]]);
+    eq([(await at())[1], await dep()], [0, 0], "и обратно к краю");
     // вверх на третью полку и обратно вниз
     await go([[ra, 1300, 1150]]);
     const up = await at(); eq([up[0], up[1]], [ra, 2], "на третью полку А");
