@@ -7,8 +7,20 @@ import { OrbitControls } from "../../lib/three/OrbitControls.js";
 const S = 0.001;
 const css = (name, def) => (getComputedStyle(document.documentElement).getPropertyValue(name) || "").trim() || def;
 
+// Надпись-табличка: текстура на (текст, тема, вид) рисуется один раз и не удаляется
+const labelTex = new Map();
 function label(text, dark, opt) {
-  const wide = !!(opt && opt.top), c = document.createElement("canvas");
+  const wide = !!(opt && opt.top), key = text + "|" + dark + "|" + wide;
+  let tex = labelTex.get(key);
+  if (!tex) { tex = labelTexture(text, dark, wide); labelTex.set(key, tex); }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: !wide }));
+  const k = (opt && opt.k) || 1;
+  sp.scale.set(0.9 * k * (wide ? 2 : 1), 0.45 * k, 1);
+  if (wide) sp.renderOrder = 10;
+  return sp;
+}
+function labelTexture(text, dark, wide) {
+  const c = document.createElement("canvas");
   c.width = wide ? 512 : 256; c.height = 128;
   const g = c.getContext("2d"), cx = c.width / 2;
   g.font = "600 72px 'IBM Plex Sans', system-ui, sans-serif";
@@ -18,17 +30,25 @@ function label(text, dark, opt) {
   g.fillStyle = wide ? (dark ? "#9db2e6" : "#2B4C9B") : (dark ? "#E8EBF1" : "#161A22");
   g.fillText(text, cx, 66);
   const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: !wide }));
-  const k = (opt && opt.k) || 1;
-  sp.scale.set(0.9 * k * (wide ? 2 : 1), 0.45 * k, 1);
-  if (wide) sp.renderOrder = 10;
-  return sp;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.userData.keep = true;
+  return tex;
+}
+// Геометрия бруска и его рёбер — одна на размер (их много одинаковых: стойки, перекладины, ящики); не удаляется
+const boxGeos = new Map();
+function boxGeo(w, h, d) {
+  const k = w.toFixed(4) + "|" + h.toFixed(4) + "|" + d.toFixed(4);
+  let g = boxGeos.get(k);
+  if (!g) {
+    const geo = new THREE.BoxGeometry(w, h, d), eg = new THREE.EdgesGeometry(geo);
+    geo.userData.keep = true; eg.userData.keep = true;
+    g = { geo, eg }; boxGeos.set(k, g);
+  }
+  return g;
 }
 function box(w, h, d, mat, edgeMat) {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const m = new THREE.Mesh(geo, mat);
-  if (edgeMat) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+  const g = boxGeo(w, h, d);
+  const m = new THREE.Mesh(g.geo, mat);
+  if (edgeMat) m.add(new THREE.LineSegments(g.eg, edgeMat));
   return m;
 }
 // Пластиковый ящик с открытым передом: дно, задняя стенка, боковины скошены к переду, низкая передняя стенка
@@ -159,7 +179,7 @@ export function create(el, opts) {
   scene.add(sun);
   let world = new THREE.Group();
   scene.add(world);
-  let pickables = [], decks = [], boxMeshes = [], lastKey = "", framed = false;
+  let pickables = [], decks = [], boxMeshes = [], lastKey = "", framed = false, stat = null, lastStat = "";
 
   const render = () => renderer.render(scene, camera);
   controls.addEventListener("change", render);
@@ -196,20 +216,27 @@ export function create(el, opts) {
     const rackSelMat = new THREE.MeshLambertMaterial({ color: dark ? 0x9db2e6 : 0x6f86bd });
     const palMat = new THREE.MeshLambertMaterial({ color: dark ? 0x6e6657 : 0xcfc5b2 });
 
+    // неподвижное (пол, стены, окно, дверь, сетка, калитка) строим заново, только если поменялось помещение —
+    // так перенос мышью и щелчки не пересобирают всю сцену
+    const statKey = JSON.stringify([H, C, dark]);
+    if (statKey !== lastStat) {
+    lastStat = statKey;
+    if (stat) { disposeAll(stat); scene.remove(stat); }
+    stat = new THREE.Group(); scene.add(stat);
     // пол помещения и склада деталей
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(H.w * S, H.d * S), floorMat);
-    fl.rotation.x = -Math.PI / 2; fl.position.set(H.w * S / 2, 0, H.d * S / 2); world.add(fl);
+    fl.rotation.x = -Math.PI / 2; fl.position.set(H.w * S / 2, 0, H.d * S / 2); stat.add(fl);
     const cf = new THREE.Mesh(new THREE.PlaneGeometry(C.w * S, C.d * S), cageFloorMat);
-    cf.rotation.x = -Math.PI / 2; cf.position.set(C.w * S / 2, 0.002, C.d * S / 2); world.add(cf);
+    cf.rotation.x = -Math.PI / 2; cf.position.set(C.w * S / 2, 0.002, C.d * S / 2); stat.add(cf);
     const grid = new THREE.GridHelper(Math.max(H.w, H.d) * S, Math.max(H.w, H.d) / 1000, dark ? 0x3b4454 : 0xc9ced8, dark ? 0x3b4454 : 0xc9ced8);
     grid.position.set(Math.max(H.w, H.d) * S / 2, 0.003, Math.max(H.w, H.d) * S / 2);
-    world.add(grid);
+    stat.add(grid);
     // стены помещения: две у склада деталей — во всю высоту сетки, остальное — низкий бортик-контур
     const wallH = C.h * S, t = 0.1;
     // верхняя стена — кусками: окно (низ 0,9 м, верх 2,0 м) и дверь во внутренний склад (высота 2,0 м)
     const seg = (x0, x1, y0, y1) => {
       if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3) return;
-      const b = box(x1 - x0, y1 - y0, t, wallMat, edge); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, -t / 2); world.add(b);
+      const b = box(x1 - x0, y1 - y0, t, wallMat, edge); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, -t / 2); stat.add(b);
     };
     const span = (o) => { const w = Math.min(o.w, H.w) * S, x0 = Math.max(0, Math.min(o.off * S, H.w * S - w)); return [x0, x0 + w]; };
     const win = span(H.win || { off: 0, w: 0 }), hd = span(H.door || { off: 0, w: 0 });
@@ -224,40 +251,42 @@ export function create(el, opts) {
     if (win[1] > win[0]) {   // стекло
       const glass = new THREE.Mesh(new THREE.PlaneGeometry(win[1] - win[0], Math.min(2.0, wallH) - 0.9),
         new THREE.MeshLambertMaterial({ color: dark ? 0x9fb0c4 : 0xcdd8e4, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-      glass.position.set((win[0] + win[1]) / 2, (0.9 + Math.min(2.0, wallH)) / 2, -t / 2); world.add(glass);
+      glass.position.set((win[0] + win[1]) / 2, (0.9 + Math.min(2.0, wallH)) / 2, -t / 2); stat.add(glass);
     }
     if (H.alarm) {           // кнопка пожарной тревоги — красная коробочка на стене, на высоте 1,5 м
       const al = box(0.1, 0.1, 0.04, new THREE.MeshLambertMaterial({ color: 0xD62B2B }), edge);
-      al.position.set(Math.max(0, Math.min(H.alarm.off * S, H.w * S)), 1.5, 0.02); world.add(al);
+      al.position.set(Math.max(0, Math.min(H.alarm.off * S, H.w * S)), 1.5, 0.02); stat.add(al);
     }
     if (hd[1] > hd[0]) {     // дверь: петли справа, открыта в помещение на 60°
       const dl = hd[1] - hd[0], leaf = box(dl, Math.min(2.0, wallH), 0.04, new THREE.MeshLambertMaterial({ color: dark ? 0x8a919c : 0xb9bec6 }), edge);
       leaf.position.set(-dl / 2, Math.min(2.0, wallH) / 2, 0);
       const pivot = new THREE.Group(); pivot.add(leaf);
-      pivot.position.set(hd[1], 0, 0.02); pivot.rotation.y = Math.PI / 3; world.add(pivot);
+      pivot.position.set(hd[1], 0, 0.02); pivot.rotation.y = Math.PI / 3; stat.add(pivot);
     }
-    const w2 = box(t, wallH, H.d * S, wallMat, edge); w2.position.set(-t / 2, wallH / 2, H.d * S / 2); world.add(w2);
+    const w2 = box(t, wallH, H.d * S, wallMat, edge); w2.position.set(-t / 2, wallH / 2, H.d * S / 2); stat.add(w2);
     const outline = new THREE.BufferGeometry();
     outline.setAttribute("position", new THREE.Float32BufferAttribute([H.w * S, 0.01, 0, H.w * S, 0.01, H.d * S, H.w * S, 0.01, H.d * S, 0, 0.01, H.d * S], 3));
-    world.add(new THREE.LineSegments(outline, edge));
+    stat.add(new THREE.LineSegments(outline, edge));
 
     // сетка справа и снизу, проём под дверь
     const dr = C.door, dw = dr.w * S;
     if (dr.side === "s") {
       const off = Math.max(0, Math.min(dr.off, C.w - dr.w)) * S;
-      if (off > 0) { const a = meshPanel(off, wallH, M); a.position.set(0, 0, C.d * S); world.add(a); }
-      const b = meshPanel(C.w * S - off - dw, wallH, M); b.position.set(off + dw, 0, C.d * S); world.add(b);
-      const e = meshPanel(C.d * S, wallH, M); e.rotation.y = Math.PI / 2; e.position.set(C.w * S, 0, C.d * S); world.add(e);
+      if (off > 0) { const a = meshPanel(off, wallH, M); a.position.set(0, 0, C.d * S); stat.add(a); }
+      const b = meshPanel(C.w * S - off - dw, wallH, M); b.position.set(off + dw, 0, C.d * S); stat.add(b);
+      const e = meshPanel(C.d * S, wallH, M); e.rotation.y = Math.PI / 2; e.position.set(C.w * S, 0, C.d * S); stat.add(e);
       // калитка — тоже сетка; петли слева (если смотреть снаружи), приоткрыта наружу на 60°
       const door = meshPanel(dw, Math.min(wallH, 2.0), M);
-      door.rotation.y = -Math.PI / 3; door.position.set(off, 0, C.d * S); world.add(door);
+      door.rotation.y = -Math.PI / 3; door.position.set(off, 0, C.d * S); stat.add(door);
     } else {
       const off = Math.max(0, Math.min(dr.off, C.d - dr.w)) * S;
-      const s = meshPanel(C.w * S, wallH, M); s.position.set(0, 0, C.d * S); world.add(s);
-      if (off > 0) { const a = meshPanel(off, wallH, M); a.rotation.y = Math.PI / 2; a.position.set(C.w * S, 0, off); world.add(a); }
-      const b = meshPanel(C.d * S - off - dw, wallH, M); b.rotation.y = Math.PI / 2; b.position.set(C.w * S, 0, C.d * S); world.add(b);
+      const s = meshPanel(C.w * S, wallH, M); s.position.set(0, 0, C.d * S); stat.add(s);
+      if (off > 0) { const a = meshPanel(off, wallH, M); a.rotation.y = Math.PI / 2; a.position.set(C.w * S, 0, off); stat.add(a); }
+      const b = meshPanel(C.d * S - off - dw, wallH, M); b.rotation.y = Math.PI / 2; b.position.set(C.w * S, 0, C.d * S); stat.add(b);
       const door = meshPanel(dw, Math.min(wallH, 2.0), M);
-      door.rotation.y = Math.PI / 6; door.position.set(C.w * S, 0, off + dw); world.add(door);
+      door.rotation.y = Math.PI / 6; door.position.set(C.w * S, 0, off + dw); stat.add(door);
+    }
+
     }
 
     // стеллажи как в жизни: синие стойки, оранжевые перекладины по периметру полки, сама полка — серый металл
