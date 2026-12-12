@@ -55,7 +55,7 @@ function mapNewLayout(name) {
 function mapNormalize(d) {
   if (!d || !Array.isArray(d.layouts) || !d.layouts.length) {
     const L = mapNewLayout(); L.boxes = [];
-    return { v: 3, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
+    return { v: 4, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
   }
   d.layouts.forEach((L) => {
     L.hall = L.hall || { w: 12000, d: 10000 };
@@ -87,6 +87,11 @@ function mapNormalize(d) {
   if (!(d.v >= 3)) {
     d.layouts.forEach((L) => L.pallets.forEach((p) => { if (p.w === 600 && p.d === 600) { p.d = 1200; mapFit("pallet", p, L); } }));
     d.v = 3;
+  }
+  // v4: настоящие размеры зелёного, красного и синего ящика — 310 × 500 × 250
+  if (!(d.v >= 4)) {
+    d.types.forEach((t) => { if (["green", "red", "blue"].includes(t.id)) Object.assign(t, { w: 310, d: 500, h: 250 }); });
+    d.v = 4;
   }
   if (!Array.isArray(d.types) || !d.types.length) d.types = JSON.parse(JSON.stringify(MAP_DEF_TYPES));
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
@@ -632,9 +637,10 @@ function mapPlanUp() {
    (тогда стоит на нём — положение берётся у нижнего), rot: 1 — повёрнут на 90°, items: [{ code, name, qty }] — до 3 деталей }.
    Адрес — «А-3-2»: стеллаж, полка снизу, место слева (стопка — одно место, ярус пишется отдельно). */
 const MAP_DEF_TYPES = [
-  { id: "green", name: "Зелёный", color: "#3E8E5E", w: 300, d: 500, h: 200 },
-  { id: "red", name: "Красный", color: "#C0453A", w: 300, d: 500, h: 200 },
-  { id: "blue", name: "Синий", color: "#2F6DB5", w: 230, d: 400, h: 150 }
+  // пластиковые ящики с открытым передом: длина (вглубь) 500, ширина спереди 310, высота 250 — все три одинаковые
+  { id: "green", name: "Зелёный", color: "#3E8E5E", w: 310, d: 500, h: 250 },
+  { id: "red", name: "Красный", color: "#C0453A", w: 310, d: 500, h: 250 },
+  { id: "blue", name: "Синий", color: "#2F6DB5", w: 310, d: 500, h: 250 }
 ];
 const MAP_POST = 40, MAP_BEAM = 50;      // стойка и перекладина стеллажа, мм
 let mapFrontView = false;                 // под планом: false — 3D, true — стеллаж спереди
@@ -864,7 +870,9 @@ function mapRenderFront(L) {
     const fs = Math.max(40, Math.min(70, D.w / 7));
     out.push(`<g class="mf-box${b.id === mapSel ? " sel" : ""}${bad.has(b.id) ? " bad" : ""}${back ? " back" : ""}" data-box="${b.id}">` +
       `<rect x="${x}" y="${y}" width="${D.w}" height="${D.h}" rx="12" style="fill:${t.color}"/>` +
-      (b.t === "carton" ? `<path class="mf-tape" d="M${x + D.w / 2} ${y}v${D.h}"/>` : `<rect class="mf-lip" x="${x + D.w * 0.12}" y="${y + D.h * 0.45}" width="${D.w * 0.76}" height="${D.h * 0.4}" rx="8"/>`) +
+      (b.t === "carton" ? `<path class="mf-tape" d="M${x + D.w / 2} ${y}v${D.h}"/>` : (b.rot ? `<rect class="mf-lip" x="${x}" y="${y}" width="${D.w}" height="${D.h * 0.12}"/>` :
+        `<rect class="mf-in" x="${x + D.w * 0.06}" y="${y + D.h * 0.04}" width="${D.w * 0.88}" height="${D.h * 0.46}"/>` +
+        `<rect class="mf-lip" x="${x + D.w * 0.22}" y="${y + D.h * 0.58}" width="${D.w * 0.56}" height="${D.h * 0.3}" rx="6"/>`)) +
       (txt ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.3}" text-anchor="middle" font-size="${fs}">${escapeHtml(String(txt).slice(0, 14))}</text>` : "") +
       (qty !== "" ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.75}" text-anchor="middle" font-size="${fs}" class="mf-qty">${qty} шт</text>` : "") +
       `</g>`);
@@ -933,7 +941,8 @@ function mapBoxes3d(L) {
   return L.boxes.map((b) => {
     const p = mapBoxPos(L, b), D = mapBoxDims(b), r = L.racks.find((x) => x.id === p.rack);
     if (!r || r.shelves[p.shelf] === undefined) return null;
-    return { id: b.id, rack: r.id, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapBoxType(b).color, bad: bad.has(b.id) };
+    return { id: b.id, rack: r.id, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapBoxType(b).color, bad: bad.has(b.id),
+      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot ? 1 : 0 };
   }).filter(Boolean);
 }
 function mapTypesHtml() {

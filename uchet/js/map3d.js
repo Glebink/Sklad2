@@ -29,6 +29,27 @@ function box(w, h, d, mat, edgeMat) {
   if (edgeMat) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
   return m;
 }
+// Пластиковый ящик с открытым передом: дно, задняя стенка, боковины скошены к переду, низкая передняя стенка
+// с карманом под этикетку. Перед — к +Z. Размеры в метрах.
+function bin(W, H, D, mat, edgeMat, lipMat) {
+  const g = new THREE.Group(), t = 0.006;
+  const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+  add(box(W, t, D, mat, edgeMat), 0, t / 2, 0);                                  // дно
+  add(box(W, H, t, mat, edgeMat), 0, H / 2, -D / 2 + t / 2);                     // задняя стенка
+  const sh = new THREE.Shape();                                                  // боковина: профиль в плоскости (глубина, высота)
+  sh.moveTo(-D / 2, 0); sh.lineTo(-D / 2, H); sh.lineTo(D / 2 - D * 0.2, H); sh.lineTo(D / 2, H * 0.5); sh.lineTo(D / 2, 0); sh.closePath();
+  const sg = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false });
+  [-1, 1].forEach((sx) => {
+    const m = new THREE.Mesh(sg, mat);
+    if (edgeMat) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(sg), edgeMat));
+    m.rotation.y = -Math.PI / 2;                                                 // x профиля → глубина (Z), выдавливание → −X
+    m.position.set(sx < 0 ? -W / 2 + t : W / 2, 0, 0);
+    g.add(m);
+  });
+  add(box(W, H * 0.5, t, mat, edgeMat), 0, H * 0.25, D / 2 - t / 2);            // передняя стенка
+  add(box(W * 0.56, H * 0.28, 0.004, lipMat), 0, H * 0.27, D / 2 + 0.002);       // карман под этикетку
+  return g;
+}
 // Сетка-ограждение: прутья 150 мм по вертикали и 300 мм по горизонтали; рамка и стойки (через ~1,5 м) — серые трубы 30 мм
 function meshPanel(len, h, M) {
   const g = new THREE.Group(), pts = [], t = 0.03;
@@ -189,9 +210,18 @@ export function create(el, opts) {
       });
       // ящики на полках: x — от левой стойки, y — от переднего края (перед стеллажа — +Z)
       (boxes || []).filter((b) => b.rack === r.id).forEach((b) => {
-        const bw = b.w * S, bd = b.d * S, bh = b.h * S;
-        const m = box(bw - 0.004, bh - 0.004, bd - 0.004, new THREE.MeshLambertMaterial({ color: new THREE.Color(b.color) }), b.id === sel ? selLine : edge);
-        m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);
+        const bw = b.w * S, bd = b.d * S, bh = b.h * S, bm = new THREE.MeshLambertMaterial({ color: new THREE.Color(b.color) });
+        let m;
+        if (b.kind === "bin") {
+          // ширина спереди и глубина — как у типа; повёрнутый ящик смотрит открытым боком
+          const W = (b.rot ? bd : bw) - 0.004, D = (b.rot ? bw : bd) - 0.004;
+          m = bin(W, bh - 0.004, D, bm, b.id === sel ? selLine : edge, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
+          if (b.rot) m.rotation.y = -Math.PI / 2;
+          m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S, d / 2 - b.y * S - bd / 2);
+        } else {
+          m = box(bw - 0.004, bh - 0.004, bd - 0.004, bm, b.id === sel ? selLine : edge);
+          m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);
+        }
         m.userData.id = b.id;
         g.add(m);
       });

@@ -1169,12 +1169,14 @@ const tests = {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForTimeout(300);
     await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
-    eq(await p.evaluate(() => mapData.types.map((t) => t.name)), ["Зелёный", "Красный", "Синий"], "типы по умолчанию");
+    eq(await p.evaluate(() => mapData.types.map((t) => [t.name, t.w, t.d, t.h])), [["Зелёный", 310, 500, 250], ["Красный", 310, 500, 250], ["Синий", 310, 500, 250]], "типы по умолчанию — 310 × 500 × 250");
+    // стеллаж под три ящика в ряд, между полками — на два ящика стопкой
+    await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1080; r.shelves = [100, 700, 1300, 1900]; mapRender(); });
     for (let i = 0; i < 4; i++) await p.click('#mapSide [data-addbox="green"]');
     await p.waitForTimeout(100);
     const B = () => p.evaluate(() => mapLayout().boxes.map((b) => ({ x: b.x, y: b.y, on: !!b.on, addr: mapBoxAddr(mapLayout(), b) })));
     let bx = await B();
-    eq(bx.slice(0, 3).map((b) => [b.x, b.y, b.on]), [[0, 0, false], [300, 0, false], [600, 0, false]], "три в ряд у края полки");
+    eq(bx.slice(0, 3).map((b) => [b.x, b.y, b.on]), [[0, 0, false], [310, 0, false], [620, 0, false]], "три в ряд у края полки");
     eq([bx[3].on, bx[3].addr], [true, "А-1-1 · ярус 2"], "четвёртый — сверху на стопку");
     eq(bx[0].addr, "А-1-1", "адрес нижнего");
     eq(await p.evaluate(() => mapFrontView), true, "открылся вид спереди");
