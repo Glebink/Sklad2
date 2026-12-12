@@ -1269,25 +1269,29 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
-  async "карта склада: ящик с деталями — куча внутри и фото, пустой — пустой"() {
-    const s = seededServer();
-    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
-    s.db.files["cat5/333.jpg"] = png;
-    Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg" });
-    const d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+  async "карта склада: ящик с деталями — куча внутри и название спереди, пустой — пустой"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
     await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
     for (let i = 0; i < 3; i++) await p.click('#mapSide [data-addbox="green"]');
-    await p.evaluate(() => { const L = mapLayout(); mapEdit(() => {
-      L.boxes[0].items = [{ code: "333", name: "Звонок", qty: 5 }];
-      L.boxes[1].items = [{ code: "", name: "Болт без фото", qty: 2 }]; }); });
-    await p.waitForTimeout(500);
-    const b3 = await p.evaluate(() => mapBoxes3d(mapLayout()).map((b) => [b.fill.length, /^blob:/.test(b.photo)]));
-    eq(b3, [[1, true], [1, false], [0, false]], "куча у наполненных, фото — где есть в «Складе»");
+    const lbl = await p.evaluate(() => mapPartLabel(warehouse.parts.find((x) => x.code === "333")));
+    const name = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").name);
+    await p.evaluate(() => { mapSel = mapLayout().boxes[0].id; mapRender(); });
+    await p.fill('#mapSide [data-k="item.part"][data-i="0"]', lbl); await p.press('#mapSide [data-k="item.part"][data-i="0"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.inputValue('#mapSide [data-k="box.label"]'), name, "«Наименование» — как у детали на складе");
+    await p.evaluate(() => { const L = mapLayout(); mapEdit(() => { L.boxes[1].items = [{ code: "", name: "Болт без кода", qty: 2 }]; }); });
+    await p.waitForTimeout(200);
+    eq(await p.evaluate(() => mapBoxes3d(mapLayout()).map((b) => [b.fill.length, b.label])), [[1, name], [1, "Болт без кода"], [0, ""]], "куча и название у наполненных, пустой — пустой");
     const ids = await p.evaluate(() => mapLayout().boxes.map((b) => b.id));
-    eq(await p.$$eval(`#mapFront [data-box="${ids[0]}"] image.mf-photo`, (a) => a.length), 1, "спереди — фото детали");
-    eq(await p.$$eval(`#mapFront [data-box="${ids[1]}"] .mf-pile`, (a) => a.length), 1, "без фото — куча");
-    eq(await p.$$eval(`#mapFront [data-box="${ids[2]}"] .mf-pile, #mapFront [data-box="${ids[2]}"] image`, (a) => a.length), 0, "пустой — пустой");
+    eq(await p.$$eval(`#mapFront image`, (a) => a.length), 0, "фото нет");
+    eq(await p.$eval(`#mapFront [data-box="${ids[0]}"] .mf-name title`, (e) => e.textContent), name, "спереди — название");
+    eq(await p.$$eval(`#mapFront [data-box="${ids[2]}"] .mf-pile, #mapFront [data-box="${ids[2]}"] .mf-name`, (a) => a.length), 0, "пустой — пустой");
+    // своё название — вручную; пустое — снова как у детали
+    await p.evaluate((id) => { mapSel = id; mapRender(); }, ids[0]);
+    await p.fill('#mapSide [data-k="box.label"]', "Колодки"); await p.press('#mapSide [data-k="box.label"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => [mapLayout().boxes[0].label, mapBoxes3d(mapLayout())[0].label]), ["Колодки", "Колодки"], "своё название");
+    await p.fill('#mapSide [data-k="box.label"]', ""); await p.press('#mapSide [data-k="box.label"]', "Enter"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => ["label" in mapLayout().boxes[0], mapBoxLabel(mapLayout().boxes[0])]), [false, name], "пусто — снова как у детали");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

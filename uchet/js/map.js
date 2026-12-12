@@ -832,6 +832,7 @@ function mapBoxCopy() {
   mapEdit(() => {
     const nb = { id: mapUid(), t: b.t, rack: r.id, shelf: 0, x: 0, y: 0, on: null, rot: b.rot || 0, items: [] };
     if (b.size) nb.size = Object.assign({}, b.size);
+    if (b.t === "carton") { nb.items = JSON.parse(JSON.stringify(b.items)); if (b.label) nb.label = b.label; }   // коробка детали — такая же, с тем же содержимым
     mapPlaceBox(L, r, mapBoxPos(L, b).shelf, nb); L.boxes.push(nb); mapSel = nb.id;
   });
 }
@@ -900,6 +901,11 @@ function mapApplyBoxField(el) {
       mapData.lastCarton = Object.assign({}, b.size);
       return;
     }
+    if (k === "box.label") {   // своё название; пусто или как у детали — берётся название детали
+      const v = el.value.trim(), it = b.items.find((x) => x.name || x.code), auto = it ? (it.name || it.code) : "";
+      if (v && v !== auto) b.label = v; else delete b.label;
+      return;
+    }
     if (k === "box.x" || k === "box.y") {
       const v = mapNum(el.value, null); if (v === null) return;
       const root = mapBoxRoot(L, b);
@@ -933,15 +939,8 @@ function mapSetPane(front) {
   document.querySelectorAll("#viewMap [data-pane]").forEach((b) => b.classList.toggle("on", (b.dataset.pane === "front") === mapFrontView));
   if (mapData) mapRenderFront(mapLayout());
 }
-// внутри ящика спереди: фото детали, а нет фото — «куча» цветом деталей
-let mapClipN = 0;
+// внутри ящика спереди — «куча» цветом деталей
 function mapFrontFill(b, x, y, w, h) {
-  const url = mapBoxPhoto(b), name = b.items.map((it) => it.code || it.name).filter(Boolean).join(", ");
-  if (url) {
-    const id = "mfc" + (++mapClipN);
-    return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath>` +
-      `<image class="mf-photo" href="${escapeHtml(url)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"><title>${escapeHtml(name)}</title></image>`;
-  }
   const cs = mapPileColors(b), r = h * 0.8, base = y + h;
   let d = `M${x} ${base}`;
   const n = 7;
@@ -978,7 +977,7 @@ function mapRenderFront(L) {
   list.forEach(({ b, p }) => {
     const D = mapBoxDims(b), t = mapBoxType(b), z = r.shelves[p.shelf];
     const x = MAP_POST + p.x, y = -(z + p.base + D.h), back = p.y > 0;
-    const txt = b.items.length ? (b.items[0].code || b.items[0].name) + (b.items.length > 1 ? " +" + (b.items.length - 1) : "") : "";
+    const txt = mapBoxLabel(b);
     const qty = b.items.length ? b.items.reduce((s, it) => s + (it.qty || 0), 0) : "";
     const fs = Math.max(40, Math.min(70, D.w / 7));
     out.push(`<g class="mf-box${b.id === mapSel ? " sel" : ""}${bad.has(b.id) ? " bad" : ""}${back ? " back" : ""}" data-box="${b.id}">` +
@@ -987,7 +986,12 @@ function mapRenderFront(L) {
         `<rect class="mf-in" x="${x + D.w * 0.06}" y="${y + D.h * 0.04}" width="${D.w * 0.88}" height="${D.h * 0.46}"/>` +
         (txt ? mapFrontFill(b, x + D.w * 0.06, y + D.h * 0.04, D.w * 0.88, D.h * 0.46) : "") +
         `<rect class="mf-lip" x="${x + D.w * 0.22}" y="${y + D.h * 0.58}" width="${D.w * 0.56}" height="${D.h * 0.3}" rx="6"/>`)) +
-      (txt && (b.t === "carton" || b.rot || !mapBoxPhoto(b)) ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.3}" text-anchor="middle" font-size="${fs}">${escapeHtml(String(txt).slice(0, 14))}</text>` : "") +
+      (txt ? (() => {   // название — до 3 строк по ширине ящика
+        const lh = fs * 1.05, nmax = b.t === "carton" ? Math.max(1, Math.min(3, Math.floor(D.h * 0.5 / lh))) : 2;
+        const ls = mapWrap(txt, Math.max(6, Math.floor(D.w * 0.92 / (fs * 0.56))), nmax);
+        const y0 = (b.t === "carton" ? y + D.h * 0.34 : y + D.h * 0.27) - (ls.length - 1) * lh / 2 + fs * 0.35;
+        return `<text class="mf-name" x="${x + D.w / 2}" y="${y0}" text-anchor="middle" font-size="${fs}">${ls.map((l, i) => `<tspan x="${x + D.w / 2}" dy="${i ? lh : 0}">${escapeHtml(l)}</tspan>`).join("")}<title>${escapeHtml(txt)}</title></text>`;
+      })() : "") +
       (qty !== "" ? `<text x="${x + D.w / 2}" y="${y + D.h * 0.75}" text-anchor="middle" font-size="${fs}" class="mf-qty">${qty} шт</text>` : "") +
       `</g>`);
   });
@@ -1058,28 +1062,19 @@ function mapPileColors(b) {
     return MAP_PILE[h % MAP_PILE.length];
   });
 }
-function mapItemPhotoPath(it) {
-  const code = String(it.code || "").toLowerCase(); if (!code || typeof warehouse === "undefined") return "";
-  const p = (warehouse.parts || []).concat(warehouse.consumables || []).find((x) => String(x.code || "").toLowerCase() === code);
-  return (p && p.photo) || "";
-}
-// ссылки на фото — временные; пока нет — берём пачкой и перерисовываем
-let mapPhotoWait = null;
-function mapBoxPhoto(b) {
-  const it = b.items.find((x) => mapItemPhotoPath(x)); if (!it) return "";
-  const path = mapItemPhotoPath(it), c = typeof partPhotoUrls !== "undefined" && partPhotoUrls[path];
-  if (c && c.until > Date.now()) return c.url;
-  if (typeof partPhotoUrlsFor === "function" && window.Auth && Auth.sb) {
-    if (!mapPhotoWait) {
-      mapPhotoWait = new Set();
-      setTimeout(() => {
-        const paths = [...mapPhotoWait];
-        partPhotoUrlsFor(Auth.sb, paths).then(() => { mapPhotoWait = null; if (currentTab === "map") mapRender(); }).catch(() => {});
-      }, 0);
-    }
-    mapPhotoWait.add(path);
+// Надпись ящика: своё «Наименование» (b.label) или название первой детали
+function mapBoxLabel(b) { const it = b.items.find((x) => x.name || x.code); return (b.label || (it ? it.name || it.code : "") || "").trim(); }
+// Перенос по словам: не больше n строк по m знаков, лишнее — «…»
+function mapWrap(t, m, n) {
+  const words = String(t).split(/\s+/).filter(Boolean), out = [];
+  let cur = "";
+  for (const w of words) {
+    if (!cur) cur = w; else if ((cur + " " + w).length <= m) cur += " " + w; else { out.push(cur); cur = w; }
   }
-  return "";
+  if (cur) out.push(cur);
+  const lines = out.slice(0, n).map((l) => (l.length > m ? l.slice(0, m - 1) + "…" : l));
+  if (out.length > n) lines[n - 1] = lines[n - 1].replace(/…?$/, "").slice(0, m - 1) + "…";
+  return lines;
 }
 function mapBoxes3d(L) {
   const bad = mapBoxProblems(L);
@@ -1087,7 +1082,7 @@ function mapBoxes3d(L) {
     const p = mapBoxPos(L, b), D = mapBoxDims(b), r = L.racks.find((x) => x.id === p.rack);
     if (!r || r.shelves[p.shelf] === undefined) return null;
     return { id: b.id, rack: r.id, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapBoxType(b).color, bad: bad.has(b.id),
-      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot ? 1 : 0, fill: mapPileColors(b), photo: mapBoxPhoto(b) };
+      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot ? 1 : 0, fill: mapPileColors(b), label: mapBoxLabel(b) };
   }).filter(Boolean);
 }
 function mapTypesHtml() {
@@ -1142,6 +1137,7 @@ function mapBoxSideHtml(L, b) {
       (it.code || it.name ? `<button type="button" class="map-x" data-act="delitem" data-i="${i}" title="Убрать">×</button>` : "") +
       (info ? `<div class="map-sub map-1c">1С: ${info.qty} шт</div>` : "") + `</div>`;
   }).join("");
+  h += `<label class="map-f map-addpart"><span>Наименование</span><input type="text" data-k="box.label" value="${escapeHtml(mapBoxLabel(b))}" placeholder="как у детали на складе" autocomplete="off"></label>`;
   if (prob) h += `<div class="map-hint map-warn">${prob[0].toUpperCase() + prob.slice(1)}</div>`;
   h += `<div class="map-btns"><button type="button" class="util" data-act="stack">+ Сверху</button><button type="button" class="util" data-act="dup">Ещё такой</button><button type="button" class="util map-del" data-act="del">Удалить</button><button type="button" class="util" data-act="desel">Готово</button></div>`;
   h += `<div class="map-h">Добавить на полку ${p.shelf + 1}</div>${mapAddBoxBtns()}`;

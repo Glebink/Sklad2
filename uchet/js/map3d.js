@@ -79,18 +79,34 @@ function pile(W, H, D, colors, seed, matOf) {
   }
   return g;
 }
-// Фото детали — текстура по ссылке; кэш на всё время, кадрируется в квадрат
-const photoTex = new Map();
-function photoTexture(url, onReady) {
-  if (photoTex.has(url)) return photoTex.get(url);
-  const t = new THREE.TextureLoader().setCrossOrigin("anonymous").load(url, (tex) => {
-    const im = tex.image, a = im.width / im.height;
-    if (a > 1) { tex.repeat.set(1 / a, 1); tex.offset.set((1 - 1 / a) / 2, 0); } else { tex.repeat.set(1, a); tex.offset.set(0, (1 - a) / 2); }
-    tex.needsUpdate = true; onReady();
-  }, undefined, () => {});
-  t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true;
-  photoTex.set(url, t);
+// Наклейка с названием: белая, тёмный текст, до 3 строк, шрифт подбирается под размер; кэш по тексту и пропорции
+const tagTex = new Map();
+function tagTexture(text, aspect) {
+  const key = text + "|" + aspect.toFixed(2);
+  if (tagTex.has(key)) return tagTex.get(key);
+  const H = 160, W = Math.round(H * aspect), c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.fillStyle = "#f4f4f2"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#15181d"; g.textAlign = "center"; g.textBaseline = "middle";
+  const words = String(text).split(/\s+/).filter(Boolean);
+  let fs = 64, lines = [];
+  for (; fs >= 18; fs -= 4) {
+    g.font = `600 ${fs}px 'IBM Plex Sans', system-ui, sans-serif`;
+    lines = []; let cur = "";
+    for (const w of words) { const t = cur ? cur + " " + w : w; if (g.measureText(t).width <= W * 0.92) cur = t; else { if (cur) lines.push(cur); cur = w; } }
+    if (cur) lines.push(cur);
+    if (lines.length * fs * 1.1 <= H * 0.92 && lines.every((l) => g.measureText(l).width <= W * 0.92)) break;
+  }
+  const maxL = Math.max(1, Math.floor(H * 0.92 / (fs * 1.1)));
+  if (lines.length > maxL) { lines = lines.slice(0, maxL); lines[maxL - 1] = lines[maxL - 1].replace(/.$/, "…"); }
+  lines.forEach((l, i) => g.fillText(l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * fs * 1.1, W * 0.94));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true;
+  tagTex.set(key, t);
   return t;
+}
+function tag(text, w, h) {
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tagTexture(text, w / h) }));
 }
 // Сетка-ограждение: прутья 150 мм по вертикали и 300 мм по горизонтали; рамка и стойки (через ~1,5 м) — серые трубы 30 мм
 function meshPanel(len, h, M) {
@@ -261,18 +277,18 @@ export function create(el, opts) {
           // ширина спереди и глубина — как у типа; повёрнутый ящик смотрит открытым боком
           const W = (b.rot ? bd : bw) - 0.004, D = (b.rot ? bw : bd) - 0.004;
           m = bin(W, bh - 0.004, D, bm, b.id === sel ? selLine : edge, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
-          if (b.fill && b.fill.length) {   // не пустой — внутри куча, на кармане фото детали
-            m.add(pile(W, bh - 0.004, D, b.fill, b.id, matOf));
-            if (b.photo) {
-              const ps = Math.min(W * 0.56, (bh - 0.004) * 0.28) * 0.92;
-              const ph = new THREE.Mesh(new THREE.PlaneGeometry(ps, ps), new THREE.MeshBasicMaterial({ map: photoTexture(b.photo, () => renderer.render(scene, camera)) }));
-              ph.position.set(0, (bh - 0.004) * 0.27, D / 2 + 0.005); m.add(ph);
-            }
+          if (b.fill && b.fill.length) m.add(pile(W, bh - 0.004, D, b.fill, b.id, matOf));   // не пустой — внутри куча
+          if (b.label) {   // название — на кармане спереди
+            const lp = tag(b.label, W * 0.56, (bh - 0.004) * 0.28); lp.position.set(0, (bh - 0.004) * 0.27, D / 2 + 0.005); m.add(lp);
           }
           if (b.rot) m.rotation.y = -Math.PI / 2;
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S, d / 2 - b.y * S - bd / 2);
         } else {
           m = box(bw - 0.004, bh - 0.004, bd - 0.004, bm, b.id === sel ? selLine : edge);
+          if (b.label) {   // коробка — наклейка с названием на лицевой стороне
+            const tw = (bw - 0.004) * 0.8, th = Math.min((bh - 0.004) * 0.5, tw * 0.5);
+            const lp = tag(b.label, tw, th); lp.position.set(0, 0, (bd - 0.004) / 2 + 0.002); m.add(lp);
+          }
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);
         }
         m.userData.id = b.id;
