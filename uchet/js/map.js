@@ -1111,11 +1111,14 @@ function mapRackBoxesHtml(L, r) {
   return h;
 }
 function mapPartsDatalist() {
-  const dl = document.getElementById("mapPartsList");
-  if (!dl || dl.dataset.n === String((warehouse.parts || []).length + (warehouse.consumables || []).length)) return;
+  const dl = document.getElementById("mapPartsList"); if (!dl) return;
   const all = (warehouse.parts || []).concat(warehouse.consumables || []);
-  dl.innerHTML = all.map((p) => `<option value="${escapeHtml(mapPartLabel(p))}"></option>`).join("");
-  dl.dataset.n = String(all.length);
+  // в конце строки — модели самоката (подпись справа в списке; в поле подставляется только «код — название»)
+  const html = all.map((p) => {
+    const m = typeof modelsOf === "function" ? modelsOf(p).map((x) => x.replace(/^YGW\s*/i, "")).join(", ") : "";
+    return `<option value="${escapeHtml(mapPartLabel(p))}"${m ? ` label="${escapeHtml(m)}"` : ""}></option>`;
+  }).join("");
+  if (dl._html !== html) { dl.innerHTML = html; dl._html = html; }
 }
 function mapBoxSideHtml(L, b) {
   mapPartsDatalist();

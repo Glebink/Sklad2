@@ -1279,6 +1279,8 @@ const tests = {
     await p.evaluate(() => { mapSel = mapLayout().boxes[0].id; mapRender(); });
     await p.fill('#mapSide [data-k="item.part"][data-i="0"]', lbl); await p.press('#mapSide [data-k="item.part"][data-i="0"]', "Enter"); await p.waitForTimeout(100);
     eq(await p.inputValue('#mapSide [data-k="box.label"]'), name, "«Наименование» — как у детали на складе");
+    const opt = await p.evaluate(() => { const it = warehouse.parts.find((x) => modelsOf(x).length); const o = it && [...document.querySelectorAll("#mapPartsList option")].find((e) => e.value === mapPartLabel(it)); return o ? [o.label, modelsOf(it).map((m) => m.replace(/^YGW\s*/i, "")).join(", ")] : null; });
+    assert(opt && opt[0] === opt[1], "в списке деталей — модель самоката: " + JSON.stringify(opt));
     await p.evaluate(() => { const L = mapLayout(); mapEdit(() => { L.boxes[1].items = [{ code: "", name: "Болт без кода", qty: 2 }]; }); });
     await p.waitForTimeout(200);
     eq(await p.evaluate(() => mapBoxes3d(mapLayout()).map((b) => [b.fill.length, b.label])), [[1, name], [1, "Болт без кода"], [0, ""]], "куча и название у наполненных, пустой — пустой");
