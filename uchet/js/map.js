@@ -33,7 +33,7 @@ function mapEvenShelves(h, n) {
   return out;
 }
 // Верхняя стена помещения: окно во внутренний склад и справа от него дверь туда (800, открывается в помещение,
-// петли справа — зеркально калитке склада деталей). Перед сеткой — место под паллеты 1,2×1,2 (и половинки 0,6×0,6).
+// петли справа — зеркально калитке склада деталей). Перед сеткой — место под паллеты 1,2×1,2 (и половинки 0,6×1,2).
 function mapHallDefaults(H) {
   H.win = H.win || { off: 6200, w: 1800 };
   if (H.win.off === 6200 && H.win.w === 2800) H.win.w = 1800;   // правая часть была стеной — окно до 8 м
@@ -55,7 +55,7 @@ function mapNewLayout(name) {
 function mapNormalize(d) {
   if (!d || !Array.isArray(d.layouts) || !d.layouts.length) {
     const L = mapNewLayout(); L.boxes = [];
-    return { v: 2, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
+    return { v: 3, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
   }
   d.layouts.forEach((L) => {
     L.hall = L.hall || { w: 12000, d: 10000 };
@@ -82,6 +82,11 @@ function mapNormalize(d) {
       }
     });
     d.v = 2;
+  }
+  // v3: половинка паллеты — 0,6 × 1,2 м (была 0,6 × 0,6)
+  if (!(d.v >= 3)) {
+    d.layouts.forEach((L) => L.pallets.forEach((p) => { if (p.w === 600 && p.d === 600) { p.d = 1200; mapFit("pallet", p, L); } }));
+    d.v = 3;
   }
   if (!Array.isArray(d.types) || !d.types.length) d.types = JSON.parse(JSON.stringify(MAP_DEF_TYPES));
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
@@ -256,11 +261,11 @@ function mapAddRack() {
     mapFreeSpot("rack", r, L); L.racks.push(r); mapSel = r.id;
   });
 }
-function mapAddPallet(size) {
-  size = size || 1200;
+function mapAddPallet(w, d) {
+  w = w || 1200; d = d || 1200;
   mapEdit(() => {
     const L = mapLayout();
-    const p = { id: mapUid(), name: mapNextPalletName(L), x: 0, y: 0, rot: 0, w: size, d: size };
+    const p = { id: mapUid(), name: mapNextPalletName(L), x: 0, y: 0, rot: 0, w, d };
     mapFreeSpot("pallet", p, L); L.pallets.push(p); mapSel = p.id;
   });
 }
@@ -1065,7 +1070,7 @@ function mapEnsure3d() {
   const on = (id, fn) => document.getElementById(id).addEventListener("click", fn);
   on("mapAddRackBtn", mapAddRack);
   on("mapAddPalletBtn", () => mapAddPallet(1200));
-  on("mapAddHalfBtn", () => mapAddPallet(600));
+  on("mapAddHalfBtn", () => mapAddPallet(600, 1200));   // половинка — 0,6 × 1,2 м
   on("mapNewDraftBtn", mapNewDraft);
   on("mapRenameBtn", mapRenameLayout);
   on("mapMakeCurBtn", mapMakeCurrent);

@@ -1044,7 +1044,7 @@ const tests = {
     eq(await p.$$eval("#mapPlan .mp-win, #mapPlan .mp-hdoor-arc", (a) => a.length), 2, "на плане — окно и дверь");
     await p.click("#mapAddHalfBtn"); await p.waitForTimeout(100);
     l = await L(); const pal = l.pallets[2];
-    eq([pal.name, pal.w, pal.d], ["П3", 600, 600], "половинка 0,6×0,6");
+    eq([pal.name, pal.w, pal.d], ["П3", 600, 1200], "половинка 0,6×1,2");
     assert(pal.x >= l.cage.w + 1000, "паллета — перед сеткой, с проходом у калитки: " + pal.x);
     await p.click("#mapPlan", { position: { x: 5, y: 5 } }); await p.keyboard.press("Control+z"); await p.waitForTimeout(100);
     eq((await L()).pallets.length, 2, "Ctrl+Z отменяет");
