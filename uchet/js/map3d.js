@@ -293,14 +293,14 @@ export function create(el, opts) {
         let m;
         if (b.kind === "bin") {
           // ширина спереди и глубина — как у типа; повёрнутый ящик смотрит открытым боком
-          const W = (b.rot ? bd : bw) - 0.004, D = (b.rot ? bw : bd) - 0.004;
+          const W = (b.rot % 2 ? bd : bw) - 0.004, D = (b.rot % 2 ? bw : bd) - 0.004;
           m = bin(W, bh - 0.004, D, bm, b.id === sel ? selLine : edge, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
           if (b.fill && b.fill.length) m.add(pile(W, bh - 0.004, D, b.fill, b.id, matOf));   // не пустой — внутри куча
           if (b.label) {   // название — на кармане спереди
             const lp = tag(b.label, W * 0.56, (bh - 0.004) * 0.28); lp.position.set(0, (bh - 0.004) * 0.27, D / 2 + 0.005); m.add(lp);
           }
           if (b.id === sel) { const f = selFrame(W + 0.01, bh + 0.01, D + 0.01, 0.012, true); f.position.y = bh / 2; m.add(f); }
-          if (b.rot) m.rotation.y = -Math.PI / 2;
+          if (b.rot) m.rotation.y = -Math.PI / 2 * b.rot;
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S, d / 2 - b.y * S - bd / 2);
         } else {
           // коробка строится в своём размере (base), наклейка — на её лицевой стороне, и поворачивается вместе с ней:
@@ -312,7 +312,7 @@ export function create(el, opts) {
             const lp = tag(b.label, tw, th); lp.position.set(0, 0, cd / 2 + 0.002); c.add(lp);
           }
           if (b.tilt === 1) c.rotation.z = Math.PI / 2; else if (b.tilt === 2) c.rotation.x = -Math.PI / 2;
-          const turn = new THREE.Group(); turn.add(c); if (b.rot) turn.rotation.y = -Math.PI / 2;
+          const turn = new THREE.Group(); turn.add(c); if (b.rot) turn.rotation.y = -Math.PI / 2 * b.rot;
           m = new THREE.Group(); m.add(turn);
           if (b.id === sel) m.add(selFrame(bw + 0.01, bh + 0.01, bd + 0.01, 0.012, true));
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);

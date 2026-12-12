@@ -1334,12 +1334,38 @@ const tests = {
     eq(await p.evaluate((id) => "tilt" in mapLayout().boxes.find((x) => x.id === id), id), false, "стоя — без лишнего поля");
     await p.keyboard.press("Control+z"); await p.waitForTimeout(80);
     eq(await dims(), [440, 415, 370], "↶ отменяет поворот");
+    // поворот — 4 положения: 0, 90, 180, 270 и снова 0
+    const rots = [];
+    for (let i = 0; i < 4; i++) { await p.click('#mapSide [data-act="rot"]'); await p.waitForTimeout(60); rots.push(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).rot, id)); }
+    eq(rots.map((r) => (r + 4 - rots[3]) % 4), [1, 2, 3, 0], "↻ — по кругу на 90°");
     // у пластикового ящика кнопки «На бок» нет
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapShelfSel = 1; mapRender(); });
     await p.click('#mapSide [data-addbox="green"]'); await p.waitForTimeout(80);
     await p.evaluate(() => { mapSel = mapLayout().boxes[1].id; mapRender(); });
     eq(await p.$$eval('#mapSide [data-act="tilt"]', (a) => a.length), 0, "у ящика — только поворот");
     eq(await p.$$eval('#mapSide [data-act="rot"]', (a) => a.length), 1, "поворот на виду");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "карта склада: стеллаж лицом в проход — кнопкой и сам у стены"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    // старые данные: стеллаж у левой стены лицом в стену — разворачивается, ящик остаётся на месте
+    const n = await p.evaluate(() => {
+      const d = mapNormalize({ v: 5, cur: "L", types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)), layouts: [{ id: "L", name: "x", cage: { w: 4100, d: 6000, h: 2500, door: { side: "e", off: 2300, w: 900 } },
+        racks: [{ id: "a", name: "А", x: 0, y: 0, rot: 90, w: 1840, d: 450, h: 2000, shelves: [120, 1050] }, { id: "b", name: "Б", x: 2000, y: 0, rot: 0, w: 1000, d: 500, h: 2000, shelves: [120] }],
+        pallets: [], boxes: [{ id: "x", t: "green", rack: "a", shelf: 0, x: 0, y: 0, on: null, rot: 0, items: [] }] }] });
+      const L = d.layouts[0]; return [d.v, L.racks.map((r) => r.rot), L.boxes[0].x];
+    });
+    eq(n, [6, [270, 0], 1760 - 310], "лицом в стену → в проход, ящик на том же месте");
+    // кнопка
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    await p.evaluate(() => { const r = mapLayout().racks[0]; Object.assign(r, { x: 1000, y: 2000, rot: 0, w: 1000 }); mapSel = r.id; mapShelfSel = 0; mapRender(); });
+    await p.click('#mapSide [data-addbox="green"]'); await p.waitForTimeout(80);
+    await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
+    await p.click('#mapSide details[data-fold="rack"] summary');
+    await p.click('#mapSide [data-act="flip"]'); await p.waitForTimeout(80);
+    eq(await p.evaluate(() => [mapLayout().racks[0].rot, mapLayout().racks[0].x, mapLayout().racks[0].y, mapLayout().boxes[0].x]), [180, 1000, 2000, 920 - 310], "развернулся на месте");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

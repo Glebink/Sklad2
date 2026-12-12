@@ -55,7 +55,7 @@ function mapNewLayout(name) {
 function mapNormalize(d) {
   if (!d || !Array.isArray(d.layouts) || !d.layouts.length) {
     const L = mapNewLayout(); L.boxes = [];
-    return { v: 5, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
+    return { v: 6, cur: L.id, layouts: [L], types: JSON.parse(JSON.stringify(MAP_DEF_TYPES)) };
   }
   d.layouts.forEach((L) => {
     L.hall = L.hall || { w: 12000, d: 10000 };
@@ -100,14 +100,48 @@ function mapNormalize(d) {
       if (b.on) return;
       const r = L.racks.find((x) => x.id === b.rack); if (!r) return;
       const t = b.t === "carton" ? b.size || {} : d.types.find((x) => x.id === b.t) || {};
-      const dd = b.rot ? t.w : t.d; if (!(dd > 0)) return;
+      const dd = (b.rot || 0) % 2 ? t.w : t.d; if (!(dd > 0)) return;
       const back = b.y + dd - r.d;
       if (back > 0 && b.y - back >= -dd * MAP_OVERHANG) b.y -= back;
     }));
     d.v = 5;
   }
+  // v6: стеллаж, развёрнутый лицом в стену, сетку или в спину соседнему, — разворачиваем лицом в проход
+  // (ящики остаются на своих местах, наклейки смотрят в проход)
+  if (!(d.v >= 6)) {
+    d.layouts.forEach((L) => L.racks.forEach((r) => { if (mapRackFaceBlocked(L, r, true) && !mapRackFaceBlocked(L, r, false)) mapRackFlip(L, r, d.types); }));
+    d.v = 6;
+  }
   if (!d.layouts.some((L) => L.id === d.cur)) d.cur = d.layouts[0].id;
   return d;
+}
+// Перед стеллажа (на плане): rot 0 — вниз, 90 — влево, 180 — вверх, 270 — вправо.
+// Полоса 150 мм перед (front) или за (!front) стеллажом больше чем наполовину упирается в стену/сетку склада деталей
+// или в другие стеллажи?
+function mapRackFaceBlocked(L, r, front) {
+  const f = mapFoot(r), k = 150, dir = (((r.rot || 0) + (front ? 0 : 180)) % 360 + 360) % 360;
+  const st = { 0: { x: r.x, y: r.y + f.d, w: f.w, d: k }, 90: { x: r.x - k, y: r.y, w: k, d: f.d },
+    180: { x: r.x, y: r.y - k, w: f.w, d: k }, 270: { x: r.x + f.w, y: r.y, w: k, d: f.d } }[dir];
+  if (!st) return false;
+  const along = st.w > st.d, n = 20; let hit = 0;
+  for (let i = 0; i < n; i++) {
+    const px = along ? st.x + st.w * (i + 0.5) / n : st.x + st.w / 2, py = along ? st.y + st.d / 2 : st.y + st.d * (i + 0.5) / n;
+    if (px < 0 || py < 0 || px > L.cage.w || py > L.cage.d ||
+      L.racks.some((o) => { if (o === r) return false; const f = mapFoot(o); return px > o.x && px < o.x + f.w && py > o.y && py < o.y + f.d; })) hit++;
+  }
+  return hit > n / 2;
+}
+// Развернуть стеллаж лицом в другую сторону: на месте; ящики остаются на тех же местах по длине стеллажа (отражаем),
+// у нового лица — как стояли у старого; наклейки смотрят в новую сторону
+function mapRackFlip(L, r, types) {
+  r.rot = ((r.rot || 0) + 180) % 360;
+  const W = mapInnerW(r);
+  L.boxes.forEach((b) => {
+    if (b.on || b.rack !== r.id) return;
+    const D = mapBoxDims(b, types), minY = mapMinY(r, D);
+    b.x = mapClamp(W - b.x - D.w, 0, Math.max(0, W - D.w));
+    b.y = mapClamp(b.y, minY, Math.max(minY, r.d - D.d));
+  });
 }
 
 /* ---------- выбранная расстановка (текущая или черновик) ---------- */
@@ -574,6 +608,7 @@ function mapRenderSide(L) {
     if (lk) dm = dm.replace(/<input /g, "<input disabled ");
     h += dm;
     if (!lk) h += `<div class="map-btns"><button type="button" class="util" data-act="rot">↻ Повернуть · ${o.rot || 0}°</button></div>`;
+    if (rack) h += `<div class="map-btns"><button type="button" class="util" data-act="flip" title="Лицевая сторона — в другую сторону; стеллаж и ящики остаются на месте">⇅ Лицом в другую сторону</button></div>`;
     h += `</details>`;
     const gaps = mapGaps(L, hit);
     if (gaps.length) {
@@ -766,19 +801,19 @@ function mapMinY(r, D) { return Math.min(0, r.d - D.d); }      // стойка �
 let mapFrontView = false;                 // под планом: false — 3D, true — стеллаж спереди
 let mapShelfSel = 0, mapLastRack = null;
 
-function mapType(id) { return mapData.types.find((t) => t.id === id) || mapData.types[0] || MAP_DEF_TYPES[0]; }
+function mapType(id, types) { types = types || (mapData && mapData.types) || MAP_DEF_TYPES; return types.find((t) => t.id === id) || types[0] || MAP_DEF_TYPES[0]; }
 // Коробка (t: "carton") — размер свой у каждой: b.size = {w, d, h}; новая берёт размер последней правленой
 const MAP_CARTON = { id: "carton", name: "Коробка", color: "#B08A5A", w: 400, d: 300, h: 300 };
-function mapBoxType(b) { return b.t === "carton" ? Object.assign({}, MAP_CARTON, b.size || {}) : mapType(b.t); }
+function mapBoxType(b, types) { return b.t === "carton" ? Object.assign({}, MAP_CARTON, b.size || {}) : mapType(b.t, types); }
 function mapBoxById(L, id) { return id ? L.boxes.find((b) => b.id === id) || null : null; }
 function mapSelBox() { const L = mapLayout(); return L ? mapBoxById(L, mapSel) : null; }
 function mapSelValid() { return !mapSel || !!mapFind(mapSel) || !!mapSelBox(); }
 // Размер ящика на полке: tilt (только коробка) — 1 на боку (ширина↔высота), 2 лёжа (глубина↔высота); rot — поворот на 90° вокруг вертикали
-function mapBoxDims(b) {
-  const t = mapBoxType(b); let w = t.w, d = t.d, h = t.h;
+function mapBoxDims(b, types) {
+  const t = mapBoxType(b, types); let w = t.w, d = t.d, h = t.h;
   if (b.t === "carton" && b.tilt === 1) [w, h] = [h, w];
   else if (b.t === "carton" && b.tilt === 2) [d, h] = [h, d];
-  return b.rot ? { w: d, d: w, h } : { w, d, h };
+  return (b.rot || 0) % 2 ? { w: d, d: w, h } : { w, d, h };
 }
 function mapBoxRoot(L, b) { let r = b, n = 0; while (r.on && n++ < 50) { const p = mapBoxById(L, r.on); if (!p) break; r = p; } return r; }
 function mapBoxBase(L, b) { let z = 0, r = b, n = 0; while (r.on && n++ < 50) { const p = mapBoxById(L, r.on); if (!p) break; z += mapBoxDims(p).h; r = p; } return z; }
@@ -910,7 +945,7 @@ function mapBoxRotate(kind) {
   const L = mapLayout(), b = mapSelBox(); if (!b) return;
   if (kind === "tilt" && b.t !== "carton") return;
   const old = { rot: b.rot || 0, tilt: b.tilt || 0, x: b.x };
-  if (kind === "tilt") b.tilt = ((b.tilt || 0) + 1) % 3; else b.rot = b.rot ? 0 : 1;
+  if (kind === "tilt") b.tilt = ((b.tilt || 0) + 1) % 3; else b.rot = ((b.rot || 0) + 1) % 4;   // 0°, 90°, 180°, 270°
   if (!b.tilt) delete b.tilt;
   let ok = true;
   if (!b.on) {
@@ -1155,7 +1190,7 @@ function mapBoxes3d(L) {
     const p = mapBoxPos(L, b), D = mapBoxDims(b), r = L.racks.find((x) => x.id === p.rack);
     if (!r || r.shelves[p.shelf] === undefined) return null;
     return { id: b.id, rack: r.id, x: p.x, y: p.y, z: r.shelves[p.shelf] + p.base, w: D.w, d: D.d, h: D.h, color: mapBoxType(b).color, bad: bad.has(b.id),
-      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot ? 1 : 0, fill: mapPileColors(b), label: mapBoxLabel(b),
+      kind: b.t === "carton" ? "carton" : "bin", rot: b.rot || 0, fill: mapPileColors(b), label: mapBoxLabel(b),
       tilt: b.t === "carton" ? b.tilt || 0 : 0, base: (({ w, d, h }) => ({ w, d, h }))(mapBoxType(b)) };
   }).filter(Boolean);
 }
@@ -1205,7 +1240,7 @@ function mapBoxSideHtml(L, b) {
   if (!b.on) h += mapField("От левой стойки", "box.x", p.x).replace('step="50"', 'step="10"') + mapField("Вглубь", "box.y", p.y).replace('step="50"', 'step="10"');
   else h += `<div class="map-hint">Ярус ${mapBoxChain(L, mapBoxRoot(L, b)).indexOf(b) + 1}</div>`;
   h += `</details>`;
-  h += `<div class="map-btns"><button type="button" class="util" data-act="rot" title="Повернуть вокруг вертикали (R)">↻ Повернуть</button>` +
+  h += `<div class="map-btns"><button type="button" class="util" data-act="rot" title="Повернуть вокруг вертикали (R)">↻ Повернуть · ${(b.rot || 0) * 90}°</button>` +
     (b.t === "carton" ? `<button type="button" class="util" data-act="tilt" title="Положить на бок (T)">⤾ ${["На бок", "Лёжа", "Стоя"][b.tilt || 0]}</button>` : "") +
     `<span class="map-sub">${D.w}×${D.d}×${D.h}</span></div>`;
   h += `<div class="map-h">Содержимое</div>`;
@@ -1351,6 +1386,7 @@ function mapEnsure3d() {
     if (a === "delitem") { const sb = mapSelBox(); if (sb) mapEdit(() => { sb.items.splice(+b.dataset.i, 1); }); }
     if (a === "rot") mapRotate();
     if (a === "tilt") mapBoxRotate("tilt");
+    if (a === "flip") { const hit = mapFind(mapSel); if (hit && hit.kind === "rack") mapEdit(() => mapRackFlip(mapLayout(), hit.o)); }
     if (a === "dup") mapDuplicate();
     if (a === "del") mapDelete();
     if (a === "desel") { mapSel = null; mapRender(); }
