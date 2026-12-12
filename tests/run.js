@@ -1262,6 +1262,24 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: поля «Вглубь» и «От левой стойки» — не за полку и не в соседа"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await tick(p);
+    await p.click("#mapAddRackBtn"); await tick(p);
+    await p.evaluate(() => { const r = mapLayout().racks[0]; Object.assign(r, { w: 1080, d: 500 }); mapSel = r.id; mapShelfSel = 0; mapRender(); });
+    await addBox(p, "carton"); await tick(p);
+    await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
+    await addBox(p, "carton"); await tick(p);
+    const res = await p.evaluate(() => {
+      const L = mapLayout(), [a, b] = L.boxes; a.size = { w: 300, d: 300, h: 200 }; b.size = { w: 300, d: 300, h: 200 };
+      Object.assign(a, { x: 0, y: 0 }); Object.assign(b, { x: 600, y: 0 });
+      const set = (box, k, v) => { mapSel = box.id; mapApplyField({ dataset: { k }, value: String(v) }); return [box.x, box.y]; };
+      return [set(a, "box.y", 900), set(a, "box.y", -500), set(a, "box.x", 9999), set(b, "box.x", 0), set(b, "box.y", 150), mapBoxProblems(mapLayout()).size];
+    });
+    eq(res, [[0, 200], [0, 0], [300, 0], [0, 0], [0, 150], 0], "вглубь — до задней кромки, вперёд — до края, вбок — до соседа");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: ящик в 3D с нижней полки не улетает на полки соседних стеллажей"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);

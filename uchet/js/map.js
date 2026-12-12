@@ -1055,8 +1055,18 @@ function mapApplyBoxField(el) {
     if (k === "box.x" || k === "box.y") {
       const v = mapNum(el.value, null); if (v === null) return;
       const root = mapBoxRoot(L, b);
-      if (k === "box.y") { const r = L.racks.find((x) => x.id === root.rack); root.y = Math.max(r ? Math.max(mapMinY(r, mapBoxDims(root)), -mapBoxDims(root).d * MAP_OVERHANG) : 0, v); }
-      else root.x = Math.max(0, v);
+      // не дальше полки (сзади — сетка/стена) и не внутрь соседей: упирается вплотную
+      const r = L.racks.find((x) => x.id === root.rack); if (!r) return;
+      const D = mapBoxDims(root), minY = Math.max(mapMinY(r, D), -Math.floor(D.d * MAP_OVERHANG)), maxY = Math.max(minY, r.d - D.d);
+      if (k === "box.y") {
+        const want = mapClamp(v, minY, maxY), st = want > root.y ? -10 : 10;
+        for (let y = want; st < 0 ? y >= root.y : y <= root.y; y += st) {
+          if (mapBoxFreeX(L, root, r, root.shelf, y, root.x) === root.x) { root.y = y; break; }
+        }
+      } else {
+        const x = mapBoxFreeX(L, root, r, root.shelf, root.y, Math.max(0, v));
+        if (x !== null) root.x = x;
+      }
       return;
     }
     const i = +el.dataset.i;
