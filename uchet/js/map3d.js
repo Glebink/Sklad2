@@ -159,7 +159,7 @@ export function create(el, opts) {
   scene.add(sun);
   let world = new THREE.Group();
   scene.add(world);
-  let pickables = [], lastKey = "", framed = false;
+  let pickables = [], decks = [], boxMeshes = [], lastKey = "", framed = false;
 
   const render = () => renderer.render(scene, camera);
   controls.addEventListener("change", render);
@@ -181,7 +181,7 @@ export function create(el, opts) {
 
   function build(L, sel, boxes, dims) {
     disposeAll(world); scene.remove(world);
-    world = new THREE.Group(); scene.add(world); pickables = [];
+    world = new THREE.Group(); scene.add(world); pickables = []; decks = []; boxMeshes = [];
     const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
     scene.background = new THREE.Color(css("--surface-2", "#F7F8FA"));
     const H = L.hall, C = L.cage;
@@ -274,7 +274,7 @@ export function create(el, opts) {
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
         const p = box(post, h, post, postMat, null); p.position.set(sx * (w - post) / 2, h / 2, sz * (d - post) / 2); g.add(p);
       });
-      (r.shelves || []).forEach((z) => {
+      (r.shelves || []).forEach((z, si) => {
         const top = Math.max(bh, Math.min(h, z * S));
         const inW = w - post * 2, inD = d - bt * 2;
         [-1, 1].forEach((sz) => {   // спереди и сзади
@@ -284,6 +284,7 @@ export function create(el, opts) {
           const b = box(bt, bh, d - post * 2, beamMat, null); b.position.set(sx * (w - post * 2 - bt) / 2, top - bh / 2, 0); g.add(b);
         });
         const deck = box(inW - bt * 2, 0.01, inD, deckMat, deckEdge); deck.position.set(0, top - 0.005, 0); g.add(deck);
+        deck.userData.deck = { rack: r.id, shelf: si, w: r.w, d: r.d }; decks.push(deck);
       });
       // материалы кучи — общие на все ящики этого кадра
       // ящики на полках: x — от левой стойки, y — от переднего края (перед стеллажа — +Z)
@@ -310,7 +311,7 @@ export function create(el, opts) {
           if (b.id === sel) m.add(selFrame(bw + 0.01, bh + 0.01, bd + 0.01, 0.012, true));
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);
         }
-        m.userData.id = b.id;
+        m.userData.id = b.id; m.userData.box = true; boxMeshes.push(m);
         g.add(m);
       });
       if (r.id === sel) {   // выбранный — рамка вокруг, цвета стеллажа не меняются
@@ -365,6 +366,20 @@ export function create(el, opts) {
   const rayAt = (e) => { const r = renderer.domElement.getBoundingClientRect();
     ray3.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera); return ray3; };
   const floorAt = (e) => rayAt(e).ray.intersectPlane(floor, tmp) ? { x: tmp.x / S, y: tmp.z / S } : null;
+  // куда показывает мышь при переносе ящика: на другой ящик ({ on }) или на полку ({ rack, shelf, x, y } в мм:
+  // x — от внутреннего края левой стойки, y — от переднего края полки)
+  const boxTargetAt = (e, ex) => {
+    const hits = rayAt(e).intersectObjects(boxMeshes.concat(decks), true);
+    for (const h of hits) {
+      let o = h.object;
+      while (o && !o.userData.box && !o.userData.deck) o = o.parent;
+      if (!o) continue;
+      if (o.userData.box) { if (ex.has(o.userData.id)) continue; return { on: o.userData.id }; }
+      const D = o.userData.deck, lp = o.parent.worldToLocal(h.point.clone());
+      return { rack: D.rack, shelf: D.shelf, x: lp.x / S + D.w / 2 - 40, y: D.d / 2 - lp.z / S };
+    }
+    return null;
+  };
   let drag = null;
   el.addEventListener("pointerdown", (e) => {   // capture: раньше OrbitControls
     if (e.button !== 0 || !opts || !opts.drag || (e.pointerType === "touch" && !e.isPrimary)) return;
@@ -373,13 +388,18 @@ export function create(el, opts) {
     while (o && !o.userData.id) o = o.parent;
     if (!o) return;
     const start = opts.drag.start(o.userData.id, e.pointerType === "touch"); if (!start) return;
-    const f = floorAt(e); if (!f) return;
-    drag = { id: o.userData.id, dx: f.x - start.x, dy: f.y - start.y, pid: e.pointerId };
+    if (start.box) {   // ящик/коробка: по полкам любых стеллажей или на другой ящик
+      drag = { id: o.userData.id, box: true, ex: new Set(start.exclude || []), pid: e.pointerId };
+    } else {
+      const f = floorAt(e); if (!f) return;
+      drag = { id: o.userData.id, dx: f.x - start.x, dy: f.y - start.y, pid: e.pointerId };
+    }
     controls.enabled = false;
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
   }, true);
   el.addEventListener("pointermove", (e) => {
     if (!drag || e.pointerId !== drag.pid) return;
+    if (drag.box) { const t = boxTargetAt(e, drag.ex); if (t) opts.drag.boxTo(drag.id, t); return; }
     const f = floorAt(e); if (f) opts.drag.move(drag.id, f.x - drag.dx, f.y - drag.dy);
   });
   const dragEnd = (e) => {
@@ -418,6 +438,21 @@ export function create(el, opts) {
     screenOf(id) {
       const o = pickables.find((x) => x.userData.id === id); if (!o) return null;
       const v = new THREE.Vector3(); o.getWorldPosition(v); v.y = 0.08; v.project(camera);
+      const r = renderer.domElement.getBoundingClientRect();
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+    },
+    // где на экране точка полки (x, y в мм как у ящика) и центр ящика (для проверок)
+    screenOfShelf(rackId, shelf, x, y) {
+      const dk = decks.find((o) => o.userData.deck.rack === rackId && o.userData.deck.shelf === shelf); if (!dk) return null;
+      const D = dk.userData.deck, v = new THREE.Vector3((x + 40 - D.w / 2) * S, dk.position.y + 0.006, (D.d / 2 - y) * S);
+      dk.parent.localToWorld(v); v.project(camera);
+      const r = renderer.domElement.getBoundingClientRect();
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+    },
+    targetAt(x, y, ex) { return boxTargetAt({ clientX: x, clientY: y }, new Set(ex || [])); },
+    screenOfBox(id) {
+      const m = boxMeshes.find((o) => o.userData.id === id); if (!m) return null;
+      const bb = new THREE.Box3().setFromObject(m), v = bb.getCenter(new THREE.Vector3()); v.project(camera);
       const r = renderer.domElement.getBoundingClientRect();
       return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
     },

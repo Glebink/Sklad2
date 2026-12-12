@@ -708,6 +708,27 @@ function mapDragTo(hit, rx, ry) {
   mapRenderPlan(mapLayout());
   if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()));
 }
+// Перенос ящика мышью в 3D: t = { on: id ящика } — встать на его стопку сверху; иначе { rack, shelf, x, y } — на полку
+function mapBoxDragTo(id, t) {
+  const L = mapLayout(), b = mapBoxById(L, id); if (!b || !mapDrag || !mapDrag.box) return;
+  const was = JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]);
+  if (t.on) {
+    const tb = mapBoxById(L, t.on); if (!tb || mapBoxChain(L, b).includes(tb)) return;
+    const top = mapBoxTop(L, tb), root = mapBoxRoot(L, tb);
+    if (mapBoxChain(L, b).includes(top)) return;
+    Object.assign(b, { on: top.id, rack: root.rack, shelf: root.shelf, x: root.x, y: root.y });
+  } else {
+    const r = L.racks.find((x) => x.id === t.rack); if (!r || r.shelves[t.shelf] === undefined) return;
+    const D = mapBoxDims(b), minY = mapMinY(r, D);
+    Object.assign(b, { on: null, rack: r.id, shelf: t.shelf,
+      x: mapClamp(Math.round((t.x - D.w / 2) / 10) * 10, 0, Math.max(0, mapInnerW(r) - D.w)),
+      y: mapClamp(Math.round((t.y - D.d / 2) / 10) * 10, minY, Math.max(minY, r.d - D.d)) });
+  }
+  if (JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]) === was) return;
+  mapDrag.moved = true; mapShelfSel = mapBoxPos(L, b).shelf;
+  if (mapFrontView) mapRenderFront(L);
+  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L));
+}
 function mapPlanUp() {
   if (!mapDrag) return;
   const d = mapDrag; mapDrag = null;
@@ -1189,16 +1210,24 @@ function mapEnsure3d() {
   map3dLoading = import(src).then((m) => {
     map3d = m.create(box, {
       onPick: (id) => { mapSel = id; mapRender(); },
-      // стеллаж и паллету можно тащить прямо в 3D (ящики — на виде спереди)
+      // стеллаж, паллету, ящик и коробку можно тащить прямо в 3D
       drag: {
         start: (id, touch) => {
           if (touch) return null;   // пальцем не тащим — только выбор, двигают стрелками
+          const bx = mapBoxById(mapLayout(), id);
+          if (bx) {   // ящик/коробка — по полкам и стеллажам, или на другой ящик
+            mapDrag = { id, box: true, before: JSON.stringify(mapData), moved: false };
+            mapShelfSel = mapBoxPos(mapLayout(), bx).shelf;
+            if (mapSel !== id) { mapSel = id; mapRender(); }
+            return { box: true, exclude: mapBoxChain(mapLayout(), bx).map((x) => x.id) };
+          }
           const hit = mapFind(id); if (!hit || mapLocked(hit.kind)) return null;   // закреплённые — только выбрать
           mapDrag = { id, dx: 0, dy: 0, before: JSON.stringify(mapData), moved: false };
           if (mapSel !== id) { mapSel = id; mapRender(); }
           return { x: hit.o.x, y: hit.o.y };
         },
         move: (id, x, y) => { const hit = mapFind(id); if (hit && mapDrag) mapDragTo(hit, x, y); },
+        boxTo: (id, t) => mapBoxDragTo(id, t),
         end: () => mapPlanUp()
       }
     });

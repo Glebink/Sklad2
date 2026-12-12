@@ -1212,6 +1212,47 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: ящик мышью в 3D — на другую полку, другой стеллаж и на стопку"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await p.waitForTimeout(300);
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    // стеллажи порознь, сверху видны верхние полки — на них и переносим
+    const [ra, rb] = await p.evaluate(() => { const [a, b] = mapLayout().racks; Object.assign(a, { x: 0, y: 0 }); Object.assign(b, { x: 2500, y: 3000 }); mapRender(); return [a.id, b.id]; });
+    const top = await p.evaluate(() => mapLayout().racks[0].shelves.length - 1);
+    // два ящика на верхней полке стеллажа А
+    await p.evaluate((id) => { mapSel = id[0]; mapShelfSel = id[1]; mapRender(); }, [ra, top]);
+    await p.click('#mapSide [data-addbox="green"]'); await p.waitForTimeout(80);
+    await p.evaluate((id) => { mapSel = id[0]; mapShelfSel = id[1]; mapRender(); }, [ra, top]);
+    await p.click('#mapSide [data-addbox="red"]'); await p.waitForTimeout(80);
+    const [b1, b2] = await p.evaluate(() => mapLayout().boxes.map((b) => b.id));
+    await p.evaluate(() => { mapSel = null; mapSetPane(false); mapRender(); });
+    await p.waitForTimeout(200);
+    const drag = async (from, to) => {
+      await p.mouse.move(from.x, from.y); await p.mouse.down();
+      await p.mouse.move(to.x, to.y, { steps: 12 }); await p.mouse.up(); await p.waitForTimeout(150);
+    };
+    // b1 → стеллаж Б, верхняя полка
+    const cam = await p.evaluate(() => JSON.stringify(mapLayout().racks));
+    await drag(await p.evaluate((id) => map3d.screenOfBox(id), b1), await p.evaluate((r) => map3d.screenOfShelf(r[0], r[1], 400, 200), [rb, top]));
+    const m1 = await p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id); return [b.rack, b.shelf, b.on || null]; }, b1);
+    eq(m1, [rb, top, null], "ящик переехал на другой стеллаж и полку");
+    eq(await p.evaluate(() => JSON.stringify(mapLayout().racks)), cam, "стеллажи не сдвинулись");
+    eq(await p.evaluate(() => mapSel), b1, "ящик выбран");
+    // b2 → на b1 сверху
+    await drag(await p.evaluate((id) => map3d.screenOfBox(id), b2), await p.evaluate((id) => map3d.screenOfBox(id), b1));
+    eq(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).on, b2), b1, "встал на ящик сверху");
+    eq(await p.evaluate((id) => mapBoxAddr(mapLayout(), mapLayout().boxes.find((x) => x.id === id)).slice(0, 3), b2),
+      await p.evaluate((id) => mapBoxAddr(mapLayout(), mapLayout().boxes.find((x) => x.id === id)).slice(0, 3), b1), "адрес — тот же стеллаж и полка");
+    // отмена — ящик снова на полке без стопки
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await p.keyboard.press("Control+z"); await p.waitForTimeout(100);
+    eq(await p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).on || null, b2), null, "↶ отменяет перенос");
+    await p.waitForTimeout(1800);
+    eq(s.kv("sklad_map_v1").layouts[0].boxes.find((x) => x.id === b1).rack, rb, "сохранено на сервере");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: название стеллажа и паллеты — в заголовке, занятое меняется местами"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForTimeout(300);
