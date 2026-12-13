@@ -180,7 +180,11 @@ function mapFind(id) {
 // Размер на плане с учётом поворота
 // Замок: L.lock.rack / L.lock.pallet — все стеллажи (паллеты) закреплены: не двигаются, не поворачиваются,
 // не удаляются, размеры не правятся. Полки и ящики — можно.
-function mapLocked(kind, L) { L = L || mapLayout(); return !!(L && L.lock && L.lock[kind === "rack" ? "rack" : "pallet"]); }
+function mapLocked(kind, L) {
+  L = L || mapLayout(); if (!L) return false;
+  if (kind === "hall") return !(L.lock && L.lock.hall === false);   // сетка и помещение — закреплены по умолчанию
+  return !!(L.lock && L.lock[kind === "rack" ? "rack" : "pallet"]);
+}
 function mapLockedSel() { const hit = mapFind(mapSel); return hit && mapLocked(hit.kind) ? hit : null; }
 function mapFoot(o) { const sw = (o.rot || 0) % 180 !== 0; return { w: sw ? o.d : o.w, d: sw ? o.w : o.d }; }
 function mapRectOf(o) { const f = mapFoot(o); return { x: o.x, y: o.y, w: f.w, d: f.d }; }
@@ -600,8 +604,8 @@ function mapRenderSide(L) {
   else if (!hit) {
     const C = L.cage;
     h += mapFoldOpen("dims", "Размеры основные");
-    const S = mapCageSecs(C);
-    h += `<div class="map-h">Сетка</div>`;
+    const S = mapCageSecs(C), hallLk = mapLocked("hall", L), h0 = h.length;
+    h += `<div class="map-h map-h-lock"><span>Сетка</span><label class="map-sw" title="Закрепить сетку и помещение: размеры не меняются"><input type="checkbox" data-lock="hall"${hallLk ? " checked" : ""}><i></i></label></div>`;
     h += `<label class="map-f"><span>Калитка</span><select data-k="door.side">${Object.keys(MAP_DOOR_SIDES).map((k) => `<option value="${k}"${C.door.side === k ? " selected" : ""}>${MAP_DOOR_SIDES[k]}</option>`).join("")}</select></label>`;
     h += mapField("До калитки", "sec.a", S.a) + mapField("Калитка", "door.w", C.door.w) + mapField("После калитки", "sec.b", S.b);
     h += mapField("Сторона без калитки", "sec.o", S.o) + mapField("Высота", "cage.h", C.h);
@@ -613,6 +617,7 @@ function mapRenderSide(L) {
     h += mapField("Кнопка тревоги", "alarm.off", L.hall.alarm.off);
     h += `<div class="map-h">Дверь во внутренний склад</div>`;
     h += mapField("От левой стены, мм", "hdoor.off", L.hall.door.off) + mapField("Ширина, мм", "hdoor.w", L.hall.door.w);
+    if (hallLk) h = h.slice(0, h0) + h.slice(h0).replace(/<(input|select) (?!type="checkbox")/g, "<$1 disabled ");
     h += `</details>`;
     const items = mapItems(L), racks = items.filter((x) => x.kind === "rack"), pals = items.filter((x) => x.kind !== "rack");
     const chips = (arr) => `<div class="map-list">${arr.map(({ o }) => `<button type="button" class="map-li" data-pick="${o.id}">${escapeHtml(o.name)}</button>`).join("")}</div>`;
@@ -638,8 +643,8 @@ function mapRenderSide(L) {
       if (lk) dm = dm.replace(/<input /g, "<input disabled ");
       h += `<div class="map-tabbody">${dm}`;
       if (rack) h += `<div class="map-f map-f-dots"><span>Цвет ящиков</span><span class="map-cdots" title="Новые ящики на этом стеллаже — этого цвета">${mapColorDots(mapRackBin(o), "data-rackcolor")}</span></div>`;
-      h += `<div class="map-btns">${lk ? "" : `<button type="button" class="util" data-act="rot">↻ Повернуть · ${o.rot || 0}°</button>`}` +
-        (rack ? `<button type="button" class="util" data-act="flip" title="Лицевая сторона — в другую сторону; стеллаж и ящики остаются на месте">⇅ Лицом в другую сторону</button>` : "") + `</div></div>`;
+      // одна кнопка: +90° вокруг своей оси (4 нажатия — полный круг); лицевая сторона и ящики поворачиваются вместе
+      h += (lk ? "" : `<div class="map-btns"><button type="button" class="util" data-act="rot" title="Повернуть на 90° вокруг своей оси (R)">↻ Повернуть на 90°</button></div>`) + `</div>`;
     }
     if (tab === "gaps") {
       const ar = { l: "←", r: "→", u: "↑", d: "↓" };
@@ -647,12 +652,12 @@ function mapRenderSide(L) {
     }
     if (rack) {
       if (tab === "shelves") {
-        h += `<div class="map-tabbody"><div class="map-shelf-n"><label class="map-f"><span>Количество</span><input type="number" data-k="shelfN" value="${o.shelves.length}" min="1" max="20" step="1"></label><button type="button" class="util" data-act="even">Равномерно</button></div>`;
+        h += `<div class="map-tabbody"><div class="map-shelf-n"><label class="map-f"><span>Количество</span><input type="number" data-k="shelfN" value="${o.shelves.length}" min="1" max="20" step="1"></label></div>`;
         h += `<div class="map-shelves">${o.shelves.map((z, i) => ({ z, i })).reverse().map(({ z, i }) =>
           `<label class="map-f mm"><span>Полка ${i + 1}</span><input type="number" data-k="shelf" data-i="${i}" value="${z}" step="10"></label>`).join("")}</div></div>`;
       }
       if (o.h > L.cage.h) h += `<div class="map-hint map-warn">Выше сетки</div>`;
-      h += mapRackBoxesHtml(L, o);
+      if (!tab) h += mapRackBoxesHtml(L, o);
     }
     if (mapClashes(L).has(o.id)) h += `<div class="map-hint map-warn">Пересекается</div>`;
     h += `<div class="map-btns">${lk ? "" : `<button type="button" class="util" data-act="dup">Копировать</button><button type="button" class="util map-del" data-act="del">Удалить</button>`}</div>`;
@@ -683,6 +688,7 @@ function mapApplyField(el) {
   if (/^(type|box|item)\./.test(k)) { mapApplyBoxField(el); return; }
   mapEdit(() => {
     if (!hit) {
+      if (mapLocked("hall", L)) return;
       const C = L.cage;
       if (k === "door.side") { C.door.side = el.value === "e" ? "e" : "s"; return; }
       const v = mapNum(el.value, null); if (v === null) return;
@@ -1532,11 +1538,9 @@ function mapEnsure3d() {
     if (a === "delitem") { const sb = mapSelBox(); if (sb) mapEdit(() => { sb.items.splice(+b.dataset.i, 1); }); }
     if (a === "rot") mapRotate();
     if (a === "tilt") mapBoxRotate("tilt");
-    if (a === "flip") { const hit = mapFind(mapSel); if (hit && hit.kind === "rack") mapEdit(() => mapRackFlip(mapLayout(), hit.o)); }
     if (a === "dup") mapDuplicate();
     if (a === "del") mapDelete();
     if (a === "desel") { mapSel = null; mapRender(); }
-    if (a === "even") { const hit = mapFind(mapSel); if (hit) mapEdit(() => { hit.o.shelves = mapEvenShelves(hit.o.h, hit.o.shelves.length); }); }
   });
   document.addEventListener("keydown", (e) => {
     if (currentTab !== "map" || !canMap()) return;

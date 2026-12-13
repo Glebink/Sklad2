@@ -166,6 +166,8 @@ async function addBox(p, t) {
     await p.click(`#mapSide [data-rackcolor="${t}"]`); await tick(p);
     if (opened) { await p.click('#mapSide [data-rtab="dims"]'); await tick(p); }
   }
+  // добавление видно, только когда настройки стеллажа закрыты
+  if (await p.evaluate(() => mapTab != null)) { await p.evaluate(() => { mapTab = null; mapRender(); }); await tick(p); }
   const sel = `#mapSide [data-addbox="${t}"]`;
   if (!(await p.$(sel))) { await p.click(`#mapSide [data-add="${t === "carton" ? "carton" : "bin"}"]`); await tick(p); }
   await p.click(sel);
@@ -1071,6 +1073,8 @@ const tests = {
     // дверь справа: на плане проём и дуга
     eq(await p.isVisible('#mapSide [data-k="door.side"]'), false, "размеры скрыты под кнопкой");
     await p.click('#mapSide .map-fold[data-fold=dims] > summary');
+    eq(await p.$$eval('#mapSide [data-k="sec.a"], #mapSide [data-k="hall.w"], #mapSide [data-k="door.side"]', (a) => a.map((x) => x.disabled)), [true, true, true], "сетка и помещение закреплены по умолчанию");
+    await p.click('#mapSide [data-lock="hall"] + i'); await tick(p);
     await p.selectOption('#mapSide [data-k="door.side"]', "e"); await tick(p);
     eq(await p.isVisible('#mapSide [data-k="sec.o"]'), true, "после правки блок размеров остаётся раскрытым");
     eq((await L()).cage.door.side, "e", "дверь справа");
@@ -1188,7 +1192,7 @@ const tests = {
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
     await p.click("#mapAddRackBtn"); await tick(p);
     await p.evaluate(() => { mapSel = null; mapRender(); });
-    eq(await p.$$eval('#mapSide [data-lock]', (a) => a.map((x) => [x.dataset.lock, x.checked])), [["rack", false], ["pallet", false]], "два переключателя, выключены");
+    eq(await p.$$eval('#mapSide [data-lock]:not([data-lock=hall])', (a) => a.map((x) => [x.dataset.lock, x.checked])), [["rack", false], ["pallet", false]], "два переключателя, выключены");
     await p.click('#mapSide .map-sw:has([data-lock="rack"])'); await p.click('#mapSide .map-sw:has([data-lock="pallet"])'); await tick(p);
     eq(await p.evaluate(() => mapLayout().lock), { rack: true, pallet: true }, "закреплено в расстановке");
     const snap = () => p.evaluate(() => JSON.stringify(mapLayout().racks.concat(mapLayout().pallets).map((o) => [o.x, o.y, o.w, o.d, o.rot || 0])));
@@ -1342,6 +1346,10 @@ const tests = {
     await p.click('#mapSide [data-rtab="dims"]'); await tick(p);
     await p.click('#mapSide [data-rackcolor="red"]'); await tick(p);
     eq(await p.evaluate(() => mapLayout().racks[0].bin), "red", "правило стеллажа — красный");
+    eq(await p.$$eval("#mapSide [data-add], #mapSide [data-shelfsel]", (a) => a.length), 0, "открыты настройки — добавления нет");
+    await p.click('#mapSide [data-rtab="shelves"]'); await tick(p);
+    eq(await p.$$eval("#mapSide [data-add], #mapSide [data-act=even]", (a) => a.length), 0, "в «Полках» — нет «Равномерно» и добавления");
+    await p.click('#mapSide [data-rtab="shelves"]'); await tick(p);
     await p.click('#mapSide [data-addbox="red"]'); await tick(p);
     const b1 = await p.evaluate(() => { const b = mapSelBox(); return [b.t, b.shelf]; });
     eq(b1, ["red", 1], "ящик — цвета стеллажа, на выбранную полку");
@@ -1523,8 +1531,15 @@ const tests = {
     await addBox(p, "green"); await tick(p);
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
     await p.click('#mapSide [data-rtab="dims"]'); await tick(p);
-    await p.click('#mapSide [data-act="flip"]'); await tick(p);
-    eq(await p.evaluate(() => [mapLayout().racks[0].rot, mapLayout().racks[0].x, mapLayout().racks[0].y, mapLayout().boxes[0].x]), [180, 1000, 2000, 920 - 310], "развернулся на месте");
+    // одна кнопка «Повернуть на 90°»: вокруг своей оси, ящики — вместе со стеллажом; 4 нажатия — полный круг
+    eq(await p.$$eval('#mapSide [data-act="flip"]', (a) => a.length), 0, "отдельной кнопки «Лицом в другую сторону» нет");
+    const at = () => p.evaluate(() => { const r = mapLayout().racks[0]; return [r.rot, r.x, r.y, mapLayout().boxes[0].x]; });
+    await p.click('#mapSide [data-act="rot"]'); await tick(p);
+    eq(await at(), [90, 1250, 1750, 0], "90° — вокруг центра, ящик на своём месте стеллажа");
+    await p.click('#mapSide [data-act="rot"]'); await tick(p);
+    eq(await at(), [180, 1000, 2000, 0], "180° — лицом в другую сторону, на том же месте");
+    await p.click('#mapSide [data-act="rot"]'); await tick(p); await p.click('#mapSide [data-act="rot"]'); await tick(p);
+    eq(await at(), [0, 1000, 2000, 0], "4 нажатия — полный круг");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
@@ -1817,12 +1832,16 @@ const tests = {
   const srv = await startStatic(); base = srv.url;
   browser = await chromium.launch();
   let failed = 0;
-  for (const [name, fn] of Object.entries(tests)) {
-    if (only && !name.includes(only)) continue;
-    const t0 = Date.now();
-    try { await fn(); console.log("✓ " + name + (process.env.TIME ? `  (${((Date.now() - t0) / 1000).toFixed(1)} с)` : "")); }
-    catch (e) { failed++; console.log("✗ " + name + "\n    " + String(e.message).split("\n")[0] + (process.env.DBG ? "\n" + e.stack : "")); }
-  }
+  // тесты независимы (у каждого свой поддельный сервер и свой контекст браузера) — гоняем по нескольку сразу
+  const queue = Object.entries(tests).filter(([name]) => !only || name.includes(only));
+  const jobs = Math.max(1, +process.env.JOBS || 3);
+  await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => {
+    for (let q; (q = queue.shift());) {
+      const [name, fn] = q, t0 = Date.now();
+      try { await fn(); console.log("✓ " + name + (process.env.TIME ? `  (${((Date.now() - t0) / 1000).toFixed(1)} с)` : "")); }
+      catch (e) { failed++; console.log("✗ " + name + "\n    " + String(e.message).split("\n")[0] + (process.env.DBG ? "\n" + e.stack : "")); }
+    }
+  }));
   await browser.close(); srv.close();
   console.log(failed ? `\nНе прошло: ${failed}` : "\nВсе тесты прошли");
   process.exit(failed ? 1 : 0);
