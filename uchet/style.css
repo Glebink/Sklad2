@@ -2215,3 +2215,33 @@ html body { overflow-x: clip; }
 #viewMap .map-layers button { min-width: 30px; height: 28px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--fg); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 #viewMap .map-layers button:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
 #viewMap .map-layers button.on { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+/* карточка ящика: компактно — размер в заголовке, цвет точками, «Добавить» выпадает */
+#viewMap .map-title-sub { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+#viewMap .map-boxbar { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; flex-wrap: wrap; }
+#viewMap .map-boxbar .map-cdots { margin-right: auto; }
+#viewMap .map-cdots { display: inline-flex; gap: 4px; align-items: center; }
+#viewMap .map-cdot { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+#viewMap .map-cdot i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+#viewMap .map-cdot.on { box-shadow: 0 0 0 2px var(--fg) inset; }
+#viewMap .map-cdot:hover:not(.on) { background: var(--m-fill); }
+#viewMap .map-h-row { display: flex; align-items: center; justify-content: space-between; }
+#viewMap .map-h-row .map-cdot { width: 24px; height: 24px; }
+#viewMap .map-h-row .map-cdot i { width: 12px; height: 12px; }
+#viewMap .map-ico { height: 30px; padding: 0 10px; }
+#viewMap .map-link { border: 0; background: none; padding: 4px 0; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; }
+#viewMap .map-label input { width: 170px; }
+#viewMap .map-menu { position: relative; }
+#viewMap .map-menu > summary { list-style: none; cursor: pointer; }
+#viewMap .map-menu > summary::-webkit-details-marker { display: none; }
+#viewMap .map-menu > summary::after { content: " ▾"; font-size: 11px; }
+#viewMap .map-menu-list { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5; min-width: 190px; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: 0 8px 28px rgba(0,0,0,.18), 0 0 0 1px var(--m-sep); display: flex; flex-direction: column; }
+#viewMap .map-menu-list button { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+#viewMap .map-menu-list button:hover { background: var(--m-fill); }
+#viewMap .map-menu-list i { width: 10px; height: 10px; border-radius: 50%; }
+#viewMap .map-menu-list hr { border: 0; border-top: 1px solid var(--m-sep); margin: 4px 2px; }
+#viewMap .map-f-dots .map-cdots { margin-left: auto; }
+#viewMap .map-title-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#viewMap .map-boxbar .map-dims { margin-right: auto; font-size: 13px; }
+#viewMap .map-boxbar .map-cdots { margin-right: 4px; }
+#viewMap .map-menu > summary.util { font-size: 13px; font-weight: 500; height: 34px; display: inline-flex; align-items: center; user-select: none; }

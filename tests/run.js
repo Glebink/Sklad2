@@ -157,6 +157,15 @@ const sync = (p) => p.evaluate(() => syncNow("safe"));
 const tick = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 // карта: поставить ящик/коробку — кнопка видна сразу (панель ящика) или под «+ Ящик» / «+ Коробка» у стеллажа
 async function addBox(p, t) {
+  // выбран ящик — назад к его стеллажу (полка та же)
+  await p.evaluate(() => { const b = mapSelBox(); if (b) { const q = mapBoxPos(mapLayout(), b); mapSel = q.rack; mapShelfSel = q.shelf; mapRender(); } });
+  // цвет ящика — правило стеллажа
+  if (t !== "carton" && !(await p.evaluate((t) => mapRackBin(mapFrontRack(mapLayout())) === t, t))) {
+    const opened = !(await p.$(`#mapSide [data-rackcolor="${t}"]`));
+    if (opened) { await p.click('#mapSide [data-rtab="dims"]'); await tick(p); }
+    await p.click(`#mapSide [data-rackcolor="${t}"]`); await tick(p);
+    if (opened) { await p.click('#mapSide [data-rtab="dims"]'); await tick(p); }
+  }
   const sel = `#mapSide [data-addbox="${t}"]`;
   if (!(await p.$(sel))) { await p.click(`#mapSide [data-add="${t === "carton" ? "carton" : "bin"}"]`); await tick(p); }
   await p.click(sel);
@@ -1321,6 +1330,40 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: карточка ящика — «Добавить», цвет — правило стеллажа"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await tick(p);
+    await p.click("#mapAddRackBtn"); await tick(p);
+    await p.evaluate(() => { const r = mapLayout().racks[0]; Object.assign(r, { w: 1840, d: 500 }); mapShelfSel = 1; mapRender(); });
+    // стеллаж: цвет ящиков — в «Размерах», по умолчанию зелёный; «+ Ящик» — без выбора цвета
+    eq(await p.$$eval("#mapSide [data-rackcolor]", (a) => a.length), 0, "цвет стеллажа не мешает — спрятан в «Размерах»");
+    await p.click('#mapSide [data-add="bin"]'); await tick(p);
+    eq(await p.$$eval("#mapSide [data-addbox]", (a) => a.map((b) => b.dataset.addbox)), ["green"], "одна кнопка «Поставить», зелёный");
+    await p.click('#mapSide [data-rtab="dims"]'); await tick(p);
+    await p.click('#mapSide [data-rackcolor="red"]'); await tick(p);
+    eq(await p.evaluate(() => mapLayout().racks[0].bin), "red", "правило стеллажа — красный");
+    await p.click('#mapSide [data-addbox="red"]'); await tick(p);
+    const b1 = await p.evaluate(() => { const b = mapSelBox(); return [b.t, b.shelf]; });
+    eq(b1, ["red", 1], "ящик — цвета стеллажа, на выбранную полку");
+    // карточка ящика: нет кнопок цветов для добавления; «Добавить» → Ящик / Коробка
+    eq(await p.$$eval("#mapSide .map-addbox", (a) => a.length), 0, "в карточке ящика нет цветных кнопок добавления");
+    eq(await p.isVisible('#mapSide [data-act="addbin"]'), false, "меню свёрнуто");
+    await p.click('#mapSide .map-menu > summary'); await p.click('#mapSide [data-act="addbin"]'); await tick(p);
+    eq(await p.evaluate(() => { const b = mapSelBox(); return [b.t, b.shelf, mapLayout().boxes.length]; }), ["red", 1, 2], "«Добавить → Ящик» — цвета стеллажа, та же полка");
+    // цвет конкретного ящика — точками в карточке
+    await p.click('#mapSide [data-boxcolor="blue"]'); await tick(p);
+    eq(await p.evaluate(() => mapSelBox().t), "blue", "цвет ящика меняется в карточке");
+    await p.click('#mapSide .map-menu > summary'); await p.click('#mapSide [data-act="addcarton"]'); await tick(p);
+    eq(await p.evaluate(() => mapSelBox().t), "carton", "«Добавить → Коробка»");
+    eq(await p.$$eval("#mapSide [data-boxcolor]", (a) => a.length), 0, "у коробки цвета нет");
+    // одна деталь — без пустой строки; «+ Деталь» — добавляет строку
+    await p.evaluate(() => mapEdit(() => { mapSelBox().items = [{ code: "1", name: "A", qty: 1 }]; }));
+    eq(await p.$$eval('#mapSide [data-k="item.part"]', (a) => a.length), 1, "лишней пустой строки нет");
+    await p.click('#mapSide [data-act="moreitem"]'); await tick(p);
+    eq(await p.$$eval('#mapSide [data-k="item.part"]', (a) => a.length), 2, "«+ Деталь» — ещё строка");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: ящик в 3D с нижней полки не улетает на полки соседних стеллажей"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
@@ -1407,9 +1450,9 @@ const tests = {
     eq(await p.evaluate(() => mapSel), null, "× закрыл");
     // «+ Сверху» и «Ещё такой» — копия с той же деталью, количеством и названием
     await p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id); b.items = [{ code: "524TZ80-01-0", name: "Колодка", qty: 20 }]; b.label = "Колодки"; mapSel = id; mapRender(); }, b1);
-    await p.click('#mapSide [data-act="stack"]'); await tick(p);
+    await p.click('#mapSide .map-menu > summary'); await p.click('#mapSide [data-act="stack"]'); await tick(p);
     eq(await p.evaluate(() => { const b = mapSelBox(); return [b.on, b.items, b.label]; }), [b1, [{ code: "524TZ80-01-0", name: "Колодка", qty: 20 }], "Колодки"], "+ Сверху — такой же");
-    await p.click('#mapSide [data-act="dup"]'); await tick(p);
+    await p.click('#mapSide .map-menu > summary'); await p.click('#mapSide [data-act="dup"]'); await tick(p);
     eq(await p.evaluate(() => { const b = mapSelBox(); return [b.items[0].qty, b.label]; }), [20, "Колодки"], "Ещё такой — такой же");
     await p.evaluate((id) => { mapLayout().boxes = mapLayout().boxes.slice(0, 2); mapSel = id; mapRender(); }, b2);   // копии убираем
     // серединой над соседом — встаёт на него сверху
