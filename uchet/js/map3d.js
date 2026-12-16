@@ -129,6 +129,7 @@ function tagTexture(text, aspect) {
 const SEL_COLOR = 0xFFC400;
 function selFrame(w, h, d, t, fill) {
   const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: SEL_COLOR, depthTest: false, transparent: true, opacity: 0.95 });
+  g.userData.selFrame = true;
   const bar = (bw, bh, bd, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m); b.position.set(x, y, z); b.renderOrder = 8; g.add(b); };
   const X = w / 2, Y = h / 2, Z = d / 2;
   [-1, 1].forEach((a) => [-1, 1].forEach((c) => {
@@ -427,10 +428,10 @@ export function create(el, opts) {
         const h = shelfHit(e, g, si); if (onDeck(h, R, 0) && (!best || h.dist < best.dist)) best = h; }); });
     return best;
   };
-  const fadeMats = (o) => o.traverse((q) => { if (q.material) { q.material = q.material.clone(); q.material.transparent = true; q.material.opacity = Math.min(q.material.opacity, 0.8); q.material.depthWrite = false; } });
+  const fadeMats = (o) => o.traverse((q) => { if (q.material) { q.material = q.material.clone(); q.material.transparent = true; q.material.opacity = Math.min(q.material.opacity, 0.45); q.material.depthWrite = false; } });
   const dropGhost = () => {
     if (!drag) return;
-    [drag.ghost, drag.frame].forEach((o) => { if (o) { if (o.parent) o.parent.remove(o); o.traverse((q) => { if (q.material) q.material.dispose(); }); } });
+    [drag.ghost, drag.frame].forEach((o) => { if (o) { if (o.parent) o.parent.remove(o); o.traverse((q) => { if (q.material) q.material.dispose(); if (q.geometry && q.geometry.userData && !q.geometry.userData.keep && o === drag.frame) q.geometry.dispose(); }); } });
     drag.ghost = drag.frame = null;
   };
   const boxStart = () => {   // копия цепочки (ящик и всё, что на нём) — в координатах полки
@@ -439,11 +440,14 @@ export function create(el, opts) {
     boxMeshes.filter((m) => drag.ex.has(m.userData.id)).forEach((m) => {
       const c = m.clone(true); c.position.sub(root.position); c.position.y += y0; ghost.add(c); m.visible = false;
     });
+    const sf = []; ghost.traverse((q) => { if (q.userData.selFrame) sf.push(q); }); sf.forEach((q) => q.parent.remove(q));   // у копии — без рамки выделения
     fadeMats(ghost);
     const hgt = new THREE.Box3().setFromObject(ghost).max.y;
-    const fr = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(drag.at.w * S, hgt, drag.at.d * S)),
-      new THREE.LineBasicMaterial({ color: 0xFFC400, depthTest: false, transparent: true }));
-    fr.renderOrder = 10; fr.userData.h = hgt;
+    // «призрак» места: толстая рамка с полупрозрачной заливкой (видна сквозь всё) и пятно на полке
+    const W = drag.at.w * S, Dd = drag.at.d * S, fr = selFrame(W + 0.006, hgt + 0.006, Dd + 0.006, 0.012, true);
+    const spot = new THREE.Mesh(new THREE.PlaneGeometry(W, Dd), new THREE.MeshBasicMaterial({ color: 0xFFC400, transparent: true, opacity: 0.5, depthTest: false, side: THREE.DoubleSide }));
+    spot.rotation.x = -Math.PI / 2; spot.position.y = -hgt / 2 + 0.004; spot.renderOrder = 9; fr.add(spot);
+    fr.userData.h = hgt;
     drag.ghost = ghost; drag.frame = fr; return true;
   };
   const putIn = (o, rackId, x, y, z, D) => {   // поставить копию/рамку в стеллаж rackId: x, y — угол (мм), z — высота низа
@@ -489,6 +493,7 @@ export function create(el, opts) {
       putIn(drag.ghost, h.rack, x, y, z0 + (res && res.on ? res.base : 0), D);
       if (res) { drag.frame.visible = true; putIn(drag.frame, res.rack, res.x, res.y, rackGroup(res.rack).userData.rack.shelves[res.shelf] + res.base, D); }
       else drag.frame.visible = false;
+      render();   // сцена рисуется по требованию — без этого копия и рамка не видны, пока тащим
       return;
     }
     const f = floorAt(e); if (f) opts.drag.move(drag.id, f.x - drag.dx, f.y - drag.dy);
@@ -499,6 +504,7 @@ export function create(el, opts) {
     dropGhost(); drag = null; controls.enabled = true;
     if (t) opts.drag.boxDrop(id, t);
     opts.drag.end(id);
+    render();
   };
   el.addEventListener("pointerup", dragEnd);
   el.addEventListener("pointercancel", dragEnd);
