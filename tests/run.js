@@ -1376,27 +1376,37 @@ const tests = {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
     for (let i = 0; i < 2; i++) { await p.click("#mapAddRackBtn"); await tick(p); }
-    // А — у стены; Б — перед левой половиной А, ближе к камере (его полки закрывают нижнюю полку А)
+    // А и Б — рядом у стены
     const [ra, rb] = await p.evaluate(() => { const [a, b] = mapLayout().racks;
-      Object.assign(a, { x: 0, y: 0, w: 1840, d: 500 }); Object.assign(b, { x: 0, y: 1300, w: 1000, d: 500 });
+      Object.assign(a, { x: 0, y: 0, w: 1840, d: 500 }); Object.assign(b, { x: 2000, y: 0, w: 1000, d: 500 });
       mapSel = a.id; mapShelfSel = 0; mapRender(); return [a.id, b.id]; });
     await addBox(p, "carton"); await tick(p);
     const id = await p.evaluate(() => { const b = mapLayout().boxes[0]; b.size = { w: 440, d: 370, h: 415 }; mapSel = null; mapSetPane(false); mapRender(); return b.id; });
     await tick(p);
     const at = () => p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id), q = mapBoxPos(mapLayout(), b); return [q.rack, q.shelf, q.x]; }, id);
-    const go = async (pts) => {
-      const st = await p.evaluate((id) => map3d.screenOfBox(id, 0.3), id);
-      await p.mouse.move(st.x, st.y); await p.mouse.down();
-      for (const q of pts) { const sc = await p.evaluate((q) => map3d.screenOfFront(q[0], q[1], q[2]), q); await p.mouse.move(sc.x, sc.y, { steps: 10 }); }
-      await p.mouse.up(); await tick(p);
-    };
     // вдоль нижней полки — остаётся на ней (скользит по полке за курсором)
-    const along = async (pts) => {
-      const st = await p.evaluate((id) => map3d.screenOfBox(id, 0.3), id);
-      await p.mouse.move(st.x, st.y); await p.mouse.down();
-      for (const q of pts) { const sc = await p.evaluate((q) => map3d.screenOfShelf(q[0], 0, q[1], q[2]), q); await p.mouse.move(sc.x, sc.y, { steps: 10 }); }
+    const along = async (pts) => {   // середина коробки идёт за курсором по нижней полке
+      const g = await grabAt();
+      await p.mouse.move(g.st.x, g.st.y); await p.mouse.down();
+      for (const q of pts) { const sc = await aim(g, q[0], 0, q[1], q[2]); await p.mouse.move(sc.x, sc.y, { steps: 10 }); }
       await p.mouse.up(); await tick(p);
     };
+    // взять коробку за переднюю грань; цель — где должна оказаться середина коробки (с поправкой на точку, за которую взяли)
+    const grabAt = () => p.evaluate((id) => { const L = mapLayout(), b = L.boxes.find((x) => x.id === id), q = mapBoxPos(L, b), D = mapBoxDims(b);
+      const st = map3d.screenOfBox(id, 0.3), h = map3d.shelfAt(st.x, st.y, q.rack, q.shelf);
+      return { st, dx: h.x - (q.x + D.w / 2), dy: h.depth - (q.y + D.d / 2) }; }, id);
+    const aim = (g, r, sh, X, Y) => p.evaluate((a) => map3d.screenOfShelf(a[0], a[1], a[2], a[3]), [r, sh, X + g.dx, Y + g.dy]);
+    // просто нажать (даже с дрожанием мыши в 3 px) — коробка остаётся на месте
+    const pos0 = await at(), g0 = await grabAt();
+    await p.mouse.move(g0.st.x, g0.st.y); await p.mouse.down(); await p.mouse.move(g0.st.x + 3, g0.st.y + 2); await p.mouse.up(); await tick(p);
+    eq(await at(), pos0, "нажатие без переноса — коробка не прыгает");
+    // пока тащим — данные не меняются (едет копия), решается при отпускании
+    const s1 = await aim(g0, ra, 0, 1300, 200);
+    await p.mouse.move(g0.st.x, g0.st.y); await p.mouse.down(); await p.mouse.move(s1.x, s1.y, { steps: 10 });
+    eq(await at(), pos0, "во время переноса данные не меняются");
+    await p.mouse.up(); await tick(p);
+    assert((await at())[2] > 600, "после отпускания — на новом месте: " + (await at())[2]);
+    await p.keyboard.press("Control+z"); await tick(p);
     await along([[ra, 1000, 200], [ra, 1300, 200]]);
     const a1 = await at(); eq(a1[1], 0, "по нижней полке А"); assert(a1[2] > 600, "уехал вправо: " + a1[2]);
     // глубже: стеллаж 500, коробка 370 — от края до 130 мм вглубь; полка не меняется
@@ -1406,16 +1416,19 @@ const tests = {
     eq([...(await at()).slice(0, 2), await dep()], [ra, 0, 130], "задвинул вглубь до упора, на той же полке");
     await along([[ra, X, 200], [ra, X, -100]]);
     eq([(await at())[1], await dep()], [0, 0], "и обратно к краю");
-    // вверх на третью полку и обратно вниз
-    await go([[ra, 1300, 1150]]);
+    // вверх на третью полку (курсор — на её полке) и обратно вниз
+    const go = async (pts) => {
+      const g = await grabAt();
+      await p.mouse.move(g.st.x, g.st.y); await p.mouse.down();
+      for (const q of pts) { const sc = await aim(g, q[0], q[1], q[2], q[3]); await p.mouse.move(sc.x, sc.y, { steps: 10 }); }
+      await p.mouse.up(); await tick(p);
+    };
+    await go([[ra, 2, 1300, 150]]);
     const up = await at(); eq([up[0], up[1]], [ra, 2], "на третью полку А");
-    // обратно вниз, по пути — за стеллажом Б (его полки ближе к камере), и вправо
-    await go([[ra, 600, 300], [ra, 1500, 300]]);
+    await go([[ra, 0, 1500, 150]]);
     const dn = await at(); eq([dn[0], dn[1]], [ra, 0], "обратно на нижнюю полку А");
-    // на другой стеллаж — через его полку
-    const sc = await p.evaluate((r) => map3d.screenOfShelf(r, 4, 500, 250), rb);
-    const st = await p.evaluate((id) => map3d.screenOfBox(id, 0.3), id);
-    await p.mouse.move(st.x, st.y); await p.mouse.down(); await p.mouse.move(sc.x, sc.y, { steps: 25 }); await p.mouse.up(); await tick(p);
+    // на другой стеллаж — на его полку
+    await go([[rb, 4, 500, 250]]);
     eq((await at())[0], rb, "перешёл на стеллаж Б");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },

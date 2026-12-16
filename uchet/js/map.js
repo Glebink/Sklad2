@@ -785,46 +785,38 @@ function mapDragTo(hit, rx, ry) {
 // t.depth — курсор на своей полке (мм от лицевого края): ящик скользит по ней вширь и вглубь, полка не меняется.
 // Как на виде «Спереди»: полка — по высоте; над верхней половиной соседа — встаёт на его стопку,
 // иначе — на полку вплотную к соседям. Возвращает стеллаж, где ящик теперь стоит.
-function mapBoxDragTo(id, t) {
-  const L = mapLayout(), b = mapBoxById(L, id); if (!b || !mapDrag || !mapDrag.box) return null;
-  const r = L.racks.find((x) => x.id === t.rack); if (!r || !r.shelves.length) return null;
-  const pos = mapBoxPos(L, b), was = JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]);
-  const flat = t.depth != null && pos.rack === r.id;
-  if (mapLayer != null && mapLayer >= r.shelves.length) return pos.rack;   // у стеллажа нет этого слоя
-  const sh = mapLayer != null ? mapLayer : flat ? pos.shelf : mapFrontShelfAt(r, t.z), z0 = r.shelves[sh], chain = mapBoxChain(L, b), D = mapBoxDims(b);
-  const under = mapBoxesOn(L, r.id, sh).filter((o) => !o.on && !chain.includes(o) && t.x >= o.x && t.x <= o.x + mapBoxDims(o).w)
-    .sort((a, c) => a.y - c.y)[0];
-  let done = false;
-  if (under && !flat) {
-    const top = mapBoxTop(L, under);
-    if (chain.includes(top)) return pos.rack;                       // уже стоит на этой стопке
-    if (t.z > z0 + mapBoxBase(L, top) + mapBoxDims(top).h / 2) {
-      Object.assign(b, { on: top.id, rack: r.id, shelf: sh, x: under.x, y: under.y }); done = true;
-    }
+// Куда встанет ящик (с тем, что на нём), если отпустить в точке t = { rack, shelf, x, y } (угол, мм).
+// Серединой над другим ящиком — на его стопку (если хватает высоты); иначе — ближайшее к курсору свободное место
+// на полке, вплотную к соседям, не за стойки и не за заднюю кромку. Ничего не меняет.
+function mapBoxResolve(L, b, t) {
+  const r = L.racks.find((x) => x.id === t.rack); if (!r || !(t.shelf >= 0 && t.shelf < r.shelves.length)) return null;
+  const sh = t.shelf, chain = mapBoxChain(L, b), D = mapBoxDims(b);
+  const chainH = Math.max(...chain.map((o) => mapBoxBase(L, o) + mapBoxDims(o).h)) - mapBoxBase(L, b);
+  const cx = t.x + D.w / 2, cy = t.y + D.d / 2;
+  const under = mapBoxesOn(L, r.id, sh).find((o) => { if (o.on || chain.includes(o)) return false; const O = mapBoxDims(o);
+    return cx >= o.x && cx <= o.x + O.w && cy >= o.y && cy <= o.y + O.d; });
+  if (under) {
+    const top = mapBoxTop(L, under), base = mapBoxBase(L, top) + mapBoxDims(top).h;
+    if (!chain.includes(top) && base + chainH <= mapShelfGap(L, r, sh)) return { rack: r.id, shelf: sh, x: under.x, y: under.y, on: top.id, base };
   }
-  if (!done) {
-    const minY = mapMinY(r, D), maxY = Math.max(minY, r.d - D.d);
-    let wantX = Math.round((t.x - D.w / 2) / 10) * 10;
-    let y = mapClamp(pos.rack === r.id ? pos.y : 0, minY, maxY);
-    let x = null;
-    if (flat) {   // вглубь: куда показывает курсор (с той точкой ящика, за которую взяли); не влезает — по ширине на прежней глубине
-      const g = mapDrag.grab && mapDrag.grab.rack === r.id && mapDrag.grab.shelf === sh ? mapDrag.grab
-        : (mapDrag.grab = { rack: r.id, shelf: sh, dx: t.x - (pos.x + D.w / 2), dy: t.depth - (pos.y + D.d / 2) });
-      wantX = Math.round((t.x - g.dx - D.w / 2) / 10) * 10;
-      const y2 = mapClamp(Math.round((t.depth - g.dy - D.d / 2) / 10) * 10, minY, maxY);
-      x = mapBoxFreeX(L, b, r, sh, y2, wantX);
-      if (x !== null) y = y2;
-    }
-    if (x === null) x = mapBoxFreeX(L, b, r, sh, y, wantX);   // вплотную к соседям, не внутрь
-    if (x !== null) Object.assign(b, { on: null, rack: r.id, shelf: sh, x, y });
-    else if (under && !flat) Object.assign(b, { on: mapBoxTop(L, under).id, rack: r.id, shelf: sh, x: under.x, y: under.y });   // полка занята — на стопку
-    else return pos.rack;
+  const minY = mapMinY(r, D), maxY = Math.max(minY, r.d - D.d), maxX = Math.max(0, mapInnerW(r) - D.w);
+  const x0 = mapClamp(Math.round(t.x / 10) * 10, 0, maxX), y0 = mapClamp(Math.round(t.y / 10) * 10, minY, maxY);
+  let best = null;
+  for (let dy = 0; dy < 5000; dy += 10) {
+    const ys = (dy ? [y0 - dy, y0 + dy] : [y0]).filter((y) => y >= minY && y <= maxY);
+    if (!ys.length || (best && dy > best.c)) break;
+    ys.forEach((y) => { const x = mapBoxFreeX(L, b, r, sh, y, x0); if (x === null) return;
+      const c = Math.abs(x - x0) + Math.abs(y - y0); if (!best || c < best.c) best = { x, y, c }; });
   }
-  if (JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]) === was) return b.rack;
-  mapDrag.moved = true; mapShelfSel = mapBoxPos(L, b).shelf;
-  if (mapFrontView) mapRenderFront(L);
-  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L), mapLayer);
-  return mapBoxPos(L, b).rack;
+  return best ? { rack: r.id, shelf: sh, x: best.x, y: best.y, on: null, base: 0 } : null;
+}
+function mapBoxDrop(id, t) {
+  const L = mapLayout(), b = mapBoxById(L, id); if (!b || !mapDrag || !mapDrag.box) return;
+  const res = mapBoxResolve(L, b, t); if (!res) return;
+  const was = JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]);
+  Object.assign(b, { rack: res.rack, shelf: res.shelf, x: res.x, y: res.y, on: res.on });
+  if (JSON.stringify([b.rack, b.shelf, b.x, b.y, b.on || null]) !== was) mapDrag.moved = true;
+  mapShelfSel = res.shelf;
 }
 function mapPlanUp() {
   if (!mapDrag) return;
@@ -1442,8 +1434,10 @@ function mapEnsure3d() {
           return { x: hit.o.x, y: hit.o.y };
         },
         move: (id, x, y) => { const hit = mapFind(id); if (hit && mapDrag) mapDragTo(hit, x, y); },
-        boxTo: (id, t) => mapBoxDragTo(id, t),
-        boxAt: (id) => { const L = mapLayout(), b = mapBoxById(L, id); if (!b) return null; const p = mapBoxPos(L, b), r = L.racks.find((x) => x.id === p.rack); return r ? { rack: r.id, z: r.shelves[p.shelf] + p.base } : null; },
+        boxResolve: (id, t) => { const L = mapLayout(), b = mapBoxById(L, id); return b ? mapBoxResolve(L, b, t) : null; },
+        boxDrop: (id, t) => mapBoxDrop(id, t),
+        boxAt: (id) => { const L = mapLayout(), b = mapBoxById(L, id); if (!b) return null; const p = mapBoxPos(L, b), r = L.racks.find((x) => x.id === p.rack), D = mapBoxDims(b);
+          return r ? { rack: r.id, shelf: p.shelf, z: r.shelves[p.shelf] + p.base, x: p.x, y: p.y, w: D.w, d: D.d } : null; },
         end: () => mapPlanUp()
       }
     });

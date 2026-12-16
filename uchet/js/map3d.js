@@ -179,7 +179,7 @@ export function create(el, opts) {
   scene.add(sun);
   let world = new THREE.Group();
   scene.add(world);
-  let pickables = [], decks = [], boxMeshes = [], lastKey = "", framed = false, stat = null, lastStat = "";
+  let pickables = [], decks = [], boxMeshes = [], lastKey = "", framed = false, stat = null, lastStat = "", lastLayer = null;
 
   const render = () => renderer.render(scene, camera);
   controls.addEventListener("change", render);
@@ -201,6 +201,7 @@ export function create(el, opts) {
 
   function build(L, sel, boxes, dims, layer) {
     const only = layer == null ? null : layer;   // слой: видна только эта полка на всех стеллажах
+    lastLayer = only;
     disposeAll(world); scene.remove(world);
     world = new THREE.Group(); scene.add(world); pickables = []; decks = []; boxMeshes = [];
     const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
@@ -361,7 +362,7 @@ export function create(el, opts) {
       const foot = (r.rot || 0) % 180 !== 0 ? [r.d, r.w] : [r.w, r.d];
       g.position.set((r.x + foot[0] / 2) * S, 0, (r.y + foot[1] / 2) * S);
       g.rotation.y = -(r.rot || 0) * Math.PI / 180;
-      g.userData.id = r.id; g.userData.rack = { w: r.w, d: r.d, h: r.h };
+      g.userData.id = r.id; g.userData.rack = { w: r.w, d: r.d, h: r.h, shelves: r.shelves.slice() };
       world.add(g); pickables.push(g);
     });
     // паллеты: брусок высотой 144 мм
@@ -405,50 +406,51 @@ export function create(el, opts) {
   const rayAt = (e) => { const r = renderer.domElement.getBoundingClientRect();
     ray3.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera); return ray3; };
   const floorAt = (e) => rayAt(e).ray.intersectPlane(floor, tmp) ? { x: tmp.x / S, y: tmp.z / S } : null;
-  // Куда показывает мышь при переносе ящика: { rack, x, z } в мм — x от внутреннего края левой стойки, z — высота от пола.
-  // Пока курсор над своим стеллажом — точка на его лицевой плоскости (как на виде «Спереди»), полки других стеллажей
-  // перед ним не мешают. Ушёл со стеллажа — ближайшая под курсором полка или ящик другого стеллажа.
+  // Перенос ящика/коробки: копия плавно идёт за курсором по плоскости полки, жёлтая рамка — куда встанет.
+  // Решается только при отпускании; простое нажатие ничего не двигает (порог 5 px).
   const rackGroup = (id) => pickables.find((g) => g.userData.id === id && g.userData.rack);
-  const inRack = (g, p) => { const R = g.userData.rack; return { x: p.x / S + R.w / 2 - 40, z: p.y / S }; };
-  const frontAt = (e, id) => {
-    const g = rackGroup(id); if (!g) return null;
-    const R = g.userData.rack, ray = rayAt(e).ray.clone().applyMatrix4(new THREE.Matrix4().copy(g.matrixWorld).invert());
-    const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -R.d * S / 2), new THREE.Vector3()); if (!p) return null;
-    const t = inRack(g, p);
-    return t.x > -200 && t.x < R.w + 120 && t.z > -100 && t.z < R.h + 300 ? { rack: id, x: t.x, z: t.z } : null;
+  const shelfHit = (e, g, si) => {   // точка на полке si: x — от левой стойки, depth — от переднего края (мм)
+    const R = g.userData.rack; if (si == null || si >= R.shelves.length) return null;
+    const ray = rayAt(e).ray.clone().applyMatrix4(new THREE.Matrix4().copy(g.matrixWorld).invert());
+    const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -R.shelves[si] * S), new THREE.Vector3()); if (!p) return null;
+    return { rack: g.userData.id, shelf: si, x: p.x / S + R.w / 2 - 40, depth: R.d / 2 - p.z / S, dist: ray.origin.distanceTo(p) };
   };
-  // точка на своей полке: горизонталь на высоте низа ящика; за краем полки — null (тогда — лицевая плоскость, смена полки)
-  const deckAt = (e, id, z) => {
-    const g = rackGroup(id); if (!g) return null;
-    const R = g.userData.rack, ray = rayAt(e).ray.clone().applyMatrix4(new THREE.Matrix4().copy(g.matrixWorld).invert());
-    const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -z * S), new THREE.Vector3()); if (!p) return null;
-    const x = p.x / S + R.w / 2 - 40, depth = R.d / 2 - p.z / S;
-    return x > -150 && x < R.w + 70 && depth > -150 && depth < R.d + 60 ? { rack: id, x, z: z + 1, depth } : null;
+  const onDeck = (h, R, pad) => h && h.x > -pad && h.x < R.w - 80 + pad && h.depth > -pad && h.depth < R.d + pad;
+  // своя полка держит курсор с запасом: вглубь до 30 см за кромку (иначе тянуть к стенке — значит прыгать на полку выше)
+  const onOwn = (h, R) => h && h.x > -120 && h.x < R.w - 40 && h.depth > -150 && h.depth < R.d + 300;
+  const boxTarget = (e) => {
+    const racks = pickables.filter((g) => g.userData.rack), own = racks.find((g) => g.userData.id === drag.rack);
+    if (own) { const h = shelfHit(e, own, drag.shelf); if (onOwn(h, own.userData.rack)) return h; }   // пока над своей полкой — по ней
+    let best = null;   // иначе — ближайшая к камере полка под курсором (в слое — только она)
+    racks.forEach((g) => { const R = g.userData.rack;
+      (lastLayer != null ? [lastLayer] : R.shelves.map((z, i) => i)).forEach((si) => {
+        const h = shelfHit(e, g, si); if (onDeck(h, R, 0) && (!best || h.dist < best.dist)) best = h; }); });
+    return best;
   };
-  // курсор на верхней половине другого ящика — поставить на его стопку
-  const bb = new THREE.Box3();
-  const stackAt = (e, ex) => {
-    let h = null, o = null;
-    for (const x of rayAt(e).intersectObjects(boxMeshes, true)) {
-      let q = x.object; while (q && !q.userData.box) q = q.parent;
-      if (q && !ex.has(q.userData.id)) { h = x; o = q; break; }
-    }
-    if (!o) return null;
-    bb.setFromObject(o); if (h.point.y < (bb.min.y + bb.max.y) / 2) return null;
-    let g = o; while (g && !g.userData.rack) g = g.parent; if (!g) return null;
-    return Object.assign({ rack: g.userData.id }, inRack(g, g.worldToLocal(h.point.clone())));
+  const fadeMats = (o) => o.traverse((q) => { if (q.material) { q.material = q.material.clone(); q.material.transparent = true; q.material.opacity = Math.min(q.material.opacity, 0.8); q.material.depthWrite = false; } });
+  const dropGhost = () => {
+    if (!drag) return;
+    [drag.ghost, drag.frame].forEach((o) => { if (o) { if (o.parent) o.parent.remove(o); o.traverse((q) => { if (q.material) q.material.dispose(); }); } });
+    drag.ghost = drag.frame = null;
   };
-  const boxTargetAt = (e, ex, cur) => {
-    const f = cur ? frontAt(e, cur) : null; if (f) return f;
-    for (const h of rayAt(e).intersectObjects(boxMeshes.concat(decks), true)) {
-      let o = h.object;
-      while (o && !o.userData.box && !o.userData.deck) o = o.parent;
-      if (!o || (o.userData.box && ex.has(o.userData.id))) continue;
-      let g = o; while (g && !g.userData.rack) g = g.parent;
-      if (!g || g.userData.id === cur) continue;
-      return Object.assign({ rack: g.userData.id }, inRack(g, g.worldToLocal(h.point.clone())));
-    }
-    return null;
+  const boxStart = () => {   // копия цепочки (ящик и всё, что на нём) — в координатах полки
+    const root = boxMeshes.find((m) => m.userData.id === drag.id); if (!root) return false;
+    const ghost = new THREE.Group(), y0 = root.position.y - drag.at.z * S;
+    boxMeshes.filter((m) => drag.ex.has(m.userData.id)).forEach((m) => {
+      const c = m.clone(true); c.position.sub(root.position); c.position.y += y0; ghost.add(c); m.visible = false;
+    });
+    fadeMats(ghost);
+    const hgt = new THREE.Box3().setFromObject(ghost).max.y;
+    const fr = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(drag.at.w * S, hgt, drag.at.d * S)),
+      new THREE.LineBasicMaterial({ color: 0xFFC400, depthTest: false, transparent: true }));
+    fr.renderOrder = 10; fr.userData.h = hgt;
+    drag.ghost = ghost; drag.frame = fr; return true;
+  };
+  const putIn = (o, rackId, x, y, z, D) => {   // поставить копию/рамку в стеллаж rackId: x, y — угол (мм), z — высота низа
+    const g = rackGroup(rackId); if (!g) return;
+    const R = g.userData.rack;
+    if (o.parent !== g) g.add(o);
+    o.position.set((x + 40 - R.w / 2) * S + D.w * S / 2, z * S + (o === drag.frame ? o.userData.h / 2 : 0), (R.d / 2 - y - D.d / 2) * S);
   };
   let drag = null;
   el.addEventListener("pointerdown", (e) => {   // capture: раньше OrbitControls
@@ -459,7 +461,11 @@ export function create(el, opts) {
     if (!o) return;
     const start = opts.drag.start(o.userData.id, e.pointerType === "touch"); if (!start) return;
     if (start.box) {   // ящик/коробка: по полкам любых стеллажей или на другой ящик
-      drag = { id: o.userData.id, box: true, ex: new Set(start.exclude || []), rack: start.rack, pid: e.pointerId };
+      const at = opts.drag.boxAt(o.userData.id); if (!at) return;
+      drag = { id: o.userData.id, box: true, ex: new Set(start.exclude || []), rack: at.rack, shelf: at.shelf, at, pid: e.pointerId,
+        sx: e.clientX, sy: e.clientY, started: false, t: null };
+      const h = shelfHit(e, rackGroup(at.rack), at.shelf);   // за какую точку взяли (на плоскости полки)
+      drag.grab = h ? { dx: h.x - at.x, dy: h.depth - at.y } : { dx: at.w / 2, dy: at.d / 2 };
     } else {
       const f = floorAt(e); if (!f) return;
       drag = { id: o.userData.id, dx: f.x - start.x, dy: f.y - start.y, pid: e.pointerId };
@@ -470,16 +476,28 @@ export function create(el, opts) {
   el.addEventListener("pointermove", (e) => {
     if (!drag || e.pointerId !== drag.pid) return;
     if (drag.box) {
-      const at = opts.drag.boxAt && opts.drag.boxAt(drag.id);
-      const t = stackAt(e, drag.ex) || (at && deckAt(e, at.rack, at.z)) || boxTargetAt(e, drag.ex, drag.rack);
-      if (t) drag.rack = opts.drag.boxTo(drag.id, t) || drag.rack;
+      if (!drag.started) { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5 || !boxStart()) return; drag.started = true; }
+      boxMeshes.forEach((m) => { if (drag.ex.has(m.userData.id)) m.visible = false; });   // сцену могли пересобрать
+      const h = boxTarget(e); if (!h) return;
+      const R = rackGroup(h.rack).userData.rack, D = drag.at;
+      // копия — ровно под курсором, но в пределах полки (не за сетку и не за стойки)
+      const x = Math.min(Math.max(h.x - drag.grab.dx, 0), Math.max(0, R.w - 80 - D.w));
+      const y = Math.min(Math.max(h.depth - drag.grab.dy, -D.d * 0.2), Math.max(-D.d * 0.2, R.d - D.d));
+      drag.rack = h.rack; drag.shelf = h.shelf;
+      drag.t = { rack: h.rack, shelf: h.shelf, x, y };
+      const res = opts.drag.boxResolve(drag.id, drag.t), z0 = R.shelves[h.shelf];
+      putIn(drag.ghost, h.rack, x, y, z0 + (res && res.on ? res.base : 0), D);
+      if (res) { drag.frame.visible = true; putIn(drag.frame, res.rack, res.x, res.y, rackGroup(res.rack).userData.rack.shelves[res.shelf] + res.base, D); }
+      else drag.frame.visible = false;
       return;
     }
     const f = floorAt(e); if (f) opts.drag.move(drag.id, f.x - drag.dx, f.y - drag.dy);
   });
   const dragEnd = (e) => {
     if (!drag || (e && e.pointerId !== drag.pid)) return;
-    const id = drag.id; drag = null; controls.enabled = true;
+    const id = drag.id, t = drag.box && drag.started ? drag.t : null;
+    dropGhost(); drag = null; controls.enabled = true;
+    if (t) opts.drag.boxDrop(id, t);
     opts.drag.end(id);
   };
   el.addEventListener("pointerup", dragEnd);
@@ -517,6 +535,8 @@ export function create(el, opts) {
       return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
     },
     // где на экране точка полки (x, y в мм как у ящика) и центр ящика (для проверок)
+    // точка полки под экранной точкой (для тестов): { x, depth } в мм
+    shelfAt(x, y, rackId, shelf) { const g = rackGroup(rackId); return g ? shelfHit({ clientX: x, clientY: y }, g, shelf) : null; },
     screenOfShelf(rackId, shelf, x, y) {
       const dk = decks.find((o) => o.userData.deck.rack === rackId && o.userData.deck.shelf === shelf); if (!dk) return null;
       const D = dk.userData.deck, v = new THREE.Vector3((x + 40 - D.w / 2) * S, dk.position.y + 0.006, (D.d / 2 - y) * S);
@@ -524,8 +544,6 @@ export function create(el, opts) {
       const r = renderer.domElement.getBoundingClientRect();
       return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
     },
-    targetAt(x, y, ex, cur) { return boxTargetAt({ clientX: x, clientY: y }, new Set(ex || []), cur); },
-    deckAt(x, y, id, z) { return deckAt({ clientX: x, clientY: y }, id, z); },
     // где на экране точка лицевой плоскости стеллажа (x от левой стойки, z — высота, мм)
     screenOfFront(rackId, x, z) {
       const g = rackGroup(rackId); if (!g) return null;
