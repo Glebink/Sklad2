@@ -134,7 +134,7 @@ function mapKeepOnShelves(L, types) {
     const r = L.racks.find((x) => x.id === b.rack); if (!r) return;
     const D = mapBoxDims(b, types), minY = Math.max(mapMinY(r, D), -Math.floor(D.d * MAP_OVERHANG));
     b.x = mapClamp(b.x, 0, Math.max(0, mapInnerW(r) - D.w));
-    b.y = mapClamp(b.y, minY, Math.max(minY, r.d - D.d));
+    b.y = mapClamp(b.y, minY, mapMaxY(r, D));
   });
 }
 // Перед стеллажа (на плане): rot 0 — вниз, 90 — влево, 180 — вверх, 270 — вправо.
@@ -162,7 +162,7 @@ function mapRackFlip(L, r, types) {
     if (b.on || b.rack !== r.id) return;
     const D = mapBoxDims(b, types), minY = mapMinY(r, D);
     b.x = mapClamp(W - b.x - D.w, 0, Math.max(0, W - D.w));
-    b.y = mapClamp(b.y, minY, Math.max(minY, r.d - D.d));
+    b.y = mapClamp(b.y, minY, mapMaxY(r, D));
   });
 }
 
@@ -641,6 +641,8 @@ function mapRenderSide(L) {
       if (rack) dm += mapField("Высота, мм", "h", o.h);
       dm += mapField("X", "x", o.x) + mapField("Y", "y", o.y);
       if (lk) dm = dm.replace(/<input /g, "<input disabled ");
+      // свободно за стеллажом до стены: коробки могут свисать назад (замок не мешает — стеллаж не двигается)
+      if (rack) dm += mapField("Зазор сзади, мм", "back", o.back || 0).replace('step="50"', 'step="10"');
       h += `<div class="map-tabbody">${dm}`;
       if (rack) h += `<div class="map-f map-f-dots"><span>Цвет ящиков</span><span class="map-cdots" title="Новые ящики на этом стеллаже — этого цвета">${mapColorDots(mapRackBin(o), "data-rackcolor")}</span></div>`;
       // одна кнопка: +90° вокруг своей оси (4 нажатия — полный круг); лицевая сторона и ящики поворачиваются вместе
@@ -734,6 +736,7 @@ function mapApplyField(el) {
     }
     if (k === "w") o.w = mapClamp(v, 100, 20000);
     if (k === "d") o.d = mapClamp(v, 100, 20000);
+    if (k === "back") o.back = mapClamp(v, 0, 2000) || undefined;
     if (k === "x") o.x = v;
     if (k === "y") o.y = v;
     if (k === "h") { const old = o.h; o.h = mapClamp(v, 200, 10000); if (old !== o.h) o.shelves = o.shelves.map((z) => Math.min(z, o.h)); }
@@ -799,7 +802,7 @@ function mapBoxResolve(L, b, t) {
     const top = mapBoxTop(L, under), base = mapBoxBase(L, top) + mapBoxDims(top).h;
     if (!chain.includes(top) && base + chainH <= mapShelfGap(L, r, sh)) return { rack: r.id, shelf: sh, x: under.x, y: under.y, on: top.id, base };
   }
-  const minY = mapMinY(r, D), maxY = Math.max(minY, r.d - D.d), maxX = Math.max(0, mapInnerW(r) - D.w);
+  const minY = mapMinY(r, D), maxY = mapMaxY(r, D), maxX = Math.max(0, mapInnerW(r) - D.w);
   const x0 = mapClamp(Math.round(t.x / 10) * 10, 0, maxX), y0 = mapClamp(Math.round(t.y / 10) * 10, minY, maxY);
   let best = null;
   for (let dy = 0; dy < 5000; dy += 10) {
@@ -843,6 +846,8 @@ const MAP_DEF_TYPES = [
 const MAP_POST = 40, MAP_BEAM = 50;
 const MAP_OVERHANG = 0.2;                 // ящик глубже полки может свисать вперёд на 20% своей глубины
 function mapMinY(r, D) { return Math.min(0, r.d - D.d); }      // стойка и перекладина стеллажа, мм
+// Дальше всего назад: до задней кромки полки + зазор сзади (свободно до стены — r.back, мм; у сетки 0)
+function mapMaxY(r, D) { return Math.max(mapMinY(r, D), r.d - D.d + (r.back > 0 ? r.back : 0)); }
 let mapFrontView = false;
 // Слой в 3D: null — все полки; число — видна только эта полка (с 0) на всех стеллажах, перенос — только по ней
 let mapLayer = null;
@@ -899,7 +904,7 @@ function mapBoxProblems(L) {
   L.boxes.forEach((b) => {
     const p = mapBoxPos(L, b), r = L.racks.find((x) => x.id === p.rack); if (!r) return;
     const D = mapBoxDims(b);
-    if (p.x < 0 || p.x + D.w > mapInnerW(r) + 1 || p.y < -D.d * MAP_OVERHANG - 1 || p.y + D.d > r.d + 1) bad.set(b.id, "выходит за полку");
+    if (p.x < 0 || p.x + D.w > mapInnerW(r) + 1 || p.y < -D.d * MAP_OVERHANG - 1 || p.y + D.d > r.d + (r.back > 0 ? r.back : 0) + 1) bad.set(b.id, "выходит за полку");
     else if (p.base + D.h > mapShelfGap(L, r, p.shelf)) bad.set(b.id, "не влезает по высоте");
     const below = mapBoxById(L, b.on);
     if (below) { const B = mapBoxDims(below); if (D.w > B.w + 1 || D.d > B.d + 1) bad.set(b.id, "шире нижнего ящика"); }
@@ -1088,7 +1093,7 @@ function mapApplyBoxField(el) {
       const root = mapBoxRoot(L, b);
       // не дальше полки (сзади — сетка/стена) и не внутрь соседей: упирается вплотную
       const r = L.racks.find((x) => x.id === root.rack); if (!r) return;
-      const D = mapBoxDims(root), minY = Math.max(mapMinY(r, D), -Math.floor(D.d * MAP_OVERHANG)), maxY = Math.max(minY, r.d - D.d);
+      const D = mapBoxDims(root), minY = Math.max(mapMinY(r, D), -Math.floor(D.d * MAP_OVERHANG)), maxY = mapMaxY(r, D);
       if (k === "box.y") {
         const want = mapClamp(v, minY, maxY), st = want > root.y ? -10 : 10;
         for (let y = want; st < 0 ? y >= root.y : y <= root.y; y += st) {

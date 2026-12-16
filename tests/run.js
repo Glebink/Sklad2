@@ -1306,6 +1306,17 @@ const tests = {
     const fixed = await p.evaluate(() => { const d = JSON.parse(JSON.stringify(mapData)); const L = d.layouts.find((x) => x.id === mapLayout().id);
       L.boxes[0].y = 670; L.boxes[0].x = 5000; mapNormalize(d); const b = L.boxes[0], D = mapBoxDims(b, d.types); return [b.y + D.d <= L.racks[0].d, b.x + D.w <= mapInnerW(L.racks[0])]; });
     eq(fixed, [true, true], "старые вылезшие — на полку при загрузке");
+    // «Зазор сзади»: до стены свободно — коробки свисают назад на зазор (два ряда по 300 на полке 500), без зазора — нет
+    const back = await p.evaluate(() => {
+      const L = mapLayout(), r = L.racks[0], [a, b] = L.boxes;
+      mapSel = r.id; mapApplyField({ dataset: { k: "d" }, value: "500" }); mapApplyField({ dataset: { k: "back" }, value: "100" });
+      Object.assign(a, { x: 0, y: -60 }); Object.assign(b, { x: 0, y: 0 });
+      mapSel = b.id; mapApplyField({ dataset: { k: "box.y" }, value: "900" });
+      const y1 = b.y, ok = mapBoxProblems(mapLayout()).size;
+      mapSel = r.id; mapApplyField({ dataset: { k: "back" }, value: "0" }); mapKeepOnShelves(mapLayout(), mapData.types);
+      return [r.back, y1, ok, b.y];
+    });
+    eq(back, [undefined, 300, 0, 200], "зазор сзади — свес назад, без зазора — до задней кромки");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

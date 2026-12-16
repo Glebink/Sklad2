@@ -363,7 +363,7 @@ export function create(el, opts) {
       const foot = (r.rot || 0) % 180 !== 0 ? [r.d, r.w] : [r.w, r.d];
       g.position.set((r.x + foot[0] / 2) * S, 0, (r.y + foot[1] / 2) * S);
       g.rotation.y = -(r.rot || 0) * Math.PI / 180;
-      g.userData.id = r.id; g.userData.rack = { w: r.w, d: r.d, h: r.h, shelves: r.shelves.slice() };
+      g.userData.id = r.id; g.userData.rack = { w: r.w, d: r.d, h: r.h, back: r.back > 0 ? r.back : 0, shelves: r.shelves.slice() };
       world.add(g); pickables.push(g);
     });
     // паллеты: брусок высотой 144 мм
@@ -486,7 +486,7 @@ export function create(el, opts) {
       const R = rackGroup(h.rack).userData.rack, D = drag.at;
       // копия — ровно под курсором, но в пределах полки (не за сетку и не за стойки)
       const x = Math.min(Math.max(h.x - drag.grab.dx, 0), Math.max(0, R.w - 80 - D.w));
-      const y = Math.min(Math.max(h.depth - drag.grab.dy, -D.d * 0.2), Math.max(-D.d * 0.2, R.d - D.d));
+      const y = Math.min(Math.max(h.depth - drag.grab.dy, -D.d * 0.2), Math.max(-D.d * 0.2, R.d - D.d + (R.back || 0)));
       drag.rack = h.rack; drag.shelf = h.shelf;
       drag.t = { rack: h.rack, shelf: h.shelf, x, y };
       const res = opts.drag.boxResolve(drag.id, drag.t), z0 = R.shelves[h.shelf];
