@@ -16,6 +16,9 @@ function canMap() { return MY_LOGIN === "hleb"; }
 let mapData = null, mapAt = null, mapDirty = false;
 const mapFold = { gaps: true };                       // какие сворачиваемые блоки панели раскрыты: {dims, rack, pallet, box}
 let mapSel = null;                        // id выбранного стеллажа/паллеты или null
+// Мультивыделение ящиков/коробок (Ctrl/⌘ + клик): mapSel — главный, mapMulti — остальные.
+// Сбрасывается, как только mapSel сменился не через Ctrl-клик (mapMultiAnchor — mapSel на момент правки набора).
+let mapMulti = new Set(), mapMultiAnchor = null, mapClip = null;
 let mapUndo = [], mapRedo = [];
 let mapSaveTimer = null, mapSaving = false, mapStatusText = "";
 let map3d = null, map3dLoading = null;
@@ -363,6 +366,7 @@ function mapDuplicate() {
   });
 }
 function mapDelete() {
+  if (mapBoxDeleteMany()) return;
   if (mapSelBox()) { mapBoxDelete(); return; }
   const hit = mapFind(mapSel); if (!hit || mapLocked(hit.kind)) return;
   const nb = hit.kind === "rack" ? mapLayout().boxes.filter((b) => mapBoxRoot(mapLayout(), b).rack === hit.o.id).length : 0;
@@ -497,7 +501,7 @@ function mapRender() {
   mapRenderPad(L);
   mapRenderLayers(L);
   mapSetStatus(mapStatusText || (mapDirty ? "Не сохранено…" : "Сохранено"));
-  if (map3d) map3d.update(L, mapSel, mapBoxes3d(L), mapDims3d(L), mapLayer);
+  if (map3d) map3d.update(L, mapSelIds(), mapBoxes3d(L), mapDims3d(L), mapLayer);
 }
 function mapRenderBar(L) {
   const sel = document.getElementById("mapLayoutSel");
@@ -782,7 +786,7 @@ function mapDragTo(hit, rx, ry) {
   if (hit.o.x === ox && hit.o.y === oy) return;
   mapDrag.moved = true;
   mapRenderPlan(mapLayout());
-  if (map3d) map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()), mapLayer);
+  if (map3d) map3d.update(mapLayout(), mapSelIds(), mapBoxes3d(mapLayout()), mapDims3d(mapLayout()), mapLayer);
 }
 // Перенос ящика мышью в 3D: t = { rack, x, z } — точка на стеллаже (x от левой стойки, z — высота от пола, мм).
 // t.depth — курсор на своей полке (мм от лицевого края): ящик скользит по ней вширь и вглубь, полка не меняется.
@@ -874,6 +878,90 @@ const MAP_CARTON = { id: "carton", name: "Коробка", color: "#B08A5A", w: 
 function mapBoxType(b, types) { return b.t === "carton" ? Object.assign({}, MAP_CARTON, b.size || {}) : mapType(b.t, types); }
 function mapBoxById(L, id) { return id ? L.boxes.find((b) => b.id === id) || null : null; }
 function mapSelBox() { const L = mapLayout(); return L ? mapBoxById(L, mapSel) : null; }
+function mapMultiSync() {
+  const L = mapLayout();
+  if (mapSel !== mapMultiAnchor || !L || !mapBoxById(L, mapSel)) mapMulti.clear();
+  if (L) mapMulti.forEach((id) => { if (id === mapSel || !mapBoxById(L, id)) mapMulti.delete(id); });
+  mapMultiAnchor = mapSel;
+}
+function mapSelIds() { mapMultiSync(); return mapMulti.size ? [mapSel].concat(Array.from(mapMulti)) : mapSel; }
+function mapIsSel(id) { return id === mapSel || (mapMulti.has(id) && mapSel === mapMultiAnchor); }
+function mapSelBoxes() { const L = mapLayout(); mapMultiSync(); return [mapSel].concat(Array.from(mapMulti)).map((id) => mapBoxById(L, id)).filter(Boolean); }
+// Ctrl/⌘ + клик по ящику: добавить в выделение или убрать из него
+function mapToggleSel(id) {
+  const L = mapLayout(); if (!mapBoxById(L, id)) { mapSel = id; mapRender(); return; }
+  mapMultiSync();
+  if (!mapBoxById(L, mapSel)) { mapSel = id; mapMulti.clear(); }
+  else if (id === mapSel) { const rest = Array.from(mapMulti); mapSel = rest.shift() || null; mapMulti = new Set(rest); }
+  else if (mapMulti.has(id)) mapMulti.delete(id);
+  else mapMulti.add(id);
+  mapMultiAnchor = mapSel;
+  mapRender();
+}
+// Ctrl+C — запомнить выделенные ящики (вместе со стопками между ними), Ctrl+V — поставить такие же рядом
+function mapBoxClipCopy() {
+  const L = mapLayout(), bs = mapSelBoxes(); if (!bs.length) return false;
+  const ids = new Set(bs.map((b) => b.id));
+  const parentOf = (b) => { let c = b, n = 0; while (c.on && n++ < 50) { c = mapBoxById(L, c.on); if (!c) return null; if (ids.has(c.id)) return c.id; } return null; };
+  const list = bs.map((b) => { const p = mapBoxPos(L, b); return { id: b.id, parent: parentOf(b), base: p.base, rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, w: mapBoxDims(b).w,
+    box: JSON.parse(JSON.stringify(b)) }; }).sort((a, c) => a.base - c.base);
+  const roots = list.filter((e) => !e.parent);
+  mapClip = { list, minX: Math.min.apply(null, roots.map((e) => e.x)), rack: roots[0].rack, shelf: roots[0].shelf };
+  mapSetStatus("Скопировано: " + list.length + " — Ctrl+V поставит такие же рядом");
+  return true;
+}
+function mapBoxClipPaste() {
+  if (!mapClip) return false;
+  const L = mapLayout();
+  // куда: полка выделенного ящика (правее выделенных на ней), выбранный стеллаж и полка, иначе — туда же, откуда скопировали
+  let rack = null, shelf = 0, anchor = null;
+  const sel = mapSelBoxes();
+  if (sel.length) {
+    const p = mapBoxPos(L, sel[0]); rack = L.racks.find((r) => r.id === p.rack); shelf = p.shelf;
+    sel.forEach((b) => { const q = mapBoxPos(L, b); if (q.rack === p.rack && q.shelf === p.shelf) anchor = Math.max(anchor === null ? -1e9 : anchor, q.x + mapBoxDims(b).w); });
+  } else {
+    const hit = mapFind(mapSel);
+    if (hit && hit.kind === "rack") { rack = hit.o; shelf = mapClamp(mapShelfSel, 0, rack.shelves.length - 1); anchor = 0; }
+  }
+  if (!rack) { rack = L.racks.find((r) => r.id === mapClip.rack); shelf = mapClip.shelf; }
+  if (!rack) return false;
+  shelf = mapClamp(shelf, 0, rack.shelves.length - 1);
+  if (anchor === null) anchor = mapClip.minX;
+  const made = [];
+  mapEdit(() => {
+    const idmap = {};
+    mapClip.list.forEach((e) => {
+      const nb = JSON.parse(JSON.stringify(e.box)); nb.id = mapUid(); idmap[e.id] = nb.id;
+      if (e.parent && idmap[e.parent]) {
+        const par = mapBoxById(L, idmap[e.parent]), top = mapBoxTop(L, par), pp = mapBoxPos(L, par);
+        Object.assign(nb, { rack: pp.rack, shelf: pp.shelf, x: pp.x, y: pp.y, on: top.id });
+      } else {
+        const D = mapBoxDims(nb), y = mapClamp(e.y, mapMinY(rack, D), mapMaxY(rack, D));
+        Object.assign(nb, { rack: rack.id, shelf, x: 0, y, on: null });
+        const x = mapBoxFreeX(L, nb, rack, shelf, y, anchor + (e.x - mapClip.minX));
+        if (x === null) mapPlaceBox(L, rack, shelf, nb); else nb.x = x;
+      }
+      L.boxes.push(nb); made.push(nb.id);
+    });
+    mapSel = made[0]; mapMulti = new Set(made.slice(1)); mapMultiAnchor = mapSel; mapShelfSel = shelf;
+  });
+  return true;
+}
+// Удалить все выделенные ящики (верхние опускаются на место нижних, как при удалении одного)
+function mapBoxDeleteMany() {
+  const L = mapLayout(), bs = mapSelBoxes(); if (bs.length < 2) return false;
+  if (!confirm("Удалить выделенные ящики: " + bs.length + "?")) return true;
+  mapEdit(() => {
+    bs.forEach((b0) => {
+      const b = mapBoxById(L, b0.id); if (!b) return;
+      const above = mapBoxAbove(L, b);
+      if (above) { if (b.on) above.on = b.on; else { const p = mapBoxPos(L, b); Object.assign(above, { rack: p.rack, shelf: p.shelf, x: p.x, y: p.y, on: null }); } }
+      L.boxes = L.boxes.filter((x) => x !== b);
+    });
+    mapSel = null; mapMulti.clear();
+  });
+  return true;
+}
 function mapSelValid() { return !mapSel || !!mapFind(mapSel) || !!mapSelBox(); }
 // Размер ящика на полке: tilt (только коробка) — 1 на боку (ширина↔высота), 2 лёжа (глубина↔высота); rot — поворот на 90° вокруг вертикали
 function mapBoxDims(b, types) {
@@ -1172,7 +1260,7 @@ function mapRenderFront(L) {
     const txt = mapBoxLabel(b);
     const qty = b.items.length ? b.items.reduce((s, it) => s + (it.qty || 0), 0) : "";
     const fs = Math.max(40, Math.min(70, D.w / 7));
-    out.push(`<g class="mf-box${b.id === mapSel ? " sel" : ""}${bad.has(b.id) ? " bad" : ""}${back ? " back" : ""}" data-box="${b.id}">` +
+    out.push(`<g class="mf-box${mapIsSel(b.id) ? " sel" : ""}${bad.has(b.id) ? " bad" : ""}${back ? " back" : ""}" data-box="${b.id}">` +
       `<rect x="${x}" y="${y}" width="${D.w}" height="${D.h}" rx="12" style="fill:${t.color}"/>` +
       (b.t === "carton" ? `<path class="mf-tape" d="M${x + D.w / 2} ${y}v${D.h}"/>` : (b.rot ? `<rect class="mf-lip" x="${x}" y="${y}" width="${D.w}" height="${D.h * 0.12}"/>` :
         `<rect class="mf-in" x="${x + D.w * 0.06}" y="${y + D.h * 0.04}" width="${D.w * 0.88}" height="${D.h * 0.46}"/>` +
@@ -1203,6 +1291,7 @@ function mapFrontDown(e) {
     return;
   }
   const b = mapBoxById(L, g.dataset.box); if (!b) return;
+  if (e.ctrlKey || e.metaKey) { e.preventDefault(); mapToggleSel(b.id); return; }
   if (e.pointerType === "touch") { mapShelfSel = mapBoxPos(L, b).shelf; if (mapSel !== b.id) { mapSel = b.id; mapRender(); } return; }
   e.preventDefault();
   const pt = mapSvgPoint(e.currentTarget, e), p = mapBoxPos(L, b);
@@ -1352,6 +1441,8 @@ function mapBoxSideHtml(L, b) {
   const p = mapBoxPos(L, b), D = mapBoxDims(b), prob = mapBoxProblems(L).get(b.id);
   const T = mapBoxType(b), carton = b.t === "carton";
   let h = `<div class="map-title"><i class="map-dot" style="background:${T.color}"></i><span class="map-title-t">${carton ? "Коробка" : "Ящик"} ${escapeHtml(mapBoxAddr(L, b))}</span>${MAP_CLOSE}</div>`;
+  const nSel = mapSelBoxes().length;
+  if (nSel > 1) h += `<div class="map-multi">Выделено: ${nSel} · Ctrl+C — копировать, Ctrl+V — вставить рядом, Delete — удалить</div>`;
   // цвет ящика — прямо здесь; поворот — значками
   h += `<div class="map-boxbar">` + (carton ? "" : `<div class="map-cdots">${mapColorDots(b.t, "data-boxcolor")}</div>`) +
     `<span class="map-sub map-dims">${D.w}×${D.d}×${D.h}</span>` +
@@ -1421,11 +1512,11 @@ function mapEnsure3d() {
   const src = me ? me.src.replace("js/map.js", "js/map3d.js") : new URL("js/map3d.js", document.baseURI).href;
   map3dLoading = import(src).then((m) => {
     map3d = m.create(box, {
-      onPick: (id) => { mapSel = id; mapRender(); },
+      onPick: (id, ctrl) => { if (ctrl && id) { mapToggleSel(id); return; } mapSel = id; mapMulti.clear(); mapRender(); },
       // стеллаж, паллету, ящик и коробку можно тащить прямо в 3D
       drag: {
-        start: (id, touch) => {
-          if (touch) return null;   // пальцем не тащим — только выбор, двигают стрелками
+        start: (id, touch, ctrl) => {
+          if (touch || ctrl) return null;   // Ctrl/⌘ — выделение, не перенос   // пальцем не тащим — только выбор, двигают стрелками
           const bx = mapBoxById(mapLayout(), id);
           if (bx) {   // ящик/коробка — по полкам и стеллажам, или на другой ящик
             mapDrag = { id, box: true, before: JSON.stringify(mapData), moved: false };
@@ -1446,7 +1537,7 @@ function mapEnsure3d() {
         end: () => mapPlanUp()
       }
     });
-    map3d.update(mapLayout(), mapSel, mapBoxes3d(mapLayout()), mapDims3d(mapLayout()), mapLayer);
+    map3d.update(mapLayout(), mapSelIds(), mapBoxes3d(mapLayout()), mapDims3d(mapLayout()), mapLayer);
     return map3d;
   }).catch((err) => {
     console.error("3D не загрузилось:", err);
@@ -1549,6 +1640,8 @@ function mapEnsure3d() {
     if (ctrl && (k === "z" || k === "я")) { e.preventDefault(); mapUndoRedo(!e.shiftKey); return; }
     if (ctrl && (k === "y" || k === "н")) { e.preventDefault(); mapUndoRedo(false); return; }
     if (ctrl && (k === "d" || k === "в")) { e.preventDefault(); mapDuplicate(); return; }
+    if (ctrl && (k === "c" || k === "с")) { if (mapBoxClipCopy()) e.preventDefault(); return; }
+    if (ctrl && (k === "v" || k === "м")) { if (mapBoxClipPaste()) e.preventDefault(); return; }
     if (e.altKey || !mapSel) return;
     const st = e.shiftKey ? 500 : ctrl ? 10 : MAP_GRID;   // Ctrl — по 1 см
     const mv = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k];
@@ -1557,6 +1650,6 @@ function mapEnsure3d() {
     if (k === "r" || k === "к") { e.preventDefault(); mapRotate(); return; }
     if ((k === "t" || k === "е") && mapSelBox()) { e.preventDefault(); mapBoxRotate("tilt"); return; }
     if (k === "delete" || k === "backspace") { e.preventDefault(); mapDelete(); return; }
-    if (k === "escape") { mapSel = null; mapRender(); }
+    if (k === "escape") { mapSel = null; mapMulti.clear(); mapRender(); }
   });
 })();

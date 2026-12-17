@@ -2260,3 +2260,5 @@ html body { overflow-x: clip; }
   box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
 .sw:checked { background: #34c759; }
 .sw:checked::after { transform: translateX(16px); }
+
+.map-multi { margin: -2px 0 10px; padding: 7px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }

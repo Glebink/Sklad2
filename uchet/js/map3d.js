@@ -200,7 +200,8 @@ export function create(el, opts) {
     });
   }
 
-  function build(L, sel, boxes, dims, layer) {
+  function build(L, selArg, boxes, dims, layer) {
+    const selSet = new Set([].concat(selArg || [])), sel = Array.isArray(selArg) ? selArg[0] : selArg;   // несколько выделенных ящиков (Ctrl+клик)
     const only = layer == null ? null : layer;   // слой: видна только эта полка на всех стеллажах
     lastLayer = only;
     disposeAll(world); scene.remove(world);
@@ -329,19 +330,19 @@ export function create(el, opts) {
         if (b.kind === "bin") {
           // ширина спереди и глубина — как у типа; повёрнутый ящик смотрит открытым боком
           const W = (b.rot % 2 ? bd : bw) - 0.004, D = (b.rot % 2 ? bw : bd) - 0.004;
-          m = bin(W, bh - 0.004, D, bm, b.id === sel ? selLine : edge, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
+          m = bin(W, bh - 0.004, D, bm, selSet.has(b.id) ? selLine : edge, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
           if (b.fill && b.fill.length) m.add(pile(W, bh - 0.004, D, b.fill, b.id, matOf));   // не пустой — внутри куча
           if (b.label) {   // название — на кармане спереди
             const lp = tag(b.label, W * 0.56, (bh - 0.004) * 0.28); lp.position.set(0, (bh - 0.004) * 0.27, D / 2 + 0.005); m.add(lp);
           }
-          if (b.id === sel) { const f = selFrame(W + 0.01, bh + 0.01, D + 0.01, 0.012, true); f.position.y = bh / 2; m.add(f); }
+          if (selSet.has(b.id)) { const f = selFrame(W + 0.01, bh + 0.01, D + 0.01, 0.012, true); f.position.y = bh / 2; m.add(f); }
           if (b.rot) m.rotation.y = -Math.PI / 2 * b.rot;
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S, d / 2 - b.y * S - bd / 2);
         } else {
           // коробка строится в своём размере (base), наклейка — на её лицевой стороне, и поворачивается вместе с ней:
           // tilt 1 — на боку (вокруг оси «перёд-зад»), 2 — лёжа (наклейкой вверх), rot — на 90° вокруг вертикали
           const B = b.base || { w: b.w, d: b.d, h: b.h }, cw = B.w * S - 0.004, ch = B.h * S - 0.004, cd = B.d * S - 0.004;
-          const c = box(cw, ch, cd, bm, b.id === sel ? selLine : edge);
+          const c = box(cw, ch, cd, bm, selSet.has(b.id) ? selLine : edge);
           if (b.label) {
             const tw = cw * 0.8, th = Math.min(ch * 0.5, tw * 0.5);
             const lp = tag(b.label, tw, th); lp.position.set(0, 0, cd / 2 + 0.002); c.add(lp);
@@ -349,7 +350,7 @@ export function create(el, opts) {
           if (b.tilt === 1) c.rotation.z = Math.PI / 2; else if (b.tilt === 2) c.rotation.x = -Math.PI / 2;
           const turn = new THREE.Group(); turn.add(c); if (b.rot) turn.rotation.y = -Math.PI / 2 * b.rot;
           m = new THREE.Group(); m.add(turn);
-          if (b.id === sel) m.add(selFrame(bw + 0.01, bh + 0.01, bd + 0.01, 0.012, true));
+          if (selSet.has(b.id)) m.add(selFrame(bw + 0.01, bh + 0.01, bd + 0.01, 0.012, true));
           m.position.set(-w / 2 + post + b.x * S + bw / 2, b.z * S + bh / 2, d / 2 - b.y * S - bd / 2);
         }
         m.userData.id = b.id; m.userData.box = true; boxMeshes.push(m);
@@ -463,7 +464,7 @@ export function create(el, opts) {
     let o = hit && hit.object;
     while (o && !o.userData.id) o = o.parent;
     if (!o) return;
-    const start = opts.drag.start(o.userData.id, e.pointerType === "touch"); if (!start) return;
+    const start = opts.drag.start(o.userData.id, e.pointerType === "touch", e.ctrlKey || e.metaKey); if (!start) return;
     if (start.box) {   // ящик/коробка: по полкам любых стеллажей или на другой ящик
       const at = opts.drag.boxAt(o.userData.id); if (!at) return;
       drag = { id: o.userData.id, box: true, ex: new Set(start.exclude || []), rack: at.rack, shelf: at.shelf, at, pid: e.pointerId,
@@ -521,13 +522,13 @@ export function create(el, opts) {
     const hit = ray.intersectObjects(pickables, true).find((h) => h.object.type === "Mesh");
     let o = hit && hit.object;
     while (o && !o.userData.id) o = o.parent;
-    if (opts && opts.onPick) opts.onPick(o ? o.userData.id : null);
+    if (opts && opts.onPick) opts.onPick(o ? o.userData.id : null, e.ctrlKey || e.metaKey);
   });
 
   resize();
   return {
     update(L, sel, boxes, dims, layer) {
-      const key = JSON.stringify(L) + "|" + sel + "|" + JSON.stringify(boxes || []) + "|" + JSON.stringify(dims || []) + "|" + layer;
+      const key = JSON.stringify(L) + "|" + JSON.stringify(sel) + "|" + JSON.stringify(boxes || []) + "|" + JSON.stringify(dims || []) + "|" + layer;
       if (key === lastKey) return;
       lastKey = key;
       build(L, sel, boxes, dims, layer);

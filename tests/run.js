@@ -1228,6 +1228,46 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "карта склада: Ctrl+клик — несколько ящиков, Ctrl+C / Ctrl+V — такие же рядом, Delete — удалить выделенные"() {
+    const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
+    await p.click("#mapAddRackBtn"); await tick(p);
+    // столбик из 3 коробок у левой стойки нижней полки
+    await p.click('.map-tabs [data-pane="front"]'); await tick(p);
+    const ids = await p.evaluate(() => (() => {
+      const L = mapLayout(), r = L.racks[0], out = [];
+      mapEdit(() => { let on = null;
+        for (let i = 0; i < 3; i++) { const b = { id: mapUid(), t: "carton", rack: r.id, shelf: 0, x: 0, y: 0, on, rot: 0, size: { w: 300, d: 400, h: 130 }, items: [{ code: "C" + i, name: "Деталь " + i, qty: 10 + i }] };
+          L.boxes.push(b); out.push(b.id); on = b.id; } mapSel = r.id; mapShelfSel = 0; });
+      return out; })());
+    await tick(p);
+    // выделяем мышью на виде спереди: клик по первой, Ctrl+клик по двум остальным
+    const click = async (id, mod) => { const g = await (await p.$(`#mapFront [data-box="${id}"]`)).boundingBox();
+      if (mod) await p.keyboard.down("Control"); await p.mouse.click(g.x + g.width / 2, g.y + g.height / 2); if (mod) await p.keyboard.up("Control"); await tick(p); };
+    await click(ids[0]); await click(ids[1], true); await click(ids[2], true);
+    eq(await p.evaluate(() => mapSelBoxes().length), 3, "выделено 3");
+    eq(await p.$$eval("#mapFront .mf-box.sel", (a) => a.length), 3, "подсвечены все три");
+    eq(await p.isVisible("#mapSide .map-multi"), true, "в панели — «Выделено: 3»");
+    await click(ids[1], true);
+    eq(await p.evaluate(() => mapSelBoxes().map((b) => b.id)).then((a) => a.sort()), [ids[0], ids[2]].sort(), "Ctrl+клик ещё раз — снимает");
+    await click(ids[1], true);
+    await p.keyboard.press("Control+c"); await p.keyboard.press("Control+v"); await tick(p);
+    const st = () => p.evaluate(() => { const L = mapLayout(); return { n: L.boxes.length, bad: mapBoxProblems(L).size,
+      cols: L.boxes.filter((b) => !b.on).map((b) => [b.x, mapBoxChain(L, b).map((c) => c.items[0].code)]).sort((a, c) => a[0] - c[0]), sel: mapSelBoxes().length }; });
+    eq(await st(), { n: 6, bad: 0, cols: [[0, ["C0", "C1", "C2"]], [300, ["C0", "C1", "C2"]]], sel: 3 }, "такой же столбик вплотную справа, выделен");
+    await p.keyboard.press("Control+v"); await tick(p);
+    eq((await st()).cols.map((c) => c[0]), [0, 300, 600], "ещё раз — следующий столбик правее");
+    await p.keyboard.press("Delete"); await tick(p);
+    eq(await st(), { n: 6, bad: 0, cols: [[0, ["C0", "C1", "C2"]], [300, ["C0", "C1", "C2"]]], sel: 0 }, "Delete — удалены все три выделенных");
+    await p.keyboard.press("Control+z"); await tick(p);
+    eq((await st()).n, 9, "↶ — вернулись");
+    // на другую полку: выбран стеллаж и полка 2 — ставится туда
+    await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapShelfSel = 1; mapRender(); }); await tick(p);
+    await p.keyboard.press("Control+v"); await tick(p);
+    eq(await p.evaluate(() => { const L = mapLayout(); return mapBoxesOn(L, L.racks[0].id, 1).length; }), 3, "на выбранную полку");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "карта склада: замок — стеллажи и паллеты не двигаются, полки и ящики можно"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
