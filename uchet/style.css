@@ -2264,7 +2264,7 @@ html body { overflow-x: clip; }
 .map-multi { margin: -2px 0 10px; padding: 7px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
 
 /* Сравнение остатков — таблица Код / Наименование / Ферма / Бестуж / ЦС / + */
-#ocCompareOverlay .modal-box.wide { max-width: 860px; width: calc(100% - 32px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; text-align: left; }
+#ocCompareOverlay .modal-box.wide { max-width: 860px; width: calc(100% - 32px); height: calc(100dvh - 32px); max-height: calc(100dvh - 32px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; text-align: left; }   /* на всю высоту — таблица берёт всё свободное место */
 #ocCompareOverlay .cmp-filter-row { flex-wrap: nowrap; }
 .cmp-limit { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
 #ocCompareOverlay .cmp-limit input[type="number"] { width: 76px; height: 36px; margin: 0; box-sizing: border-box; }
@@ -2274,7 +2274,7 @@ html body { overflow-x: clip; }
 .cmp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .cmp-table th, .cmp-table td { border-right: none; text-align: left; }
 .cmp-table th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; font-size: 13px; }
-.cmp-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 14px; }
+.cmp-table td { padding: 3px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 14px; line-height: 1.3; }
 .cmp-table tr:last-child td { border-bottom: none; }
 .cmp-table th.num, .cmp-table td.num { text-align: center; width: 64px; font-variant-numeric: tabular-nums; color: var(--fg); font-size: 14px; }
 .cmp-table td.cmp-t-mine { font-weight: 700; }
@@ -2283,12 +2283,12 @@ html body { overflow-x: clip; }
 .cmp-none { color: var(--muted); }
 .cmp-empty { text-align: center !important; color: var(--muted); padding: 18px; }
 .cmp-table td:last-child { width: 40px; text-align: right; padding-left: 4px; }
-.cmp-table .cmp-add { width: 32px; height: 32px; }
+.cmp-table .cmp-add { width: 26px; height: 26px; font-size: 17px; line-height: 1; padding: 0; }
 #ocCompareOverlay .modal-actions { flex: 0 0 auto; }
 #ocCompareOverlay .modal-actions button { white-space: nowrap; }
 @media (max-width: 600px) {
-  #ocCompareOverlay .modal-box.wide { width: calc(100% - 24px); padding: 14px; }
-  .cmp-table th, .cmp-table td { padding: 6px 5px; }
+  #ocCompareOverlay .modal-box.wide { width: calc(100% - 16px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); padding: 12px; }
+  .cmp-table th, .cmp-table td { padding: 4px 5px; }
   .cmp-table th.num, .cmp-table td.num { width: 46px; font-size: 13px; }
   .cmp-table th.cmp-h-code, .cmp-table td.cmp-t-code { display: none; }   /* код — мелко под названием */
   .cmp-sub { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); margin-top: 2px; }
