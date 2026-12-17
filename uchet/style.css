@@ -2245,3 +2245,18 @@ html body { overflow-x: clip; }
 #viewMap .map-boxbar .map-dims { margin-right: auto; font-size: 13px; }
 #viewMap .map-boxbar .map-cdots { margin-right: 4px; }
 #viewMap .map-menu > summary.util { font-size: 13px; font-weight: 500; height: 34px; display: inline-flex; align-items: center; user-select: none; }
+
+/* 🔧 модели в подсказках «Учёта» (hleb) */
+.models-wrap { position: relative; }
+#modelsBtn.on { border-color: var(--accent, #0a84ff); box-shadow: inset 0 0 0 1px var(--accent, #0a84ff); }
+.models-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 300; min-width: 210px; padding: 6px 0;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.models-h { padding: 6px 14px 8px; font-size: 12px; color: var(--muted, #888); }
+.models-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+.models-row + .models-row { border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
+.sw { appearance: none; -webkit-appearance: none; flex: none; width: 42px; height: 26px; margin: 0; border-radius: 13px; position: relative; cursor: pointer;
+  background: rgba(127,127,127,.35); transition: background .2s; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.sw:checked { background: #34c759; }
+.sw:checked::after { transform: translateX(16px); }

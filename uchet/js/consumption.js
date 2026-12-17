@@ -356,8 +356,52 @@ function renderSuggestionsFrom(box, query, onPick, store, emptyText, opts) {
     });
   });
 }
+/* Модели, детали которых не подсказываются в «Учёте» (🔧 у hleb). Хранится в складе (warehouse.offModels) —
+   синхронизируется со всеми устройствами. Позиция прячется, только если ВСЕ её модели выключены; без модели — видна всегда. */
+function offModels() { return Array.isArray(warehouse.offModels) ? warehouse.offModels : []; }
+function modelEnabledFor(it) {
+  const off = offModels();
+  if (!off.length) return true;
+  const ms = modelsOf(it);
+  return !ms.length || ms.some((m) => off.indexOf(m) === -1);
+}
+function renderModelsPop() {
+  const off = offModels();
+  document.getElementById("modelsPop").innerHTML = '<div class="models-h">Модели в подсказках</div>' +
+    MODEL_DISPLAY_ORDER.map((m) => `<label class="models-row"><span>${escapeHtml(m)}</span>` +
+      `<input type="checkbox" class="sw" data-model="${escapeHtml(m)}"${off.indexOf(m) === -1 ? " checked" : ""}></label>`).join("");
+  document.getElementById("modelsBtn").classList.toggle("on", off.length > 0);
+}
+function setModelOn(m, on) {
+  const off = offModels().filter((x) => x !== m);
+  if (!on) off.push(m);
+  if (off.length) warehouse.offModels = MODEL_DISPLAY_ORDER.filter((x) => off.indexOf(x) !== -1);
+  else delete warehouse.offModels;
+  saveWarehouse();
+  renderModelsPop();
+}
+function updateModelsBtn() {
+  const wrap = document.getElementById("modelsWrap");
+  wrap.hidden = MY_LOGIN !== "hleb";
+  if (!wrap.hidden) renderModelsPop();
+}
+(function () {
+  const btn = document.getElementById("modelsBtn"), pop = document.getElementById("modelsPop");
+  const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!pop.hidden) return close();
+    renderModelsPop(); pop.hidden = false; btn.setAttribute("aria-expanded", "true");
+  });
+  pop.addEventListener("click", (e) => e.stopPropagation());
+  pop.addEventListener("change", (e) => { const t = e.target; if (t.dataset.model) setModelOn(t.dataset.model, t.checked); });
+  document.addEventListener("click", () => { if (!pop.hidden) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) close(); });
+})();
 function renderSuggestions(box, query, onPick, opts) {
-  renderSuggestionsFrom(box, query, onPick, warehouse,
+  const off = offModels();
+  const store = off.length ? Object.assign({}, warehouse, { parts: warehouse.parts.filter(modelEnabledFor) }) : warehouse;
+  renderSuggestionsFrom(box, query, onPick, store,
     "Совпадений на складе нет — можно добавить как новую позицию без кода.", opts);
 }
 

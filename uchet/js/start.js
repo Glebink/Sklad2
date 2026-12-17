@@ -30,6 +30,7 @@ renderWarehouseAll();
 document.getElementById("tabInvBtn").hidden = !canInventory();
 document.getElementById("tabOrdersBtn").hidden = !canOrders();
 document.getElementById("tabMapBtn").hidden = !canMap();
+updateModelsBtn();
 (function () {
   const h = (location.hash || "").replace("#", "");
   if ((h === "warehouse" || h === "onec" || h === "inv" || h === "orders" || h === "map") && !isShift()) switchTab(h);
@@ -61,6 +62,7 @@ if (window.Auth) {
         document.getElementById("tabInvBtn").hidden = !canInventory();   // инвентаризация и заказы — только hleb
         document.getElementById("tabOrdersBtn").hidden = !canOrders();
         document.getElementById("tabMapBtn").hidden = !canMap();
+        updateModelsBtn();
         if (invOpen && !canInventory()) switchTab("onec");
         if (currentTab === "orders" && !canOrders()) switchTab("consumption");
         if (currentTab === "map" && !canMap()) switchTab("consumption");

@@ -465,6 +465,30 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "🔧 модели в подсказках учёта: выключенная модель не подсказывается, настройка уходит на сервер"() {
+    const s = seededServer();
+    const wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts;
+    wh.push({ code: "M4", name: "Ролик А", model: "YGW 4.0", qty: 0 }, { code: "M9", name: "Ролик Б", model: "9Bot", qty: 0 },
+      { code: "M49", name: "Ролик В", model: "YGW 4.0", model2: "9Bot", qty: 0 }, { code: "M0", name: "Ролик Г", model: "", qty: 0 });
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    eq(await p.isVisible("#modelsBtn"), true, "у hleb кнопка есть");
+    const codes = async () => { await p.fill("#newItemName", "ролик"); await p.waitForTimeout(100);
+      return p.$$eval("#addSuggestBox .suggest-item .code", (a) => a.map((e) => e.textContent).sort()); };
+    eq(await codes(), ["M0", "M4", "M49", "M9"], "все модели включены");
+    await p.fill("#newItemName", ""); await p.waitForTimeout(100);
+    await p.click("#modelsBtn");
+    eq(await p.$$eval("#modelsPop .sw", (a) => a.map((e) => e.dataset.model + ":" + e.checked)), ["YGW 4.0:true", "YGW 5.0:true", "9Bot:true"], "три переключателя");
+    await p.click('#modelsPop .sw[data-model="9Bot"]');
+    await p.keyboard.press("Escape");
+    eq(await codes(), ["M0", "M4", "M49"], "9Bot выключен: только у 9Bot пропала, у 4.0+9Bot и без модели — есть");
+    await sync(p);
+    eq(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.offModels, ["9Bot"], "настройка на сервере");
+    const d2 = await device(s, { login: "ivan", role: "user" }), p2 = await d2.open("/uchet/"); await sync(p2);
+    eq(await p2.evaluate(() => document.getElementById("modelsWrap").hidden), true, "у других кнопки нет");
+    eq(d.errors.concat(d2.errors), [], "ошибки страницы"); await d.close(); await d2.close();
+  },
+
   async "фото деталей: строка в две строки у hleb и ремонтника, загрузка в окне правки"() {
     const s = seededServer();
     const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
