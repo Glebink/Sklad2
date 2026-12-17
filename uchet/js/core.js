@@ -71,6 +71,11 @@ function saveBestStock(data) {
   scheduleSync();
 }
 let bestStock = loadBestStock();
+// Остатки третьего склада «ЦС» (Центральный) — так же отдельно от 1С: { savedAt, rows: [{code,name,qty}] }
+const CS_STOCK_KEY = "sklad2_cs_stock_v1";
+function loadCsStock() { try { const raw = localStorage.getItem(CS_STOCK_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+function saveCsStock(data) { try { localStorage.setItem(CS_STOCK_KEY, JSON.stringify(data)); } catch (e) {} scheduleSync(); }
+let csStock = loadCsStock();
 
 // Список на перемещение — что нужно привезти со второго склада.
 const TRANSFER_KEY = "sklad2_transfer_list_v1";

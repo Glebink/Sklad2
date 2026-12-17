@@ -10,6 +10,7 @@ const BACKUP_KEYS = [
   "potreblenie_onec_v1",
   "potreblenie_transfer_list_v1",
   "potreblenie_best_stock_v1",
+  "potreblenie_cs_stock_v1",
   "potreblenie_inventory_v1",
   "potreblenie_sort_state_v1",
   "potreblenie_sync_history_v1"
@@ -88,7 +89,7 @@ document.getElementById("backupFileInput").addEventListener("change", (e) => {
 // В браузере это тот же ключ, что и раньше: sklad2_checks_v1_hleb (= CHECKS_KEY).
 const CHECKS_SYNC_KEY = "potreblenie_checks_v1_hleb";
 const SYNC_KEYS = isShift() ? ["potreblenie_data_by_date_v3"]
-  : BACKUP_KEYS.slice(0, 6).concat(MY_LOGIN === "hleb" ? [CHECKS_SYNC_KEY] : []);   // в бэкапе они названы по-старому (potreblenie_*)
+  : BACKUP_KEYS.slice(0, 7).concat(MY_LOGIN === "hleb" ? [CHECKS_SYNC_KEY] : []);   // в бэкапе они названы по-старому (potreblenie_*)
 const MERGE_NO_BASE = [CHECKS_SYNC_KEY, "potreblenie_inventory_v1"];   // сливаются и без базы — см. runSync
 const SYNC_FIELD = {
   potreblenie_data_by_date_v3: "dataByDate",
@@ -96,6 +97,7 @@ const SYNC_FIELD = {
   potreblenie_onec_v1: "onec",
   potreblenie_transfer_list_v1: "transferList",
   potreblenie_best_stock_v1: "bestStock",
+  potreblenie_cs_stock_v1: "csStock",
   potreblenie_inventory_v1: "inventory",
   potreblenie_checks_v1_hleb: "checks"
 };
@@ -105,6 +107,7 @@ const SYNC_LABEL = {
   potreblenie_onec_v1: "1С",
   potreblenie_transfer_list_v1: "Список перемещения",
   potreblenie_best_stock_v1: "Остатки Бестужевской",
+  potreblenie_cs_stock_v1: "Остатки ЦС",
   potreblenie_inventory_v1: "Инвентаризация",
   potreblenie_checks_v1_hleb: "Галочки «учтено»"
 };
@@ -549,6 +552,10 @@ function applySyncPayload(payload) {
       bestStock = payload.bestStock;
       saveBestStock(bestStock);
     }
+    if (payload.csStock && Array.isArray(payload.csStock.rows)) {
+      csStock = payload.csStock;
+      saveCsStock(csStock);
+    }
     if (payload.checks && typeof payload.checks === "object" && !Array.isArray(payload.checks)) {
       localChecks = payload.checks;    // bindCurrent ниже привяжет галочки выбранной заявки
       saveChecksLocal();
@@ -624,7 +631,7 @@ function isValidRemote(rk, v) {
     return !!v && Array.isArray(v.parts);
   }
   if (rk === "potreblenie_transfer_list_v1") return Array.isArray(v);
-  if (rk === "potreblenie_best_stock_v1") return !!v && Array.isArray(v.rows);
+  if (rk === "potreblenie_best_stock_v1" || rk === "potreblenie_cs_stock_v1") return !!v && Array.isArray(v.rows);
   if (rk === "potreblenie_inventory_v1" || rk === CHECKS_SYNC_KEY) return !!v && typeof v === "object" && !Array.isArray(v);
   return false;
 }
@@ -812,7 +819,7 @@ function mergeSyncValue(rk, B, L, R) {
     if (rk === "potreblenie_transfer_list_v1") {
       return mergeItemList("t", B, L, R, (b, l, r) => r);
     }
-    if (rk === "potreblenie_best_stock_v1") {
+    if (rk === "potreblenie_best_stock_v1" || rk === "potreblenie_cs_stock_v1") {
       return ((L && L.savedAt) || 0) > ((R && R.savedAt) || 0) ? L : R;   // это выгрузка целиком: берём более свежую
     }
     if (rk === "potreblenie_inventory_v1") return mergeInventory(B, L, R);

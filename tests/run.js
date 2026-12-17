@@ -204,6 +204,21 @@ function seededServer() {
 const TODAY = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);   // по Москве, как в приложении
 
 /* ---------- тесты ---------- */
+// Маленький .xlsx (zip без сжатия, только лист 1 со строками inlineStr) — для теста импорта остатков
+function makeXlsx(rows) {
+  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const col = (i) => String.fromCharCode(65 + i);
+  const xml = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+    rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => typeof v === "number" ? `<c r="${col(ci)}${ri + 1}"><v>${v}</v></c>`
+      : `<c r="${col(ci)}${ri + 1}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`).join("") + "</row>").join("") + "</sheetData></worksheet>";
+  const name = Buffer.from("xl/worksheets/sheet1.xml"), data = Buffer.from(xml, "utf8");
+  const loc = Buffer.alloc(30); loc.writeUInt32LE(0x04034b50, 0); loc.writeUInt16LE(20, 4); loc.writeUInt32LE(data.length, 18); loc.writeUInt32LE(data.length, 22); loc.writeUInt16LE(name.length, 26);
+  const cen = Buffer.alloc(46); cen.writeUInt32LE(0x02014b50, 0); cen.writeUInt16LE(20, 4); cen.writeUInt16LE(20, 6); cen.writeUInt32LE(data.length, 20); cen.writeUInt32LE(data.length, 24); cen.writeUInt16LE(name.length, 28); cen.writeUInt32LE(0, 42);
+  const off = loc.length + name.length + data.length, cenLen = cen.length + name.length;
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(cenLen, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([loc, name, data, cen, name, end]);
+}
+
 const tests = {
   async "учёт: заявка, позиции, количество, отмена, обмен с сервером"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/");
@@ -433,6 +448,37 @@ const tests = {
     eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [false, true], "открыли категории — список узлов закрылся");
     await p.click("#whGroupBtn"); await p.waitForTimeout(100);
     eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [true, false], "открыли узлы — список категорий закрылся");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "импорт остатков: три склада, любой — отдельно, сохраняются только по «Импортировать»"() {
+    const s = seededServer();
+    const d = await device(s), p = await d.open("/uchet/#onec"); await sync(p);
+    const file = (rows) => ({ name: "ост.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: makeXlsx([["Артикул", "Номенклатура", "В наличии"]].concat(rows)) });
+    const kv = (k) => (s.db.sklad_kv.find((r) => r.key === k) || {}).value;
+    const onec0 = JSON.stringify(kv("potreblenie_onec_v1"));
+    await p.click("#ocImportBtn");
+    eq(await p.$$eval("#ocImportOverlay .field-label", (a) => a.map((e) => e.textContent)),
+      ["Склад «Ферма» — мой (обновит остатки в 1С)", "Склад «Бестужевская» (сохранится отдельно)", "Склад «ЦС» — Центральный (сохранится отдельно)"], "три склада");
+    eq(await p.isVisible("#ocImportHint"), false, "пояснений нет");
+    // только Бестужевская — без «Фермы»
+    await p.setInputFiles("#ocImportFileBest", file([["B1", "Болт", 5], ["B2", "Гайка", 0]]));
+    await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileBestInfo").textContent));
+    eq(await p.evaluate(() => bestStock), null, "при выборе файла ещё не сохранено");
+    await p.click("#ocImportRun"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => bestStock.rows.map((r) => r.code + ":" + r.qty)), ["B1:5", "B2:0"], "Бестужевская сохранена отдельно");
+    // только ЦС
+    await p.click("#ocImportBtn");
+    eq(await p.textContent("#ocImportFileBestInfo").then((t) => /Загружено 2 позиций/.test(t)), true, "видно, что Бестужевская загружена");
+    await p.setInputFiles("#ocImportFileCs", file([["C1", "Шайба", 7]]));
+    await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileCsInfo").textContent));
+    await p.click("#ocImportRun"); await p.waitForTimeout(150);
+    eq(await p.evaluate(() => csStock.rows.map((r) => r.code + ":" + r.qty)), ["C1:7"], "ЦС сохранён");
+    await sync(p);
+    eq(kv("potreblenie_best_stock_v1").rows.length, 2, "Бестужевская на сервере");
+    eq(kv("potreblenie_cs_stock_v1").rows.map((r) => r.code), ["C1"], "ЦС на сервере");
+    eq(JSON.stringify(kv("potreblenie_onec_v1")), onec0, "1С («Ферма») не тронута");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

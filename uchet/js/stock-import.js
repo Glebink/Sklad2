@@ -147,19 +147,18 @@ function findOcItemByName(name) {
   const i = onec.parts.findIndex((it) => normItemName(it.name) === target);
   return i === -1 ? null : { section: "parts", index: i };
 }
+function stockInfo(st) {
+  if (!st || !st.rows) return "";
+  const d = new Date(st.savedAt);
+  return `Загружено ${st.rows.length} позиций (${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}).`;
+}
 function openOcImport() {
-  document.getElementById("ocImportFile").value = "";
-  document.getElementById("ocImportFileBest").value = "";
-  ocImportFileRows = null;
+  ["ocImportFile", "ocImportFileBest", "ocImportFileCs"].forEach((id) => { document.getElementById(id).value = ""; });
+  ocImportFileRows = ocImportFileRowsBest = ocImportFileRowsCs = null;
   document.getElementById("ocImportFileInfo").textContent = "";
-  // Показываем, что уже загружено по второму складу и когда
-  const bestInfo = document.getElementById("ocImportFileBestInfo");
-  if (bestStock && bestStock.rows) {
-    const d = new Date(bestStock.savedAt);
-    bestInfo.textContent = `Загружено ${bestStock.rows.length} позиций (${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0,5)}).`;
-  } else {
-    bestInfo.textContent = "";
-  }
+  // что уже загружено по второму и третьему складу и когда
+  document.getElementById("ocImportFileBestInfo").textContent = stockInfo(bestStock);
+  document.getElementById("ocImportFileCsInfo").textContent = stockInfo(csStock);
   openModal("ocImportOverlay");
 }
 function closeOcImport() {
@@ -170,46 +169,30 @@ document.getElementById("ocImportClose").addEventListener("click", closeOcImport
 document.getElementById("ocImportOverlay").addEventListener("click", (e) => {
   if (e.target.id === "ocImportOverlay") closeOcImport();
 });
-// Файл .xlsx, выбранный пользователем (если выбран — он в приоритете
-// перед ручной вставкой в текстовое поле).
-let ocImportFileRows = null;
-document.getElementById("ocImportFile").addEventListener("change", async (e) => {
-  const file = e.target.files && e.target.files[0];
-  const info = document.getElementById("ocImportFileInfo");
-  ocImportFileRows = null;
-  if (!file) { info.textContent = ""; return; }
-  info.textContent = "Читаю файл…";
-  try {
-    const rows = await parseXlsxFile(file);
-    ocImportFileRows = rows;
-    const withQty = rows.filter((r) => r.qty > 0).length;
-    info.textContent = `Файл прочитан: ${rows.length} строк (с остатком — ${withQty}). Нажмите «Импортировать».`;
-  } catch (err) {
-    info.textContent = "Не удалось прочитать файл: " + err.message;
-    alert("Не удалось прочитать файл .xlsx: " + err.message +
-          "\nМожно вставить строки вручную в поле ниже.");
-  }
-});
-
-// Второй склад «Бестужевская»: файл только сохраняется отдельно, в список
-// 1С ничего не подмешивается. Пригодится для сравнения остатков между
-// складами — обрабатываем сразу при выборе файла, кнопка не нужна.
-document.getElementById("ocImportFileBest").addEventListener("change", async (e) => {
-  const file = e.target.files && e.target.files[0];
-  const info = document.getElementById("ocImportFileBestInfo");
-  if (!file) { info.textContent = ""; return; }
-  info.textContent = "Читаю файл…";
-  try {
-    const rows = await parseXlsxFile(file);
-    bestStock = { savedAt: Date.now(), rows };
-    saveBestStock(bestStock);
-    const withQty = rows.filter((r) => r.qty > 0).length;
-    info.textContent = `Сохранено: ${rows.length} позиций (с остатком — ${withQty}). Список 1С не изменён.`;
-  } catch (err) {
-    info.textContent = "Не удалось прочитать файл: " + err.message;
-    alert("Не удалось прочитать файл .xlsx: " + err.message);
-  }
-});
+// Файлы трёх складов: читаются при выборе, а применяются только по «Импортировать» —
+// любой склад можно загрузить отдельно, без остальных.
+let ocImportFileRows = null, ocImportFileRowsBest = null, ocImportFileRowsCs = null;
+function bindStockFile(inputId, infoId, set) {
+  document.getElementById(inputId).addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    const info = document.getElementById(infoId);
+    set(null);
+    if (!file) { info.textContent = ""; return; }
+    info.textContent = "Читаю файл…";
+    try {
+      const rows = await parseXlsxFile(file);
+      set(rows);
+      const withQty = rows.filter((r) => r.qty > 0).length;
+      info.textContent = `Файл прочитан: ${rows.length} строк (с остатком — ${withQty}). Нажмите «Импортировать».`;
+    } catch (err) {
+      info.textContent = "Не удалось прочитать файл: " + err.message;
+      alert("Не удалось прочитать файл .xlsx: " + err.message);
+    }
+  });
+}
+bindStockFile("ocImportFile", "ocImportFileInfo", (r) => { ocImportFileRows = r; });
+bindStockFile("ocImportFileBest", "ocImportFileBestInfo", (r) => { ocImportFileRowsBest = r; });
+bindStockFile("ocImportFileCs", "ocImportFileCsInfo", (r) => { ocImportFileRowsCs = r; });
 
 /* ==================== Список на перемещение ====================
    Что нужно привезти со второго склада. Пополняется кнопкой «+» из окна
@@ -505,9 +488,18 @@ document.getElementById("ocComparePrint").addEventListener("click", () => {
 });
 
 document.getElementById("ocImportRun").addEventListener("click", () => {
-  const rows = ocImportFileRows;
-  if (!rows) { alert("Выберите файл .xlsx."); return; }
-  if (rows.length === 0) { alert("Не удалось распознать ни одной строки."); return; }
+  const f = ocImportFileRows, b = ocImportFileRowsBest, c = ocImportFileRowsCs;
+  if (!f && !b && !c) { alert("Выберите файл .xlsx хотя бы одного склада."); return; }
+  if ([f, b, c].some((r) => r && r.length === 0)) { alert("Не удалось распознать ни одной строки в файле."); return; }
+  const done = [];
+  if (f) { const m = importFermaRows(f); if (m === null) return; done.push(m); }   // отмена — не сохраняем ничего
+  if (b) { bestStock = { savedAt: Date.now(), rows: b }; saveBestStock(bestStock); done.push(`«Бестужевская»: сохранено ${b.length} поз.`); }
+  if (c) { csStock = { savedAt: Date.now(), rows: c }; saveCsStock(csStock); done.push(`«ЦС»: сохранено ${c.length} поз.`); }
+  closeOcImport();
+  alert("Готово.\n" + done.join("\n"));
+});
+// Импорт «Фермы» в список 1С. Возвращает строку итога или null, если отменили.
+function importFermaRows(rows) {
 
   // Импорт только обновляет остаток имеющихся позиций и добавляет новые;
   // названия, модели и категории не трогает. Ключ строки — код + название:
@@ -577,14 +569,14 @@ document.getElementById("ocImportRun").addEventListener("click", () => {
       `Обычно так бывает, когда отчёт выгружен с отбором — по группе, складу или конкретному товару, а не по всей номенклатуре.\n\n` +
       `Импортировать только остатки из файла, НЕ обнуляя остальные?`
     );
-    if (!ok) return;
+    if (!ok) return null;
     zeroed.length = 0;      // обнуление отменяем, обновляем только то, что в файле
   }
 
   const zeroMsg = zeroed.length
     ? `\n\nЕщё ${zeroed.length} поз. есть в списке, но отсутствуют в файле — их остаток будет обнулён.`
     : "";
-  if (!confirm(`Импорт: обновить остаток у ${updated} поз., добавить новых в 1С — ${added}.${zeroMsg}\n\nСклад не изменится. Продолжить?`)) return;
+  if (!confirm(`Импорт: обновить остаток у ${updated} поз., добавить новых в 1С — ${added}.${zeroMsg}\n\nСклад не изменится. Продолжить?`)) return null;
 
   rebuildCrossIndexes();
   pushOcHistory();
@@ -604,6 +596,5 @@ document.getElementById("ocImportRun").addEventListener("click", () => {
   zeroed.forEach((z) => { onec[z.section][z.index].qty = 0; });
   saveOneC();
   renderOneCAll();
-  closeOcImport();
-  alert(`Готово: обновлено ${updated}, добавлено ${added}` + (zeroed.length ? `, обнулено ${zeroed.length}` : "") + ".");
-});
+  return `«Ферма»: обновлено ${updated}, добавлено ${added}` + (zeroed.length ? `, обнулено ${zeroed.length}` : "") + ".";
+}

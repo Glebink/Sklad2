@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612170640">
-<link rel="stylesheet" href="../auth.css?v=2612170640">
+<link rel="stylesheet" href="style.css?v=2612170652">
+<link rel="stylesheet" href="../auth.css?v=2612170652">
 </head>
 <body>
 
@@ -691,25 +691,19 @@
 <div class="modal-overlay" id="ocImportOverlay">
   <div class="modal-box wide">
     <p class="modal-title">Импорт остатков в 1С</p>
-    <div class="footer-note mb-6">
-      Выгрузка <b>.xlsx</b> из 1С («Остатки и доступность товаров») —
-      столбцы Артикул / Номенклатура / В наличии распознаются сами.
-    </div>
-
     <div class="field-label">Склад «Ферма» — мой (обновит остатки в 1С)</div>
     <input type="file" id="ocImportFile" accept=".xlsx" class="file-input">
     <div class="footer-note mb-10" id="ocImportFileInfo"></div>
 
-    <div class="field-label">Склад «Бестужевская» — второй (сохранится отдельно)</div>
+    <div class="field-label">Склад «Бестужевская» (сохранится отдельно)</div>
     <input type="file" id="ocImportFileBest" accept=".xlsx" class="file-input">
-    <div class="footer-note mb-6" id="ocImportFileBestInfo"></div>
+    <div class="footer-note mb-10" id="ocImportFileBestInfo"></div>
+
+    <div class="field-label">Склад «ЦС» — Центральный (сохранится отдельно)</div>
+    <input type="file" id="ocImportFileCs" accept=".xlsx" class="file-input">
+    <div class="footer-note mb-6" id="ocImportFileCsInfo"></div>
     <button class="util full-w mb-8" id="ocCompareBtn">⚖️ Сравнить остатки</button>
     <button class="util full-w mb-8" id="ocTransferBtn">🚚 Перемещение</button>
-    <div class="footer-note mt-6" id="ocImportHint">
-      Существующие позиции: обновится только остаток (название, код и связь
-      с учётом не трогаются). Новые позиции добавятся в 1С.
-      Модель проставится автоматически по метке в названии.
-    </div>
     <div class="modal-actions mt-10">
       <button class="confirm-no" id="ocImportClose">Отмена</button>
       <button class="confirm-yes accent" id="ocImportRun">Импортировать</button>
@@ -834,23 +828,23 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612170640"></script>
+<script src="../auth.js?v=2612170652"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612170640"></script>
-<script src="js/search.js?v=2612170640"></script>
-<script src="js/consumption.js?v=2612170640"></script>
-<script src="js/tickets.js?v=2612170640"></script>
-<script src="js/warehouse.js?v=2612170640"></script>
-<script src="js/tabs.js?v=2612170640"></script>
-<script src="js/stock-import.js?v=2612170640"></script>
-<script src="js/onec.js?v=2612170640"></script>
-<script src="js/ui.js?v=2612170640"></script>
-<script src="js/sync.js?v=2612170640"></script>
-<script src="js/inventory.js?v=2612170640"></script>
-<script src="js/orders.js?v=2612170640"></script>
-<script src="js/map.js?v=2612170640"></script>
-<script src="js/accounts.js?v=2612170640"></script>
-<script src="js/start.js?v=2612170640"></script>
+<script src="js/core.js?v=2612170652"></script>
+<script src="js/search.js?v=2612170652"></script>
+<script src="js/consumption.js?v=2612170652"></script>
+<script src="js/tickets.js?v=2612170652"></script>
+<script src="js/warehouse.js?v=2612170652"></script>
+<script src="js/tabs.js?v=2612170652"></script>
+<script src="js/stock-import.js?v=2612170652"></script>
+<script src="js/onec.js?v=2612170652"></script>
+<script src="js/ui.js?v=2612170652"></script>
+<script src="js/sync.js?v=2612170652"></script>
+<script src="js/inventory.js?v=2612170652"></script>
+<script src="js/orders.js?v=2612170652"></script>
+<script src="js/map.js?v=2612170652"></script>
+<script src="js/accounts.js?v=2612170652"></script>
+<script src="js/start.js?v=2612170652"></script>
 
 </body>
 </html>
