@@ -1,5 +1,5 @@
 'use strict';
-/* Номера на самокаты (роль mover и hleb).
+/* Номера на самокаты (роли mover, foreman и hleb).
    Мувер сканирует QR на самокате (внутри — ссылка вида https://go.yandex/scooters?number=HC188A, берём номер),
    отмечает, какие номера нужны (передний, задний, левый, правый), и самокат попадает в общий список дня.
    Тот, кто клеит, видит список, берёт самокат («Взять» → «В работе») и отмечает сделанные номера;
@@ -41,12 +41,12 @@ function fmtTime(iso) { const d = new Date(new Date(iso).getTime() + 3 * 3600 * 
 let ROLE = null, LOGIN = "";
 try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; LOGIN = c.login || ""; } } catch (e) {}
 function leaveIfNotAllowed() {
-  if (!ROLE || ROLE === "mover" || ROLE === "requester") return false;
+  if (!ROLE || ROLE === "mover" || ROLE === "requester" || ROLE === "foreman") return false;
   location.replace(ROLE === "repair" ? "../zakaz/" : "../uchet/");
   return true;
 }
 function applyRole() {
-  document.body.classList.toggle("nm-mover", ROLE !== "requester");
+  document.body.classList.toggle("nm-mover", ROLE !== "requester" && ROLE !== "foreman");
 }
 if (!leaveIfNotAllowed()) { try { localStorage.setItem("sklad2_last_module", "nomera"); } catch (e) {} }
 applyRole();
@@ -352,7 +352,7 @@ $("nmTabHist").addEventListener("click", (e) => { e.preventDefault(); setMode("h
 /* ---------- меню разделов, аккаунт ---------- */
 (function () {
   const btn = $("modMenuBtn"), panel = $("modMenuPanel");
-  btn.addEventListener("click", (e) => { e.stopPropagation(); if (ROLE === "requester") panel.classList.toggle("open"); });
+  btn.addEventListener("click", (e) => { e.stopPropagation(); if (ROLE === "requester" || ROLE === "foreman") panel.classList.toggle("open"); });
   document.addEventListener("click", (e) => { if (!panel.classList.contains("open")) return; if (e.target.closest("#modMenuPanel") || e.target.closest("#modMenuBtn")) return; panel.classList.remove("open"); });
   $("modNmBtn").addEventListener("click", () => panel.classList.remove("open"));
 })();

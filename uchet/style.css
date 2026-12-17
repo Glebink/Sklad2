@@ -1694,7 +1694,7 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .acc-link-btns .util { min-height: 34px; padding: 0 12px; font-size: 13px; }
 /* должность: выбор при создании и в карточке */
 .acc-titles { height: 38px; }
-.acc-titles .ms-opt { flex: 1 1 0; font-size: 13px; }
+.acc-titles .ms-opt { flex: 1 1 0; font-size: 12px; }
 .modal-box .acc-title-sel { flex: none; width: auto; height: auto; margin: 0; padding: 3px 6px; font: inherit; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; }
 /* «Аккаунты»: ✕ вверху справа (и «Закрыть» внизу) */
 .acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }

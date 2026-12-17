@@ -42,7 +42,7 @@ function applyRole() {
   document.body.classList.toggle("role-shift", ROLE === "shift");
   document.body.classList.toggle("kb-admin", isAdmin());
   $("kbNewBtn").hidden = !isAdmin();
-  const nl = $("modNomeraLink"); if (nl) nl.hidden = !isAdmin();
+  const nl = $("modNomeraLink"); if (nl) nl.hidden = !(isAdmin() || ROLE === "foreman");
   $("kbAddFileBtn").hidden = !isAdmin();
 }
 applyRole();

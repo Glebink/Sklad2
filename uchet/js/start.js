@@ -29,7 +29,7 @@ renderWarehouseAll();
 // а не после ответа сервера при входе: иначе она появлялась с задержкой в несколько секунд.
 document.getElementById("tabInvBtn").hidden = !canInventory();
 document.getElementById("tabOrdersBtn").hidden = !canOrders();
-{ const nl = document.getElementById("modNomeraLink"); if (nl) nl.hidden = MY_LOGIN !== "hleb"; }
+{ const nl = document.getElementById("modNomeraLink"); if (nl) nl.hidden = !(MY_LOGIN === "hleb" || ROLE === "foreman"); }
 document.getElementById("tabMapBtn").hidden = !canMap();
 updateModelsBtn();
 (function () {
@@ -62,7 +62,7 @@ if (window.Auth) {
         if (r) MY_LOGIN = r.login;
         document.getElementById("tabInvBtn").hidden = !canInventory();   // инвентаризация и заказы — только hleb
         document.getElementById("tabOrdersBtn").hidden = !canOrders();
-        { const nl = document.getElementById("modNomeraLink"); if (nl) nl.hidden = MY_LOGIN !== "hleb"; }
+        { const nl = document.getElementById("modNomeraLink"); if (nl) nl.hidden = !(MY_LOGIN === "hleb" || ROLE === "foreman"); }
         document.getElementById("tabMapBtn").hidden = !canMap();
         updateModelsBtn();
         if (invOpen && !canInventory()) switchTab("onec");

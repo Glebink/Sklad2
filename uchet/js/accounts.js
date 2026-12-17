@@ -7,7 +7,7 @@
    account_set_name, account_set_disabled, account_set_photos) — они же проверяют, что это hleb.
    Пароль хранится копией для hleb (account_passwords) — так решили 24.11; пароли — строчными.
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
-const ACC_ROLE = { requester: "Заявитель", boss: "Начальник", shift: "Сменщик", repair: "Ремонтник", mover: "Мувер" };
+const ACC_ROLE = { requester: "Заявитель", boss: "Начальник", shift: "Сменщик", repair: "Ремонтник", mover: "Мувер", foreman: "Бригадир" };
 let accRows = [];
 function accMsg(text, err) {
   const el = document.getElementById("accMsg");
@@ -19,7 +19,7 @@ async function accRpc(fn, args) {
   return r.data;
 }
 let accPhotos = {}, accTitles = {};   // + должность: Ремонтник / Электронщик / Мувер (права одинаковые)
-const ACC_TITLES = ["Ремонтник", "Электронщик", "Мувер"];   // логин → можно ли фотографировать детали (profiles.photos)
+const ACC_TITLES = ["Ремонтник", "Электронщик", "Мувер", "Бригадир"];   // логин → можно ли фотографировать детали (profiles.photos)
 async function accLoad() {
   try {
     const [rows, p] = await Promise.all([accRpc("accounts_list"), Auth.withTimeout(Auth.sb.from("profiles").select("login, photos, title"), 15000)]);
@@ -34,7 +34,7 @@ function accRender() {
   // выключенные — в самый низ (порядок остальных — как отдаёт сервер: ремонтники, потом остальные)
   const list = accRows.filter((a) => !a.disabled).concat(accRows.filter((a) => a.disabled));
   document.getElementById("accList").innerHTML = list.map((a) => {
-    const repair = a.role === "repair" || a.role === "mover";   // права ремонтника — только /zakaz/, мувера — только /nomera/; роль задаёт должность
+    const repair = a.role === "repair" || a.role === "mover" || a.role === "foreman";   // права ремонтника — только /zakaz/, мувера — только /nomera/; роль задаёт должность
     return `<div class="acc-row${a.disabled ? " off" : ""}" data-login="${escapeHtml(a.login)}">`
       + `<div class="acc-top"><b>${escapeHtml(a.name || a.login)}</b>${a.disabled ? `<span class="acc-role">отключён</span>`
         : repair ? `<select class="acc-title-sel" data-title aria-label="Должность">${ACC_TITLES.map((t) => `<option${t === accTitles[a.login] ? " selected" : ""}>${t}</option>`).join("")}</select>`

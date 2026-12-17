@@ -13,13 +13,14 @@ function makeServer() {
   let tick = 0;
   const stamp = () => new Date(Date.UTC(2026, 0, 1) + ++tick * 1000).toISOString();
   const db = { sklad_kv: [], kb_cells: [], parts_orders: [], user_avatars: [], plate_jobs: [], files: {},
-    profiles: [{ login: "hleb", name: "Заявитель", role: "requester" }, { login: "ivan", name: "Иван", role: "repair" }, { login: "petr", name: "Пётр", role: "repair" }, { login: "nikita", name: "Никита", role: "mover" }, { login: "ilya", name: "Илья", role: "mover" }] };
+    profiles: [{ login: "hleb", name: "Заявитель", role: "requester" }, { login: "ivan", name: "Иван", role: "repair" }, { login: "petr", name: "Пётр", role: "repair" }, { login: "nikita", name: "Никита", role: "mover" }, { login: "ilya", name: "Илья", role: "mover" }, { login: "brig", name: "Борис", role: "foreman" }] };
   const match = (row, filters) => filters.every(([k, op, v]) => (op === "in" ? v.includes(row[k]) : op === "lt" ? row[k] < v : row[k] === v));
   // parts_orders — права как в RLS и триггере на сервере
-  const ROLES = { hleb: "requester", sklad: "shift", nikita: "mover", ilya: "mover" };
+  const ROLES = { hleb: "requester", sklad: "shift", nikita: "mover", ilya: "mover", brig: "foreman" };
   const roleOf = (l) => ROLES[l] || "repair";
-  const ordSee = (r, login) => r.author === login || (login === "hleb" && !!r.sent_at);
-  const ordEdit = (r, login) => roleOf(login) === "repair" ? r.author === login && (r.status === "new" || r.status === "picking") && !r.accounted_at : login === "hleb" && !!r.sent_at;
+  const isHleb = (l) => l === "hleb" || roleOf(l) === "foreman";   // бригадир — как hleb в заказах
+  const ordSee = (r, login) => r.author === login || (isHleb(login) && !!r.sent_at);
+  const ordEdit = (r, login) => roleOf(login) === "repair" ? r.author === login && (r.status === "new" || r.status === "picking") && !r.accounted_at : isHleb(login) && !!r.sent_at;
   function ordersQuery(q, login) {
     const rows = db.parts_orders, copy = (x) => JSON.parse(JSON.stringify(x));
     if (q.op === "insert") {
@@ -30,7 +31,7 @@ function makeServer() {
     }
     const hit = rows.filter((r) => match(r, q.filters) && ordSee(r, login));
     if (q.op === "update") {
-      if (login !== "hleb" && ["status", "hleb_items", "base_items", "cell"].some((k) => k in q.payload)) return { error: { message: "Статус и сборку заказа меняет кладовщик." } };
+      if (!isHleb(login) && ["status", "hleb_items", "base_items", "cell"].some((k) => k in q.payload)) return { error: { message: "Статус и сборку заказа меняет кладовщик." } };
       const ok = hit.filter((r) => ordEdit(r, login));
       ok.forEach((r) => {
         const p = copy(q.payload);
@@ -40,7 +41,7 @@ function makeServer() {
       });
       return { data: copy(ok) };
     }
-    if (q.op === "delete") { const del = hit.filter((r) => (r.author === login && !r.sent_at) || (login === "hleb" && r.sent_at)); db.parts_orders = rows.filter((r) => !del.includes(r)); return { data: null }; }
+    if (q.op === "delete") { const del = hit.filter((r) => (r.author === login && !r.sent_at) || (isHleb(login) && r.sent_at)); db.parts_orders = rows.filter((r) => !del.includes(r)); return { data: null }; }
     return { data: copy(hit) };
   }
   // user_avatars — читает свою и hleb все, пишет только ремонтник свою
@@ -71,7 +72,7 @@ function makeServer() {
     return "";
   }
   function platesQuery(q, login) {
-    const copy = (x) => JSON.parse(JSON.stringify(x)), role = roleOf(login), ok = role === "mover" || role === "requester";
+    const copy = (x) => JSON.parse(JSON.stringify(x)), role = roleOf(login), ok = role === "mover" || role === "requester" || role === "foreman";
     if (!ok) return q.op === "select" ? { data: [] } : { error: { message: "RLS plate_jobs" } };
     const rows = db.plate_jobs;
     if (q.op === "insert") {
@@ -120,13 +121,13 @@ function makeServer() {
   function rpc({ fn, args }, login) {
     if (!/^account/.test(fn)) return { data: true };
     if (login !== "hleb") return { error: { message: "Только hleb управляет аккаунтами" } };
-    const prof = (l) => db.profiles.find((p) => p.login === l && (p.role === "repair" || p.role === "mover"));
+    const prof = (l) => db.profiles.find((p) => p.login === l && (p.role === "repair" || p.role === "mover" || p.role === "foreman"));
     if (fn === "accounts_list") return { data: db.profiles.map((p) => ({ login: p.login, name: p.name, role: p.role, disabled: disabled.has(p.login), password: passwords[p.login] || null })) };
     if (fn === "account_create") {
       const l = args.p_login.toLowerCase();
       if (db.profiles.some((p) => p.login === l)) return { error: { message: "Логин " + l + " уже занят" } };
       if (args.p_password.length < 6) return { error: { message: "Пароль — не меньше 6 символов" } };
-      db.profiles.push({ login: l, name: args.p_name || args.p_login, role: args.p_title === "Мувер" ? "mover" : "repair", title: args.p_title || "Ремонтник" }); passwords[l] = args.p_password.toLowerCase();
+      db.profiles.push({ login: l, name: args.p_name || args.p_login, role: ({ "Мувер": "mover", "Бригадир": "foreman" })[args.p_title] || "repair", title: args.p_title || "Ремонтник" }); passwords[l] = args.p_password.toLowerCase();
       return { data: null };
     }
     const p = prof(args.p_login);
@@ -134,7 +135,7 @@ function makeServer() {
     if (fn === "account_set_password") passwords[p.login] = args.p_password.toLowerCase();
     if (fn === "account_set_name") p.name = args.p_name;
     if (fn === "account_set_photos") p.photos = args.p_on;
-    if (fn === "account_set_title") { p.title = args.p_title; p.role = args.p_title === "Мувер" ? "mover" : "repair"; }
+    if (fn === "account_set_title") { p.title = args.p_title; p.role = ({ "Мувер": "mover", "Бригадир": "foreman" })[args.p_title] || "repair"; }
     if (fn === "account_set_disabled") { if (args.p_disabled) disabled.add(p.login); else disabled.delete(p.login); }
     return { data: null };
   }
@@ -2119,6 +2120,22 @@ const tests = {
     // сервер не пускает посторонних: ремонтник не добавляет
     eq(s.handle({ op: "query", login: "ivan", args: { table: "plate_jobs", op: "insert", filters: [], payload: { code: "HC1", need: ["front"] } } }).error != null, true, "ремонтник не добавляет");
     eq(a.errors.concat(r.errors, h.errors), [], "ошибки страницы"); await a.close(); await r.close(); await h.close();
+  },
+  async "бригадир: учёт, «Заказы» и «Номера», доступ как у hleb к заказам"() {
+    const s = seededServer();
+    s.db.parts_orders.push({ id: "o1", author: "ivan", items: [{ code: "111", name: "Болт М6", qty: 2 }], status: "new", created_at: "2026-01-01T10:00:00Z", sent_at: "2026-01-01T10:01:00Z", accounted_at: null, updated_at: "2026-01-01T10:01:00Z" });
+    const f = await device(s, { login: "brig", role: "foreman" }), u = await f.open("/uchet/"); await u.waitForTimeout(300);
+    assert(u.url().includes("/uchet/"), "бригадира не переадресует");
+    eq(await u.evaluate(() => [!document.getElementById("tabOrdersBtn").hidden, !document.getElementById("modNomeraLink").hidden, !document.getElementById("tabInvBtn").hidden]), [true, true, false], "«Заказы» и «Номера» есть, инвентаризации нет");
+    await u.evaluate(() => document.getElementById("tabOrdersBtn").click()); await u.waitForTimeout(400);
+    eq(await u.$$eval("#ordCards .t-card", (c) => c.length), 1, "бригадир видит заказ ремонтника");
+    const k = await f.open("/baza/"); eq(await k.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "в «Базе знаний» есть пункт «Номера»");
+    const n = await f.open("/nomera/"); eq(await n.isVisible("#nmCaret"), true, "в «Номерах» есть меню разделов");
+    await n.fill("#nmManualInput", "HC777B"); await n.click("#nmManualBtn"); await n.click('#nmOpts [data-p="front"]'); await n.click("#nmPickYes"); await n.waitForTimeout(150);
+    eq(s.db.plate_jobs.length, 1, "бригадир добавляет самокат");
+    const r = await device(s, { login: "ivan", role: "repair" }); const z = await r.open("/nomera/"); await z.waitForTimeout(300);
+    assert(z.url().includes("/zakaz/"), "ремонтник по-прежнему в заявках");
+    eq(f.errors, [], "ошибки страницы"); await f.close(); await r.close();
   }
 };
 
