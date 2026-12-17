@@ -514,6 +514,9 @@ const tests = {
     eq(await p.isVisible("#ocCompareList"), true, "мимо окна + «Отмена» — окно остаётся");
     await p.click("#ocCompareList .cmp-add"); await p.waitForTimeout(100);
     eq(await p.evaluate(() => transferList.map((t) => t.code + ":" + t.other)), ["S9:12"], "«+» — в перемещение с остатком Бестужевской");
+    eq(await p.evaluate(() => { renderTransferList(); return Array.from(document.querySelectorAll("#ocTransferList .cmp-cell")).map((c) => c.textContent.replace(/\s+/g, " ").trim()); }),
+      await p.evaluate(() => ["Ферма " + transferList[0].mine, "Бестуж. 12", "ЦС —"]), "в перемещении — Ферма / Бестуж / ЦС (на ЦС нет — «—»)");
+    eq(await p.evaluate(() => { transferList.push({ code: "763KG50-01-0", name: "x", model: "", mine: 0, other: 0 }); renderTransferList(); const t = transferList.pop(); renderTransferList(); return [t.other, t.cs]; }), [50, 5000], "остаток ЦС подставляется");
     await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="all"]'); await p.fill("#ocCompareLimit", ""); await p.fill("#ocCompareSearch", "светоотр"); await p.waitForTimeout(100);
     eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["763KG50-01-0"], "поиск");
     p.on("dialog", (dl) => dl.accept()); await p.mouse.click(3, 3); await p.waitForTimeout(100);

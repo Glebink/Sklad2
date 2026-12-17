@@ -227,7 +227,7 @@ function addOcItemToTransfer(section, index) {
     : `«${it.name}» добавлена в список на перемещение. На Бестужевской: ${other}.`);
 }
 function renderTransferList() {
-  const idx = buildBestIndex();
+  const idx = buildBestIndex(), csIdx = buildStockIndex(csStock);
   const summary = document.getElementById("ocTransferSummary");
   const list = document.getElementById("ocTransferList");
   // освежаем цифры по актуальной выгрузке второго склада
@@ -241,6 +241,7 @@ function renderTransferList() {
       found = idx.byName[n] || null;
     }
     t.other = found ? (found.qty || 0) : 0;
+    t.cs = stockQtyIn(csIdx, t);   // остаток на «ЦС»; null — позиции там нет или склад не загружен
     // и свой остаток — из текущего списка 1С
     const mineItem = (t.code ? findOcItemByCode(t.code) : null) || findOcItemByName(t.name);
     if (mineItem) t.mine = onec[mineItem.section][mineItem.index].qty || 0;
@@ -264,8 +265,8 @@ function renderTransferList() {
   });
 }
 function transferAsText() {
-  return "Список на перемещение (с Бестужевской)\n" + transferList.map((t) =>
-    `${t.code ? t.code + " — " : ""}${t.name}: у меня ${t.mine}, там ${t.other}`
+  return "Список на перемещение\nФерма / Бестуж / ЦС\n" + transferList.map((t) =>
+    `${t.code ? t.code + " — " : ""}${t.name}: ${t.mine} / ${t.other} / ${t.cs == null ? "—" : t.cs}`
   ).join("\n");
 }
 document.getElementById("ocTransferBtn").addEventListener("click", () => {
@@ -296,12 +297,13 @@ document.getElementById("ocTransferPrint").addEventListener("click", () => {
       <td>${escapeHtml(t.code || "—")}</td>
       <td style="text-align:center">${t.mine}</td>
       <td style="text-align:center">${t.other}</td>
+      <td style="text-align:center">${t.cs == null ? "—" : t.cs}</td>
     </tr>`).join("");
   document.getElementById("printArea").innerHTML = `
     <h1>Список на перемещение</h1>
-    <div class="print-date">С «Бестужевской» · позиций: ${transferList.length}</div>
+    <div class="print-date">Позиций: ${transferList.length}</div>
     <table>
-      <thead><tr><th>Наименование</th><th style="width:130px;">Код</th><th style="width:70px;">У меня</th><th style="width:90px;">Бестуж.</th></tr></thead>
+      <thead><tr><th>Наименование</th><th style="width:130px;">Код</th><th style="width:70px;">У меня</th><th style="width:90px;">Бестуж.</th><th style="width:70px;">ЦС</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
   window.print();
@@ -413,6 +415,10 @@ function cmpCardHtml(r, idx, added, removeMode) {
       <div class="cmp-cell">
         <div class="cmp-cell-label">Бестуж.</div>
         <div class="cmp-cell-val">${r.other}${r.missing ? " *" : ""}</div>
+      </div>
+      <div class="cmp-cell">
+        <div class="cmp-cell-label">ЦС</div>
+        <div class="cmp-cell-val">${r.cs == null ? "—" : r.cs}</div>
       </div>
       ${removeMode
         ? `<button class="cmp-add danger" data-idx="${idx}" title="Убрать из списка">✕</button>`
