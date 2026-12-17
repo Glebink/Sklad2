@@ -2294,3 +2294,5 @@ html body { overflow-x: clip; }
   .cmp-sub { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); margin-top: 2px; }
   #ocCompareOverlay .modal-actions button { font-size: 14px; padding-left: 6px; padding-right: 6px; }
 }
+.cmp-table th.cmp-sort { cursor: pointer; user-select: none; }
+.cmp-table th.cmp-sort:hover { color: var(--accent); }

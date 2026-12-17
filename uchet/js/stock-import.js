@@ -334,7 +334,7 @@ function stockQtyIn(idx, it) {
    Строки — позиции «1С» (мой склад «Ферма»). Фильтр по категории (как во вкладке «1С»), «Остаток <» — по «Ферме»,
    поиск — по коду и названию. Выбор категории и порог запоминаются на устройстве. */
 const OC_CMP_KEY = "sklad2_oc_compare_v1";
-let ocCmp = (() => { try { const f = JSON.parse(localStorage.getItem(OC_CMP_KEY) || "null"); if (f && (f.cat === "all" || f.cat === "nowh" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all", limit: f.limit }; } catch (e) {} return { cat: "all", model: "all", limit: "" }; })();
+let ocCmp = (() => { try { const f = JSON.parse(localStorage.getItem(OC_CMP_KEY) || "null"); if (f && (f.cat === "all" || f.cat === "nowh" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all", limit: f.limit, desc: !!f.desc }; } catch (e) {} return { cat: "all", model: "all", limit: "", desc: false }; })();
 function saveOcCmp() { try { localStorage.setItem(OC_CMP_KEY, JSON.stringify(ocCmp)); } catch (e) {} }
 function ocCmpCatMatch(it, cat, model) {
   if (cat === "nowh") return !(it.code && warehouseInfoFor(it.code, it.name));
@@ -359,7 +359,9 @@ function runOcCompare() {
     const other = stockQtyIn(bi, it), cs = stockQtyIn(ci, it);
     out.push({ code: it.code || "", name: it.name, model: it.model || "", mine, other: other || 0, best: other, cs, missing: other === null });
   });
-  out.sort((a, b) => a.mine - b.mine || String(a.name).localeCompare(String(b.name), "ru"));
+  // по остатку «Фермы»: от меньшего к большему, нажатие на заголовок — наоборот
+  out.sort((a, b) => (ocCmp.desc ? b.mine - a.mine : a.mine - b.mine) || String(a.name).localeCompare(String(b.name), "ru"));
+  document.getElementById("ocCompareSortArrow").textContent = ocCmp.desc ? "↓" : "↑";
   ocCompareRows = out;
   document.getElementById("ocCompareCatTitle").textContent = ocCmpTitle();
   renderOcCompareList();
@@ -442,6 +444,7 @@ document.getElementById("ocCompareLimit").addEventListener("input", (e) => {
   ocCmp.limit = v === "" ? "" : Math.max(0, parseInt(v, 10) || 0);
   saveOcCmp(); runOcCompare();
 });
+document.getElementById("ocCompareSortMine").addEventListener("click", () => { ocCmp.desc = !ocCmp.desc; saveOcCmp(); runOcCompare(); });
 document.getElementById("ocCompareCatBtn").addEventListener("click", (e) => {
   e.stopPropagation();
   const panel = document.getElementById("ocCompareCatPanel");
