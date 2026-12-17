@@ -163,6 +163,7 @@ function openPick(code, edit) {
   $("nmPickCode").textContent = code;
   const ex = $("nmPickExists"), opts = $("nmOpts");
   $("nmPick").classList.toggle("nm-dupmode", !!j && !pickEditing);
+  if (j && !pickEditing) { try { if (navigator.vibrate) navigator.vibrate([90, 60, 90]); } catch (e) {} }   // повторный скан — ещё и вибрация
   if (j && !pickEditing) {
     $("nmPickTitle").textContent = "Уже в очереди";
     ex.hidden = false;
