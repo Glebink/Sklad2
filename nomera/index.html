@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<title>Номера</title>
+<link rel="manifest" href="../manifest.json">
+<meta name="theme-color" content="#2B4C9B">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Номера">
+<link rel="stylesheet" href="../lib/fonts/fonts.css">
+<!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
+<link rel="stylesheet" href="../uchet/style.css?v=2612171330">
+<link rel="stylesheet" href="style.css?v=2612171330">
+<link rel="stylesheet" href="../auth.css?v=2612171330">
+</head>
+<body class="nm-body">
+
+<!-- Номера на самокаты: мувер сканирует QR, отмечает нужные номера — самокат попадает в общий список дня -->
+<header class="topbar" id="topbar">
+  <div class="topbar-left">
+  <!-- hleb: меню разделов (Учёт / База знаний / Номера); мувер: только значок -->
+  <div class="menu-wrap mod-menu-wrap" id="nmMenuWrap">
+    <button class="brand-btn" id="modMenuBtn" aria-haspopup="true" aria-label="Разделы" title="Разделы">
+      <span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></span>
+      <svg class="brand-caret" id="nmCaret" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="mod-panel" id="modMenuPanel">
+      <a class="mod-item" href="../uchet/">Учёт потребления</a>
+      <a class="mod-item" href="../baza/">База знаний</a>
+      <button type="button" class="mod-item active" id="modNmBtn">Номера</button>
+    </div>
+  </div>
+  <nav class="tabs-strip nm-tabs" aria-label="Разделы">
+    <span class="tab-pair"><a class="tab-btn active" id="nmTabToday" href="#">Сегодня</a><a class="tab-btn" id="nmTabHist" href="#history">История</a></span>
+  </nav>
+  </div>
+  <div class="topbar-right">
+    <span id="appVersionBadge" title="Версия"></span>
+    <button class="iconbtn profile-btn" id="profileBtn" title="Аккаунт" aria-label="Аккаунт">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+      <span class="sync-dot" id="syncDot"></span>
+    </button>
+  </div>
+</header>
+
+<div class="page nm-page">
+
+<!-- Сегодня: сканер, ручной ввод, фильтр, список -->
+<section id="nmToday">
+  <button class="nm-scan" id="nmScanBtn" type="button">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+    <span>Сканировать QR</span>
+  </button>
+  <div class="add-panel one-row nm-manual" id="nmManual">
+    <div class="add-name-wrap">
+      <input type="text" id="nmManualInput" placeholder="Номер вручную" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20">
+      <button type="button" class="add-clear" id="nmManualClear" title="Очистить">✕</button>
+    </div>
+    <button class="util primary" id="nmManualBtn" title="Дальше">+</button>
+  </div>
+  <div class="model-switch nm-filter" id="nmFilter">
+    <button type="button" class="ms-opt active" data-f="queue">Очередь <span id="nmCntQueue"></span></button>
+    <button type="button" class="ms-opt" data-f="work">В работе <span id="nmCntWork"></span></button>
+    <button type="button" class="ms-opt" data-f="done">Готово <span id="nmCntDone"></span></button>
+    <button type="button" class="ms-opt" data-f="all">Все</button>
+  </div>
+  <div class="nm-list" id="nmList"><div class="t-empty">Загрузка…</div></div>
+</section>
+
+<!-- История: прошлые дни, каждый — отдельный список -->
+<section id="nmHist" hidden>
+  <div class="section-head nm-hist-head">
+    <button class="util" id="nmHistBack" hidden>‹ Дни</button>
+    <h2 class="section-title" id="nmHistTitle">История</h2>
+  </div>
+  <div class="nm-list" id="nmHistList"></div>
+</section>
+
+</div>
+
+<!-- Сканер -->
+<div class="nm-scanner" id="nmScanner" hidden>
+  <div class="nm-scan-top">
+    <span id="nmScanMsg">Наведите камеру на QR самоката</span>
+    <button type="button" class="iconbtn" id="nmScanClose" aria-label="Закрыть">✕</button>
+  </div>
+  <video id="nmVideo" playsinline muted autoplay></video>
+  <div class="nm-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="nm-scan-bottom">
+    <button type="button" class="util" id="nmShotBtn">Сфотографировать QR</button>
+    <button type="button" class="util" id="nmTypeBtn">Ввести вручную</button>
+  </div>
+</div>
+<input type="file" id="nmShotFile" accept="image/*" capture="environment" hidden>
+
+<!-- Выбор номеров -->
+<div class="modal-overlay" id="nmPick">
+  <div class="modal-box">
+    <p class="modal-title" id="nmPickTitle">Какие номера сделать?</p>
+    <p class="nm-code" id="nmPickCode"></p>
+    <p class="nm-exists" id="nmPickExists" hidden></p>
+    <div class="nm-opts" id="nmOpts">
+      <button type="button" class="nm-opt" data-p="front">Передний</button>
+      <button type="button" class="nm-opt" data-p="rear">Задний</button>
+      <button type="button" class="nm-opt" data-p="left">Левый</button>
+      <button type="button" class="nm-opt" data-p="right">Правый</button>
+    </div>
+    <div class="modal-actions">
+      <button class="confirm-no" id="nmPickNo">Отмена</button>
+      <button class="confirm-yes accent" id="nmPickYes">Отправить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Удаление из очереди -->
+<div class="modal-overlay" id="nmDelAsk">
+  <div class="modal-box">
+    <p class="modal-title">Убрать из очереди?</p>
+    <p class="nm-code" id="nmDelCode"></p>
+    <div class="modal-actions">
+      <button class="confirm-no" id="nmDelNo">Нет</button>
+      <button class="confirm-yes" id="nmDelYes">Убрать</button>
+    </div>
+  </div>
+</div>
+
+<!-- Аккаунт -->
+<div class="modal-overlay" id="nmAccount">
+  <div class="modal-box">
+    <p class="modal-title">Аккаунт</p>
+    <dl class="nm-me">
+      <dt>Логин</dt><dd class="mono" id="nmMeLogin"></dd>
+      <dt>Имя</dt><dd id="nmMeName"></dd>
+    </dl>
+    <p class="sync-status-line" id="nmAccountLine"></p>
+    <div class="modal-actions">
+      <button class="confirm-no" id="nmAccountClose">Закрыть</button>
+      <button class="confirm-yes" id="nmLogoutBtn">Выйти</button>
+    </div>
+  </div>
+</div>
+<div class="nm-toast" id="nmToast" hidden></div>
+
+<script src="../lib/supabase-2.45.4.js"></script>
+<script src="../lib/jsQR-1.4.0.js"></script>
+<script src="../auth.js?v=2612171330"></script>
+<script src="app.js?v=2612171330"></script>
+
+</body>
+</html>

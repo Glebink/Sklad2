@@ -7,7 +7,7 @@
    account_set_name, account_set_disabled, account_set_photos) — они же проверяют, что это hleb.
    Пароль хранится копией для hleb (account_passwords) — так решили 24.11; пароли — строчными.
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
-const ACC_ROLE = { requester: "Заявитель", boss: "Начальник", shift: "Сменщик", repair: "Ремонтник" };
+const ACC_ROLE = { requester: "Заявитель", boss: "Начальник", shift: "Сменщик", repair: "Ремонтник", mover: "Мувер" };
 let accRows = [];
 function accMsg(text, err) {
   const el = document.getElementById("accMsg");
@@ -34,7 +34,7 @@ function accRender() {
   // выключенные — в самый низ (порядок остальных — как отдаёт сервер: ремонтники, потом остальные)
   const list = accRows.filter((a) => !a.disabled).concat(accRows.filter((a) => a.disabled));
   document.getElementById("accList").innerHTML = list.map((a) => {
-    const repair = a.role === "repair";
+    const repair = a.role === "repair" || a.role === "mover";   // права ремонтника — только /zakaz/, мувера — только /nomera/; роль задаёт должность
     return `<div class="acc-row${a.disabled ? " off" : ""}" data-login="${escapeHtml(a.login)}">`
       + `<div class="acc-top"><b>${escapeHtml(a.name || a.login)}</b>${a.disabled ? `<span class="acc-role">отключён</span>`
         : repair ? `<select class="acc-title-sel" data-title aria-label="Должность">${ACC_TITLES.map((t) => `<option${t === accTitles[a.login] ? " selected" : ""}>${t}</option>`).join("")}</select>`
@@ -101,7 +101,7 @@ document.getElementById("accNewForm").addEventListener("submit", (e) => {
 function accBase() { const h = location.href.split("#")[0]; const i = h.indexOf("/uchet/"); return i >= 0 ? h.slice(0, i + 1) : location.origin + "/"; }
 function accRenderLinks() {
   const base = accBase();
-  const links = [["Ремонтникам — заявки на детали", base + "zakaz/"], ["Учёт и база знаний — остальным", base]];
+  const links = [["Ремонтникам — заявки на детали", base + "zakaz/"], ["Муверам — номера на самокаты", base + "nomera/"], ["Учёт и база знаний — остальным", base]];
   document.getElementById("accLinks").innerHTML = links.map(([t, u]) =>
     `<div class="acc-link"><div class="acc-link-t">${escapeHtml(t)}</div><div class="acc-link-u mono">${escapeHtml(u)}</div>`
     + `<div class="acc-link-btns"><button class="util" data-copy="${escapeHtml(u)}">Копировать</button>`

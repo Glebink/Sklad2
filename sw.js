@@ -6,6 +6,7 @@ const SHELL = [
   "uchet/", "uchet/index.html", "uchet/style.css",
   "uchet/js/core.js", "uchet/js/search.js", "uchet/js/consumption.js", "uchet/js/tickets.js", "uchet/js/warehouse.js", "uchet/js/tabs.js", "uchet/js/stock-import.js", "uchet/js/onec.js", "uchet/js/ui.js", "uchet/js/sync.js", "uchet/js/inventory.js", "uchet/js/orders.js", "uchet/js/map.js", "uchet/js/accounts.js", "uchet/js/start.js",
   "zakaz/", "zakaz/index.html", "zakaz/style.css", "zakaz/app.js",
+  "nomera/", "nomera/index.html", "nomera/style.css", "nomera/app.js", "lib/jsQR-1.4.0.js",
   "baza/", "baza/index.html", "baza/style.css", "baza/common.js", "baza/app.js", "baza/view.html", "baza/view.css", "baza/view.js",   // библиотеки просмотра (lib/kb) кэшируются при первом открытии файла
   "lib/supabase-2.45.4.js",  // библиотека и шрифты лежат в репозитории: CDN из РФ бывает недоступен
   "lib/fonts/fonts.css",
@@ -52,6 +53,6 @@ self.addEventListener("fetch", (event) => {
     fetch(req, { cache: "no-cache" }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, copy)); }
       return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match(url.pathname.includes("/baza/") ? "baza/index.html" : url.pathname.includes("/zakaz/") ? "zakaz/index.html" : "uchet/index.html")))
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match(url.pathname.includes("/baza/") ? "baza/index.html" : url.pathname.includes("/zakaz/") ? "zakaz/index.html" : url.pathname.includes("/nomera/") ? "nomera/index.html" : "uchet/index.html")))
   );
 });

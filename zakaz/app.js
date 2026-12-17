@@ -42,7 +42,7 @@ let ROLE = null, LOGIN = "";
 try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; LOGIN = c.login || ""; } } catch (e) {}
 function leaveIfNotRepair() {
   if (!ROLE || ROLE === "repair") return false;
-  location.replace(LOGIN === "hleb" ? "../uchet/#orders" : "../uchet/");
+  location.replace(ROLE === "mover" ? "../nomera/" : LOGIN === "hleb" ? "../uchet/#orders" : "../uchet/");
   return true;
 }
 if (!leaveIfNotRepair()) { try { localStorage.setItem("sklad2_last_module", "zakaz"); } catch (e) {} }

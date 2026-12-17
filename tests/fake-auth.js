@@ -11,7 +11,8 @@
   function from(table) {
     const q = { table, op: "select", filters: [], payload: null, single: false };
     const api = {
-      select() { return api; }, order() { return api; },
+      select() { return api; }, order() { return api; }, limit() { return api; },
+      lt(k, v) { q.filters.push([k, "lt", v]); return api; },
       eq(k, v) { q.filters.push([k, "eq", v]); return api; },
       in(k, v) { q.filters.push([k, "in", v]); return api; },
       insert(p) { q.op = "insert"; q.payload = p; return api; },

@@ -12,11 +12,11 @@ const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 function makeServer() {
   let tick = 0;
   const stamp = () => new Date(Date.UTC(2026, 0, 1) + ++tick * 1000).toISOString();
-  const db = { sklad_kv: [], kb_cells: [], parts_orders: [], user_avatars: [], files: {},
-    profiles: [{ login: "hleb", name: "Заявитель", role: "requester" }, { login: "ivan", name: "Иван", role: "repair" }, { login: "petr", name: "Пётр", role: "repair" }] };
-  const match = (row, filters) => filters.every(([k, op, v]) => (op === "in" ? v.includes(row[k]) : row[k] === v));
+  const db = { sklad_kv: [], kb_cells: [], parts_orders: [], user_avatars: [], plate_jobs: [], files: {},
+    profiles: [{ login: "hleb", name: "Заявитель", role: "requester" }, { login: "ivan", name: "Иван", role: "repair" }, { login: "petr", name: "Пётр", role: "repair" }, { login: "nikita", name: "Никита", role: "mover" }, { login: "ilya", name: "Илья", role: "mover" }] };
+  const match = (row, filters) => filters.every(([k, op, v]) => (op === "in" ? v.includes(row[k]) : op === "lt" ? row[k] < v : row[k] === v));
   // parts_orders — права как в RLS и триггере на сервере
-  const ROLES = { hleb: "requester", sklad: "shift" };
+  const ROLES = { hleb: "requester", sklad: "shift", nikita: "mover", ilya: "mover" };
   const roleOf = (l) => ROLES[l] || "repair";
   const ordSee = (r, login) => r.author === login || (login === "hleb" && !!r.sent_at);
   const ordEdit = (r, login) => roleOf(login) === "repair" ? r.author === login && (r.status === "new" || r.status === "picking") && !r.accounted_at : login === "hleb" && !!r.sent_at;
@@ -56,7 +56,42 @@ function makeServer() {
     const out = db.user_avatars.filter((r) => match(r, q.filters) && (r.login === login || login === "hleb"));
     return { data: q.single ? out[0] || null : JSON.parse(JSON.stringify(out)) };
   }
+  // plate_jobs — права как в RLS (мувер и hleb; менять и убирать — только сегодняшние) и триггер plate_jobs_guard
+  const MSK_TODAY = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  function plateGuard(row, old, login) {
+    row.code = String(row.code).trim().toUpperCase();
+    if (!/^[A-Z0-9]{3,20}$/.test(row.code)) return "Номер самоката: латиница и цифры, от 3 до 20 знаков";
+    if (!row.need.length || !row.need.every((x) => ["front", "left", "right", "rear"].includes(x))) return "Нужен хотя бы один номер";
+    row.done = (row.done || []).filter((x) => row.need.includes(x));
+    if (!old) { row.day = MSK_TODAY(); row.author = login; row.done = []; row.taken_by = null; }
+    else { row.day = old.day; row.author = old.author; row.created_at = old.created_at; row.code = old.code; }
+    row.status = row.done.length === row.need.length ? "done" : (row.taken_by || row.done.length ? "work" : "new");
+    if (row.status === "work" && !row.taken_by) row.taken_by = login;
+    row.updated_at = stamp();
+    return "";
+  }
+  function platesQuery(q, login) {
+    const copy = (x) => JSON.parse(JSON.stringify(x)), role = roleOf(login), ok = role === "mover" || role === "requester";
+    if (!ok) return q.op === "select" ? { data: [] } : { error: { message: "RLS plate_jobs" } };
+    const rows = db.plate_jobs;
+    if (q.op === "insert") {
+      const row = { id: "pj" + ++tick, created_at: stamp(), done: [], taken_by: null, ...copy(q.payload) };
+      const err = plateGuard(row, null, login);
+      if (err) return { error: { message: err } };
+      if (rows.some((r) => r.day === row.day && r.code === row.code)) return { error: { code: "23505", message: "duplicate key" } };
+      rows.push(row); return { data: [copy(row)] };
+    }
+    const hit = rows.filter((r) => match(r, q.filters));
+    if (q.op === "update") {
+      const out = [];
+      hit.filter((r) => r.day === MSK_TODAY()).forEach((r) => { const n = { ...r, ...copy(q.payload) }, err = plateGuard(n, r, login); if (!err) { Object.assign(r, n); out.push(copy(r)); } });
+      return { data: out };
+    }
+    if (q.op === "delete") { const del = hit.filter((r) => r.day === MSK_TODAY()); db.plate_jobs = rows.filter((r) => !del.includes(r)); return { data: copy(del) }; }
+    return { data: copy(hit).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : a.created_at < b.created_at ? 1 : -1)) };
+  }
   function query(q, login) {
+    if (q.table === "plate_jobs") return platesQuery(q, login);
     if (q.table === "parts_orders") return ordersQuery(q, login);
     if (q.table === "user_avatars") return avatarsQuery(q, login);
     if (q.table === "profiles" && q.op !== "select") return { error: { message: "RLS profiles" } };
@@ -85,13 +120,13 @@ function makeServer() {
   function rpc({ fn, args }, login) {
     if (!/^account/.test(fn)) return { data: true };
     if (login !== "hleb") return { error: { message: "Только hleb управляет аккаунтами" } };
-    const prof = (l) => db.profiles.find((p) => p.login === l && p.role === "repair");
+    const prof = (l) => db.profiles.find((p) => p.login === l && (p.role === "repair" || p.role === "mover"));
     if (fn === "accounts_list") return { data: db.profiles.map((p) => ({ login: p.login, name: p.name, role: p.role, disabled: disabled.has(p.login), password: passwords[p.login] || null })) };
     if (fn === "account_create") {
       const l = args.p_login.toLowerCase();
       if (db.profiles.some((p) => p.login === l)) return { error: { message: "Логин " + l + " уже занят" } };
       if (args.p_password.length < 6) return { error: { message: "Пароль — не меньше 6 символов" } };
-      db.profiles.push({ login: l, name: args.p_name || args.p_login, role: "repair", title: args.p_title || "Ремонтник" }); passwords[l] = args.p_password.toLowerCase();
+      db.profiles.push({ login: l, name: args.p_name || args.p_login, role: args.p_title === "Мувер" ? "mover" : "repair", title: args.p_title || "Ремонтник" }); passwords[l] = args.p_password.toLowerCase();
       return { data: null };
     }
     const p = prof(args.p_login);
@@ -99,7 +134,7 @@ function makeServer() {
     if (fn === "account_set_password") passwords[p.login] = args.p_password.toLowerCase();
     if (fn === "account_set_name") p.name = args.p_name;
     if (fn === "account_set_photos") p.photos = args.p_on;
-    if (fn === "account_set_title") p.title = args.p_title;
+    if (fn === "account_set_title") { p.title = args.p_title; p.role = args.p_title === "Мувер" ? "mover" : "repair"; }
     if (fn === "account_set_disabled") { if (args.p_disabled) disabled.add(p.login); else disabled.delete(p.login); }
     return { data: null };
   }
@@ -712,7 +747,7 @@ const tests = {
     eq(await z.isVisible("#zkSendBtn"), true, "«отправить» на месте");
     await rv.close();
     eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), true, "фон под окном не прокручивается");
-    eq(await p.$$eval("#accLinks .acc-link-u", (a) => a.map((x) => x.textContent.replace(/^https?:\/\/[^/]+/, ""))), ["/zakaz/", "/"], "ссылки на приложения");
+    eq(await p.$$eval("#accLinks .acc-link-u", (a) => a.map((x) => x.textContent.replace(/^https?:\/\/[^/]+/, ""))), ["/zakaz/", "/nomera/", "/"], "ссылки на приложения");
     await p.tap("#accLinks [data-copy]"); await p.waitForTimeout(200);
     eq(await p.textContent("#accLinks [data-copy]"), "✓ Скопировано", "копирование ссылки");
     await p.tap("#accCloseTop"); await p.waitForTimeout(100);
@@ -2017,6 +2052,73 @@ const tests = {
     await q.tap("#vwBack"); await q.waitForTimeout(400);
     eq(await q.isVisible(".kb-row"), true, "«назад» возвращает в ячейку");
     eq(d.errors.concat(d2.errors), [], "ошибки страницы"); await d.close(); await d2.close();
+  },
+  async "номера: мувер сканирует, второй клеит, статусы, дубль, история"() {
+    const s = seededServer();
+    s.db.plate_jobs.push({ id: "old1", day: "2026-01-01", code: "HC001A", need: ["front"], done: ["front"], status: "done", author: "ilya", taken_by: "ilya", created_at: "2026-01-01T10:00:00Z", updated_at: "2026-01-01T10:00:00Z" });
+    const a = await device(s, { login: "nikita", role: "mover", width: 390, touch: true }), p = await a.open("/nomera/");
+    // разбор QR: в нём ссылка с номером
+    eq(await p.evaluate(() => [parseCode("https://go.yandex/scooters?number=HC188A"), parseCode("hc188a"), parseCode("https://example.com/")]), ["HC188A", "HC188A", ""], "номер из QR");
+    eq(await p.isVisible("#nmCaret"), false, "у мувера нет меню разделов");
+    // ручной ввод → выбор номеров: передний и задний
+    await p.fill("#nmManualInput", "hc188a"); await p.tap("#nmManualBtn"); await p.waitForTimeout(100);
+    eq(await p.textContent("#nmPickCode"), "HC188A", "номер в окне");
+    await p.tap("#nmPickYes"); await p.waitForTimeout(100);
+    eq(await p.$$eval("#nmList .nm-card", (c) => c.length), 0, "без выбора номеров не отправляется");
+    await p.tap('#nmOpts [data-p="front"]'); await p.tap('#nmOpts [data-p="rear"]'); await p.tap("#nmPickYes"); await p.waitForTimeout(200);
+    eq(await p.$$eval("#nmList .nm-card .nm-plates .nm-pl.need", (c) => c.map((x) => x.textContent)), ["Пер", "Зад"], "в очереди: передний и задний");
+    // второй мувер сидит за столом: видит самокат и берёт его
+    const b = await device(s, { login: "ilya", role: "mover" }), q = await b.open("/nomera/");
+    eq(await q.$$eval("#nmList .nm-num", (c) => c.map((x) => x.textContent)), ["HC188A"], "второй мувер видит самокат");
+    eq(await q.textContent("#nmCntQueue"), "1", "счётчик очереди");
+    await q.click('#nmList [data-act="take"]'); await q.waitForTimeout(150);
+    eq(await q.$$eval("#nmList .nm-card", (c) => c.length), 0, "взятый уходит из очереди");
+    await q.click('#nmFilter [data-f="work"]');
+    eq(await q.textContent("#nmList .nm-st"), "В работе", "статус «В работе»");
+    eq(s.db.plate_jobs.find((r) => r.code === "HC188A").taken_by, "ilya", "кто делает");
+    await q.click('#nmList .nm-pl[data-p="front"]'); await q.waitForTimeout(150);
+    eq(await q.$$eval("#nmList .nm-pl.done", (c) => c.length), 1, "передний отмечен");
+    await q.click('#nmList [data-act="finish"]'); await q.waitForTimeout(150);
+    eq(s.db.plate_jobs.find((r) => r.code === "HC188A").status, "done", "все отмечены — «Готово»");
+    // повторный скан: «Уже в очереди», потом «Редактировать»
+    await p.evaluate(() => refresh()); await p.waitForTimeout(150);
+    await p.fill("#nmManualInput", "HC188A"); await p.tap("#nmManualBtn"); await p.waitForTimeout(100);
+    eq(await p.textContent("#nmPickTitle"), "Уже в очереди", "дубль: сообщение");
+    assert((await p.textContent("#nmPickExists")).includes("передний, задний"), "дубль: какие номера");
+    await p.tap("#nmPickYes"); await p.waitForTimeout(80);
+    eq(await p.textContent("#nmPickTitle"), "Изменить номера", "«Редактировать»");
+    await p.tap('#nmOpts [data-p="left"]'); await p.tap("#nmPickYes"); await p.waitForTimeout(200);
+    const job = s.db.plate_jobs.find((r) => r.code === "HC188A");
+    eq([job.need, job.status], [["front", "rear", "left"], "work"], "добавили левый — снова в работе");
+    // убрать из очереди может любой мувер
+    await q.evaluate(() => refresh()); await q.waitForTimeout(150);
+    await q.click('#nmFilter [data-f="all"]'); await q.click('#nmList [data-act="del"]'); await q.click("#nmDelYes"); await q.waitForTimeout(150);
+    eq(s.db.plate_jobs.filter((r) => r.day === TODAY()).length, 0, "убрано из очереди");
+    // история: прошлый день отдельным списком, только чтение
+    await q.click("#nmTabHist"); await q.waitForTimeout(150);
+    eq(await q.$$eval("#nmHistList .nm-day", (c) => c.length), 1, "в истории один день");
+    await q.click("#nmHistList .nm-day"); await q.waitForTimeout(80);
+    eq([await q.textContent("#nmHistList .nm-num"), await q.$$eval("#nmHistList [data-act]", (c) => c.length)], ["HC001A", 0], "день в истории без кнопок");
+    eq([a.errors, b.errors], [[], []], "ошибки страницы"); await a.close(); await b.close();
+  },
+
+  async "номера: QR со снимка, роли и переходы"() {
+    const s = seededServer();
+    const a = await device(s, { login: "nikita", role: "mover", width: 390, touch: true }), p = await a.open("/nomera/");
+    await p.setInputFiles("#nmShotFile", path.join(__dirname, "fixtures", "qr-label.jpg")); await p.waitForTimeout(800);
+    eq(await p.textContent("#nmPickCode"), "HC188A", "номер прочитан со снимка QR");
+    await p.tap("#nmPickNo");
+    // роли: мувер — только «Номера», ремонтник — только заявки, hleb — меню с «Номера»
+    for (const url of ["/uchet/", "/baza/", "/zakaz/"]) { const x = await a.open(url); await x.waitForTimeout(300); assert(x.url().includes("/nomera/"), "мувера из " + url + " уводит в «Номера»"); }
+    const r = await device(s, { login: "ivan", role: "repair" }), z = await r.open("/nomera/"); await z.waitForTimeout(300);
+    assert(z.url().includes("/zakaz/"), "ремонтника из «Номеров» уводит в заявки");
+    const h = await device(s, { login: "hleb", role: "requester" }), u = await h.open("/uchet/");
+    eq(await u.isVisible("#modNomeraLink") || await u.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "у hleb в меню есть «Номера»");
+    const n = await h.open("/nomera/"); eq(await n.isVisible("#nmCaret"), true, "у hleb есть меню разделов");
+    eq(await n.$$eval("#modMenuPanel .mod-item", (c) => c.map((x) => x.textContent)), ["Учёт потребления", "База знаний", "Номера"], "пункты меню");
+    // сервер не пускает посторонних: ремонтник не добавляет
+    eq(s.handle({ op: "query", login: "ivan", args: { table: "plate_jobs", op: "insert", filters: [], payload: { code: "HC1", need: ["front"] } } }).error != null, true, "ремонтник не добавляет");
+    eq(a.errors.concat(r.errors, h.errors), [], "ошибки страницы"); await a.close(); await r.close(); await h.close();
   }
 };
 

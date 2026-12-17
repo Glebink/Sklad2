@@ -1,0 +1,76 @@
+/* Номера — поверх стилей «Учёта» (../uchet/style.css): только своё. */
+[hidden] { display: none !important; }
+.page.nm-page { padding-top: calc(var(--top0) + var(--topbar-h) + 8px); padding-bottom: 32px; padding-left: 16px; padding-right: 16px; box-sizing: border-box; max-width: 760px; margin: 0 auto; }
+.nm-tabs { --tab-half: 92px; margin-left: 8px; }
+body.nm-mover #nmCaret { display: none; }
+body.nm-mover #modMenuBtn { cursor: default; }
+body.nm-mover #modMenuPanel { display: none !important; }
+
+.nm-scan { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; border: 0; border-radius: 14px;
+  background: var(--accent); color: var(--solid-fg); font: inherit; font-weight: 700; font-size: 17px; cursor: pointer; }
+.nm-scan:active { transform: scale(.985); }
+.nm-manual { margin: 10px 0; }
+.nm-filter { margin: 4px 0 12px; }
+.nm-filter .ms-opt span { font-weight: 600; opacity: .8; }
+.nm-list { display: flex; flex-direction: column; gap: 8px; }
+
+/* карточка самолёта в списке */
+.nm-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.nm-card.st-new { box-shadow: inset 4px 0 0 var(--warn); }
+.nm-card.st-work { box-shadow: inset 4px 0 0 var(--accent); }
+.nm-card.st-done { box-shadow: inset 4px 0 0 var(--ok); opacity: .72; }
+.nm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nm-num { font-weight: 800; font-size: 20px; letter-spacing: .5px; font-family: var(--mono); }
+.nm-meta { color: var(--muted); font-size: 13px; }
+.nm-grow { flex: 1 1 auto; }
+.nm-st { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.nm-st.st-new { background: var(--s-accepted-bg); color: var(--s-accepted-fg); }
+.nm-st.st-work { background: var(--accent-soft); color: var(--accent-ink); }
+.nm-st.st-done { background: var(--s-ordered-bg); color: var(--s-ordered-fg); }
+.nm-plates { display: flex; gap: 6px; flex-wrap: wrap; }
+.nm-pl { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 12px; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: default; }
+.nm-pl.need { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.nm-pl.done { background: var(--s-ordered-bg); border-color: var(--ok); color: var(--s-ordered-fg); }
+.nm-pl.off { opacity: .45; }
+.nm-pl.tap { cursor: pointer; }
+.nm-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.nm-acts .util { min-height: 40px; padding: 0 16px; font-weight: 700; }
+.nm-acts .util.primary { background: var(--accent); color: var(--solid-fg); border-color: var(--accent); }
+.nm-acts .nm-del { margin-left: auto; color: var(--bad-ink); }
+
+/* сканер: камера на весь экран */
+.nm-scanner { position: fixed; inset: 0; z-index: 200; background: #000; display: flex; flex-direction: column; }
+.nm-scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.nm-scan-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 14px 12px; color: #fff; font-weight: 600; background: linear-gradient(#000a, transparent); }
+.nm-scan-top .iconbtn { color: #fff; }
+.nm-frame { position: absolute; left: 50%; top: 46%; width: min(64vw, 280px); height: min(64vw, 280px); transform: translate(-50%, -50%); z-index: 2; pointer-events: none; }
+.nm-frame i { position: absolute; width: 34px; height: 34px; border: 4px solid #fff; }
+.nm-frame i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-radius: 12px 0 0 0; }
+.nm-frame i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-radius: 0 12px 0 0; }
+.nm-frame i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 12px; }
+.nm-frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; }
+.nm-scan-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; gap: 10px; justify-content: center;
+  padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #000b); }
+.nm-scan-bottom .util { min-height: 46px; padding: 0 16px; font-weight: 700; }
+
+/* окно выбора номеров */
+.nm-code { margin: 4px 0 10px; text-align: center; font-family: var(--mono); font-weight: 800; font-size: 28px; letter-spacing: 1px; }
+.nm-exists { margin: 0 0 10px; text-align: center; color: var(--muted); font-size: 14px; }
+.nm-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 14px; }
+.nm-opt { position: relative; font: inherit; font-size: 16px; font-weight: 700; min-height: 56px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); cursor: pointer; }
+.nm-opt.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.nm-opt.on::after { content: "✓"; position: absolute; right: 10px; top: 6px; font-size: 13px; }
+.nm-opts.view .nm-opt { pointer-events: none; }
+
+.nm-me { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 10px 0; text-align: left; font-size: 15px; }
+.nm-me dt { color: var(--muted); }
+.nm-me dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.nm-hist-head { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.nm-hist-head .section-title { margin: 0; }
+.nm-day { display: flex; justify-content: space-between; align-items: center; width: 100%; font: inherit; color: inherit; text-align: left;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px 14px; cursor: pointer; }
+.nm-day b { font-size: 16px; }
+.nm-day span { color: var(--muted); font-size: 13px; }
+.nm-toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 300; max-width: calc(100% - 32px);
+  padding: 10px 16px; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 700; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
