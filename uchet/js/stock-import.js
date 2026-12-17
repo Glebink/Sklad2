@@ -312,82 +312,75 @@ document.getElementById("ocTransferPrint").addEventListener("click", () => {
    складе («Бестужевская», загружается отдельным файлом). Сопоставляем по
    коду, при отсутствии кода — по названию. */
 let ocCompareRows = [];
-function buildBestIndex() {
+function buildStockIndex(st) {
   const byCode = {}, byName = {};
-  if (!bestStock || !bestStock.rows) return { byCode, byName };
-  bestStock.rows.forEach((r) => {
-    if (r.code) {
-      codeVariants(r.code).forEach((v) => { if (!(v in byCode)) byCode[v] = r; });
-    }
+  if (!st || !st.rows) return { byCode, byName };
+  st.rows.forEach((r) => {
+    if (r.code) codeVariants(r.code).forEach((v) => { if (!(v in byCode)) byCode[v] = r; });
     const n = String(r.name || "").toLowerCase().replace(/\s+/g, " ").trim();
     if (n && !(n in byName)) byName[n] = r;
   });
   return { byCode, byName };
 }
+function buildBestIndex() { return buildStockIndex(bestStock); }
+// Остаток позиции на другом складе: по коду, иначе по названию; null — позиции там нет (или склад не загружен)
+function stockQtyIn(idx, it) {
+  let f = null;
+  if (it.code) for (const v of codeVariants(it.code)) { if (idx.byCode[v]) { f = idx.byCode[v]; break; } }
+  if (!f) f = idx.byName[String(it.name || "").toLowerCase().replace(/\s+/g, " ").trim()] || null;
+  return f ? (f.qty || 0) : null;
+}
+/* Сравнение остатков: таблица Код / Наименование / Ферма / Бестуж / ЦС / «+» (в список на перемещение).
+   Строки — позиции «1С» (мой склад «Ферма»). Фильтр по категории (как во вкладке «1С»), «Остаток <» — по «Ферме»,
+   поиск — по коду и названию. Выбор категории и порог запоминаются на устройстве. */
+const OC_CMP_KEY = "sklad2_oc_compare_v1";
+let ocCmp = (() => { try { const f = JSON.parse(localStorage.getItem(OC_CMP_KEY) || "null"); if (f && (f.cat === "all" || f.cat === "nowh" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all", limit: f.limit }; } catch (e) {} return { cat: "all", model: "all", limit: "" }; })();
+function saveOcCmp() { try { localStorage.setItem(OC_CMP_KEY, JSON.stringify(ocCmp)); } catch (e) {} }
+function ocCmpCatMatch(it, cat, model) {
+  if (cat === "nowh") return !(it.code && warehouseInfoFor(it.code, it.name));
+  if (cat !== "all" && ocCatOf(it) !== cat) return false;
+  if (cat !== "scooter" || model === "all") return true;
+  return model === "none" ? ocModelsOf(it).length === 0 : ocModelsOf(it).indexOf(model) !== -1;
+}
+function ocCmpTitle() {
+  let t = OC_CATS[ocCmp.cat];
+  if (ocCmp.cat === "scooter" && ocCmp.model !== "all") t += " · " + (ocCmp.model === "none" ? "без модели" : ocCmp.model);
+  return t;
+}
 function runOcCompare() {
-  const limit = Math.max(1, parseInt(document.getElementById("ocCompareLimit").value, 10) || 40);
-  const mode = document.getElementById("ocCompareMode").value;
-  const modelMode = document.getElementById("ocCompareModel").value;
-  const idx = buildBestIndex();
+  rebuildCrossIndexes();
+  const bi = buildStockIndex(bestStock), ci = buildStockIndex(csStock);
+  const lim = ocCmp.limit === "" || ocCmp.limit == null ? null : Math.max(0, +ocCmp.limit || 0);
   const out = [];
   onec.parts.forEach((it) => {
-      const mine = it.qty || 0;
-      if (mine >= limit) return;
-      // фильтр по модели: «Без версии» — позиции, у которых модель не задана
-      if (modelMode !== "all") {
-        const m = it.model || "";
-        if (modelMode === "none" ? m !== "" : m !== modelMode) return;
-      }
-      let found = null;
-      if (it.code) {
-        for (const v of codeVariants(it.code)) { if (idx.byCode[v]) { found = idx.byCode[v]; break; } }
-      }
-      if (!found) {
-        const n = String(it.name || "").toLowerCase().replace(/\s+/g, " ").trim();
-        found = idx.byName[n] || null;
-      }
-      const other = found ? (found.qty || 0) : 0;
-      // «Бестужевская > 0» — всё, что там есть в наличии.
-      if (mode === "more" && !(other > 0)) return;
-      out.push({ code: it.code || "", name: it.name, model: it.model || "", mine, other, missing: !found });
+    const mine = it.qty || 0;
+    if (lim !== null && !(mine < lim)) return;
+    if (!ocCmpCatMatch(it, ocCmp.cat, ocCmp.model)) return;
+    const other = stockQtyIn(bi, it), cs = stockQtyIn(ci, it);
+    out.push({ code: it.code || "", name: it.name, model: it.model || "", mine, other: other || 0, best: other, cs, missing: other === null });
   });
-  out.sort((a, b) => (b.other - b.mine) - (a.other - a.mine));
+  out.sort((a, b) => a.mine - b.mine || String(a.name).localeCompare(String(b.name), "ru"));
   ocCompareRows = out;
-
-  const summary = document.getElementById("ocCompareSummary");
-  const list = document.getElementById("ocCompareList");
-  if (!bestStock || !bestStock.rows) {
-    summary.textContent = "Файл склада «Бестужевская» ещё не загружен — загрузите его в окне импорта.";
-    list.innerHTML = "";
-    return;
-  }
+  document.getElementById("ocCompareCatTitle").textContent = ocCmpTitle();
   renderOcCompareList();
 }
-/* Отрисовка списка сравнения с учётом строки поиска. Вынесено отдельно,
-   чтобы при вводе в поиск не пересчитывать всё сравнение заново.
-   ВАЖНО: в data-idx кладём индекс в ИСХОДНОМ массиве ocCompareRows, а не
-   в отфильтрованном — иначе кнопка «+» добавляла бы не ту позицию. */
+/* Отрисовка с учётом поиска (без пересчёта сравнения). В data-idx — индекс в ИСХОДНОМ ocCompareRows,
+   иначе «+» добавлял бы не ту позицию. */
 function renderOcCompareList() {
   const list = document.getElementById("ocCompareList");
-  const summary = document.getElementById("ocCompareSummary");
-  const limit = document.getElementById("ocCompareLimit").value;
   const q = (document.getElementById("ocCompareSearch").value || "").toLowerCase().trim();
-  const shown = ocCompareRows
-    .map((r, i) => ({ r, i }))
-    .filter(({ r }) => !q ||
-      String(r.name || "").toLowerCase().includes(q) ||
-      String(r.code || "").toLowerCase().includes(q));
-
-  const secName = "все позиции";
-  const mdl = document.getElementById("ocCompareModel").value;
-  const mdlName = mdl === "all" ? "" : " · " + (mdl === "none" ? "без версии" : mdl);
-  summary.textContent = q
-    ? `Показано: ${shown.length} из ${ocCompareRows.length} (${secName}, порог < ${limit}).`
-    : `${secName}${mdlName} · найдено: ${ocCompareRows.length} (порог < ${limit}, данные Бестужевской от ${new Date(bestStock.savedAt).toLocaleDateString()}).`;
+  const shown = ocCompareRows.map((r, i) => ({ r, i })).filter(({ r }) => !q ||
+    String(r.name || "").toLowerCase().includes(q) || String(r.code || "").toLowerCase().includes(q));
+  document.getElementById("ocCompareSummary").textContent = shown.length + " поз.";
+  const n = (v) => v === null || v === undefined ? '<span class="cmp-none">—</span>' : v;
   list.innerHTML = shown.length === 0
-    ? '<div class="sync-history-empty">Ничего не найдено.</div>'
-    : shown.map(({ r, i }) => cmpCardHtml(r, i, isInTransfer(r))).join("");
-  // кнопки «+» — добавляют позицию в список на перемещение
+    ? '<tr><td colspan="6" class="cmp-empty">Ничего не найдено.</td></tr>'
+    : shown.map(({ r, i }) => { const added = isInTransfer(r); return `<tr>
+        <td class="cmp-t-code">${r.code ? escapeHtml(r.code) : "—"}</td>
+        <td class="cmp-t-name">${escapeHtml(r.name)}${r.code ? `<div class="cmp-sub">${escapeHtml(r.code)}</div>` : ""}</td>
+        <td class="num cmp-t-mine">${r.mine}</td><td class="num">${n(r.best)}</td><td class="num">${n(r.cs)}</td>
+        <td><button class="cmp-add${added ? " added" : ""}" data-idx="${i}" title="Добавить в список на перемещение">${added ? "✓" : "+"}</button></td>
+      </tr>`; }).join("");
   Array.from(list.querySelectorAll(".cmp-add")).forEach((btn) => {
     btn.addEventListener("click", () => {
       const r = ocCompareRows[parseInt(btn.dataset.idx, 10)];
@@ -430,23 +423,48 @@ function isInTransfer(r) {
     (r.code && t.code === r.code) || (!r.code && !t.code && t.name === r.name)
   );
 }
+function ocCmpFilterText() {
+  return ocCmpTitle() + (ocCmp.limit === "" || ocCmp.limit == null ? "" : ` · остаток < ${ocCmp.limit}`);
+}
 function ocCompareAsText() {
-  const limit = document.getElementById("ocCompareLimit").value;
-  const head = `Сравнение остатков (порог < ${limit})\nМоё / Бестужевская\n`;
-  return head + ocCompareRows.map((r) =>
-    `${r.code ? r.code + " — " : ""}${r.name}: ${r.mine} / ${r.other}${r.missing ? " (нет в выгрузке)" : ""}`
-  ).join("\n");
+  const v = (x) => x === null || x === undefined ? "—" : x;
+  return `Сравнение остатков (${ocCmpFilterText()})\nФерма / Бестуж / ЦС\n` + ocCompareRows.map((r) =>
+    `${r.code ? r.code + " — " : ""}${r.name}: ${r.mine} / ${v(r.best)} / ${v(r.cs)}`).join("\n");
 }
 document.getElementById("ocCompareBtn").addEventListener("click", () => {
   document.getElementById("ocCompareSearch").value = "";
+  document.getElementById("ocCompareLimit").value = ocCmp.limit === "" || ocCmp.limit == null ? "" : ocCmp.limit;
   openModal("ocCompareOverlay");
   runOcCompare();
 });
-document.getElementById("ocCompareLimit").addEventListener("change", runOcCompare);
-document.getElementById("ocCompareMode").addEventListener("change", runOcCompare);
-document.getElementById("ocCompareModel").addEventListener("change", runOcCompare);
-// Поиск по уже посчитанному списку — пересчитывать сравнение заново не нужно,
-// только перерисовать с фильтром.
+document.getElementById("ocCompareLimit").addEventListener("input", (e) => {
+  const v = e.target.value.trim();
+  ocCmp.limit = v === "" ? "" : Math.max(0, parseInt(v, 10) || 0);
+  saveOcCmp(); runOcCompare();
+});
+document.getElementById("ocCompareCatBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const panel = document.getElementById("ocCompareCatPanel");
+  const open = panel.classList.toggle("open");
+  if (open) {
+    document.getElementById("ocCompareScooterSub").hidden = ocCmp.cat !== "scooter";
+    rebuildCrossIndexes();
+    fillCatCounts(panel, (cat, model) => onec.parts.filter((it) => ocCmpCatMatch(it, cat, model)).length);
+    panel.querySelectorAll("[data-cat]").forEach((b) => b.classList.toggle("primary",
+      b.dataset.cat === ocCmp.cat && (!b.dataset.model || b.dataset.cat !== "scooter" || b.dataset.model === ocCmp.model)));
+  }
+});
+document.querySelectorAll("#ocCompareCatPanel [data-cat]").forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!btn.dataset.model) { const sub = document.getElementById("ocCompareScooterSub"); sub.hidden = !sub.hidden; return; }
+    ocCmp.cat = btn.dataset.cat; ocCmp.model = btn.dataset.model; saveOcCmp();
+    document.getElementById("ocCompareCatPanel").classList.remove("open");
+    runOcCompare();
+  });
+});
+document.getElementById("ocCompareOverlay").addEventListener("click", () => document.getElementById("ocCompareCatPanel").classList.remove("open"));
+// Поиск по уже посчитанному списку — только перерисовка.
 document.getElementById("ocCompareSearch").addEventListener("input", renderOcCompareList);
 document.getElementById("ocCompareSearchClear").addEventListener("click", () => {
   const input = document.getElementById("ocCompareSearch");
@@ -470,18 +488,19 @@ document.getElementById("ocCompareCopy").addEventListener("click", async () => {
   }
 });
 document.getElementById("ocComparePrint").addEventListener("click", () => {
-  const limit = document.getElementById("ocCompareLimit").value;
+  const v = (x) => x === null || x === undefined ? "—" : x;
   const rows = ocCompareRows.map((r) => `<tr>
-      <td>${escapeHtml(r.name)}</td>
       <td>${escapeHtml(r.code || "—")}</td>
+      <td>${escapeHtml(r.name)}</td>
       <td style="text-align:center">${r.mine}</td>
-      <td style="text-align:center">${r.other}${r.missing ? " *" : ""}</td>
+      <td style="text-align:center">${v(r.best)}</td>
+      <td style="text-align:center">${v(r.cs)}</td>
     </tr>`).join("");
   document.getElementById("printArea").innerHTML = `
     <h1>Сравнение остатков</h1>
-    <div class="print-date">Порог: меньше ${escapeHtml(String(limit))} · позиций: ${ocCompareRows.length}</div>
+    <div class="print-date">${escapeHtml(ocCmpFilterText())} · позиций: ${ocCompareRows.length}</div>
     <table>
-      <thead><tr><th>Наименование</th><th style="width:130px;">Код</th><th style="width:70px;">У меня</th><th style="width:90px;">Бестуж.</th></tr></thead>
+      <thead><tr><th style="width:130px;">Код</th><th>Наименование</th><th style="width:70px;">Ферма</th><th style="width:70px;">Бестуж</th><th style="width:70px;">ЦС</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
   window.print();

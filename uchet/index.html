@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612170652">
-<link rel="stylesheet" href="../auth.css?v=2612170652">
+<link rel="stylesheet" href="style.css?v=2612170704">
+<link rel="stylesheet" href="../auth.css?v=2612170704">
 </head>
 <body>
 
@@ -651,35 +651,39 @@
   <div class="modal-box wide pos-rel">
     <button class="modal-x" id="ocCompareX" title="Закрыть">✕</button>
     <p class="modal-title">Сравнение остатков</p>
-    <div class="cmp-filter-row">
-      <div class="field-w110">
-        <div class="field-label">Порог (меньше)</div>
-        <input type="number" id="ocCompareLimit" min="1" value="40">
-      </div>
-      <div class="field-w106">
-        <div class="field-label">Модель</div>
-        <select id="ocCompareModel">
-          <option value="all">Все</option>
-          <option value="YGW 5.0">YGW 5.0</option>
-          <option value="YGW 4.0">YGW 4.0</option>
-          <option value="9Bot">9Bot</option>
-          <option value="none">Без версии</option>
-        </select>
-      </div>
-      <div class="flex-1-0">
-        <div class="field-label">Что показывать</div>
-        <select id="ocCompareMode">
-          <option value="more">Бестужевская &gt; 0</option>
-          <option value="all">Все</option>
-        </select>
-      </div>
-    </div>
     <div class="cmp-search-row">
       <input type="text" id="ocCompareSearch" placeholder="Поиск по названию или коду" autocomplete="off" class="flex-1-0">
       <button class="iconbtn" id="ocCompareSearchClear" title="Очистить">×</button>
     </div>
-    <div class="footer-note mb-6" id="ocCompareSummary"></div>
-    <div id="ocCompareList" class="sync-history-list"></div>
+    <div class="cmp-filter-row">
+      <div class="menu-wrap">
+        <button class="util" id="ocCompareCatBtn" title="Категория"><span id="ocCompareCatTitle">Все</span> <span class="wh-caret">▾</span></button>
+        <div class="menu-panel list" id="ocCompareCatPanel">
+          <button class="util" data-cat="all" data-model="all">Все</button>
+          <button class="util" data-cat="scooter" data-model="">Самокаты <span class="wh-caret">▸</span></button>
+          <div class="wh-sub" id="ocCompareScooterSub" hidden>
+            <button class="util" data-cat="scooter" data-model="all">Все</button>
+            <button class="util" data-cat="scooter" data-model="YGW 4.0">YGW 4.0</button>
+            <button class="util" data-cat="scooter" data-model="YGW 5.0">YGW 5.0</button>
+            <button class="util" data-cat="scooter" data-model="9Bot">9Bot</button>
+            <button class="util" data-cat="scooter" data-model="none">Без модели</button>
+          </div>
+          <button class="util" data-cat="tool" data-model="all">Инструменты</button>
+          <button class="util" data-cat="cons" data-model="all">Расходники</button>
+          <button class="util" data-cat="cloth" data-model="all">Одежда</button>
+          <button class="util" data-cat="other" data-model="all">Остальное</button>
+          <button class="util" data-cat="nowh" data-model="all">Не на складе</button>
+        </div>
+      </div>
+      <label class="cmp-limit">Остаток &lt; <input type="number" id="ocCompareLimit" min="0" inputmode="numeric" placeholder="—"></label>
+      <span class="cmp-count" id="ocCompareSummary"></span>
+    </div>
+    <div class="cmp-table-wrap">
+      <table class="cmp-table">
+        <thead><tr><th class="cmp-h-code">Код</th><th>Наименование</th><th class="num">Ферма</th><th class="num">Бестуж</th><th class="num">ЦС</th><th></th></tr></thead>
+        <tbody id="ocCompareList"></tbody>
+      </table>
+    </div>
     <div class="modal-actions mt-10">
       <button class="confirm-no" id="ocCompareClose">Закрыть</button>
       <button class="confirm-no bg-neutral" id="ocCompareCopy">📋 Копировать</button>
@@ -828,23 +832,23 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612170652"></script>
+<script src="../auth.js?v=2612170704"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612170652"></script>
-<script src="js/search.js?v=2612170652"></script>
-<script src="js/consumption.js?v=2612170652"></script>
-<script src="js/tickets.js?v=2612170652"></script>
-<script src="js/warehouse.js?v=2612170652"></script>
-<script src="js/tabs.js?v=2612170652"></script>
-<script src="js/stock-import.js?v=2612170652"></script>
-<script src="js/onec.js?v=2612170652"></script>
-<script src="js/ui.js?v=2612170652"></script>
-<script src="js/sync.js?v=2612170652"></script>
-<script src="js/inventory.js?v=2612170652"></script>
-<script src="js/orders.js?v=2612170652"></script>
-<script src="js/map.js?v=2612170652"></script>
-<script src="js/accounts.js?v=2612170652"></script>
-<script src="js/start.js?v=2612170652"></script>
+<script src="js/core.js?v=2612170704"></script>
+<script src="js/search.js?v=2612170704"></script>
+<script src="js/consumption.js?v=2612170704"></script>
+<script src="js/tickets.js?v=2612170704"></script>
+<script src="js/warehouse.js?v=2612170704"></script>
+<script src="js/tabs.js?v=2612170704"></script>
+<script src="js/stock-import.js?v=2612170704"></script>
+<script src="js/onec.js?v=2612170704"></script>
+<script src="js/ui.js?v=2612170704"></script>
+<script src="js/sync.js?v=2612170704"></script>
+<script src="js/inventory.js?v=2612170704"></script>
+<script src="js/orders.js?v=2612170704"></script>
+<script src="js/map.js?v=2612170704"></script>
+<script src="js/accounts.js?v=2612170704"></script>
+<script src="js/start.js?v=2612170704"></script>
 
 </body>
 </html>

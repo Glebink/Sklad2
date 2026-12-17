@@ -482,6 +482,32 @@ const tests = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "сравнение остатков: таблица Ферма / Бестуж / ЦС, категория, «Остаток <», поиск, «+»"() {
+    const s = seededServer();
+    const oc = s.db.sklad_kv.find((r) => r.key === "potreblenie_onec_v1").value.parts;
+    oc.push({ code: "763KG50-01-0", name: "Боковой светоотр. (оранжевый)", model: "YGW 5.0", qty: 907 },
+      { code: "T1", name: "Отвертка крестовая", qty: 3 }, { code: "S9", name: "Ролик 9", model: "9Bot", qty: 5 });
+    s.seed("potreblenie_best_stock_v1", { savedAt: Date.now(), rows: [{ code: "763KG50-01-0", name: "x", qty: 50 }, { code: "S9", name: "Ролик 9", qty: 12 }] });
+    s.seed("potreblenie_cs_stock_v1", { savedAt: Date.now(), rows: [{ code: "763KG50-01-0", name: "x", qty: 5000 }] });
+    const d = await device(s), p = await d.open("/uchet/#onec"); await sync(p);
+    await p.click("#ocImportBtn"); await p.click("#ocCompareBtn"); await p.waitForTimeout(150);
+    eq(await p.$$eval("#ocCompareOverlay .cmp-table th", (a) => a.map((e) => e.textContent)), ["Код", "Наименование", "Ферма", "Бестуж", "ЦС", ""], "столбцы как в наброске");
+    const row = (code) => p.$$eval("#ocCompareList tr", (a, c) => { const tr = a.find((t) => t.cells[0].textContent === c); return tr ? Array.from(tr.cells).slice(0, 5).map((td) => (td.firstChild ? td.firstChild.textContent : "").trim()) : null; }, code);
+    eq(await row("763KG50-01-0"), ["763KG50-01-0", "Боковой светоотр. (оранжевый)", "907", "50", "5000"], "три склада в строке");
+    eq(await row("T1"), ["T1", "Отвертка крестовая", "3", "—", "—"], "нет на других складах — прочерк");
+    await p.fill("#ocCompareLimit", "10"); await p.waitForTimeout(100);
+    eq(await row("763KG50-01-0"), null, "Остаток < 10 — 907 скрыта");
+    eq(await row("S9") !== null && await row("T1") !== null, true, "3 и 5 — видны");
+    await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model=""]'); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model="9Bot"]'); await p.waitForTimeout(100);
+    eq(await p.textContent("#ocCompareCatTitle"), "Самокаты · 9Bot", "кнопка показывает категорию");
+    eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["S9"], "только 9Bot с остатком < 10");
+    await p.click("#ocCompareList .cmp-add"); await p.waitForTimeout(100);
+    eq(await p.evaluate(() => transferList.map((t) => t.code + ":" + t.other)), ["S9:12"], "«+» — в перемещение с остатком Бестужевской");
+    await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="all"]'); await p.fill("#ocCompareLimit", ""); await p.fill("#ocCompareSearch", "светоотр"); await p.waitForTimeout(100);
+    eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["763KG50-01-0"], "поиск");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "подсказки: совпадение по коду выше совпадений по названию"() {
     const s = seededServer();
     // много деталей 9Bot с годами «21-25» в названии — запрос «25.21» совпадает с ними по словам
