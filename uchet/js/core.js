@@ -244,7 +244,8 @@ let ROLE = null, MY_LOGIN = "";
 (function () {
   try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; MY_LOGIN = c.login || ""; } } catch (e) {}
 })();
-function isShift() { return ROLE === "shift"; }
+// «Сменщик»-режим учёта (своя заявка за сегодня, склад — каталог с сервера): у сменщика и у бригадира
+function isShift() { return ROLE === "shift" || ROLE === "foreman"; }
 // Ремонтнику учёт не нужен — у него свои заявки на детали
 if (ROLE === "repair") location.replace("../zakaz/");
 if (ROLE === "mover") location.replace("../nomera/");   // мувер — только «Номера»
@@ -265,6 +266,7 @@ if (isShift()) {
 // Удалять заявки на учёт может только аккаунт hleb (так же проверяет сервер).
 function canDeleteTickets() { return MY_LOGIN === "hleb"; }
 document.body.classList.toggle("role-shift", isShift());
+document.body.classList.toggle("role-foreman", ROLE === "foreman");   // бригадир: ещё «Заказы» и «Склад» (только просмотр)
 function loadCatalogLocal() {
   try {
     const c = JSON.parse(localStorage.getItem(CATALOG_KEY) || "null");
@@ -290,10 +292,18 @@ function warehouseFromCatalog() {
     if (it.model3) o.model3 = it.model3;
     if (it.ocqty !== undefined) o.ocqty = it.ocqty;   // остаток 1С — считает сервер при сборке каталога
     if (it.ocName) o.ocName = it.ocName;
+    if (ROLE === "foreman") {   // бригадиру склад показывается (только просмотр): категория, узлы, фото
+      if (it.cat) o.cat = it.cat;
+      if (it.groups) o.groups = it.groups;
+      if (it.photo) o.photo = it.photo;
+      if (it.photo2) o.photo2 = it.photo2;
+    }
     if (it.keys) o.keys = it.keys;   // ключевые слова для поиска
     return o;
   });
-  return { parts: conv(c.parts), consumables: [] };
+  const w = { parts: conv(c.parts), consumables: [] };
+  if (ROLE === "foreman" && c.groupLists) w.groupLists = c.groupLists;   // списки узлов моделей
+  return w;
 }
 function loadWarehouse() {
   if (isShift()) return warehouseFromCatalog();

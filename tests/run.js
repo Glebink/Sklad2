@@ -2123,11 +2123,18 @@ const tests = {
   },
   async "бригадир: учёт, «Заказы» и «Номера», доступ как у hleb к заказам"() {
     const s = seededServer();
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });
     s.db.parts_orders.push({ id: "o1", author: "ivan", items: [{ code: "111", name: "Болт М6", qty: 2 }], status: "new", created_at: "2026-01-01T10:00:00Z", sent_at: "2026-01-01T10:01:00Z", accounted_at: null, updated_at: "2026-01-01T10:01:00Z" });
     const f = await device(s, { login: "brig", role: "foreman" }), u = await f.open("/uchet/"); await u.waitForTimeout(300);
     assert(u.url().includes("/uchet/"), "бригадира не переадресует");
-    eq(await u.evaluate(() => [!document.getElementById("tabOrdersBtn").hidden, !document.getElementById("modNomeraLink").hidden, !document.getElementById("tabInvBtn").hidden]), [true, true, false], "«Заказы» и «Номера» есть, инвентаризации нет");
-    await u.evaluate(() => document.getElementById("tabOrdersBtn").click()); await u.waitForTimeout(400);
+    eq(await u.evaluate(() => ["tabOrdersBtn", "tabWarehouseBtn", "tabOneCBtn", "tabInvBtn", "tabMapBtn"].map((id) => { const e = document.getElementById(id); return !e.hidden && getComputedStyle(e).display !== "none"; })), [true, true, false, false, false], "вкладки: «Заказы» и «Склад» есть, «1С», инвентаризации и карты нет");
+    eq(await u.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "в меню есть «Номера»");
+    // учёт как у сменщика: склад — каталог с сервера, правок нет
+    await u.evaluate(() => document.getElementById("tabWarehouseBtn").click()); await u.waitForTimeout(300);
+    eq(await u.$$eval("#wh-body-parts .wh-card, #wh-body-parts tr", (c) => c.length) > 0, true, "склад показан из каталога");
+    eq(await u.$$eval(".wh-menu-btn", (b) => b.filter((x) => getComputedStyle(x).display !== "none").length), 0, "на «Складе» нет кнопок правки");
+    eq(await u.evaluate(() => isShift() && warehouse.parts.length), 4, "данные склада — из каталога");
+    await u.waitForTimeout(450); await u.evaluate(() => document.getElementById("tabOrdersBtn").click()); await u.waitForTimeout(400);
     eq(await u.$$eval("#ordCards .t-card", (c) => c.length), 1, "бригадир видит заказ ремонтника");
     const k = await f.open("/baza/"); eq(await k.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "в «Базе знаний» есть пункт «Номера»");
     const n = await f.open("/nomera/"); eq(await n.isVisible("#nmCaret"), true, "в «Номерах» есть меню разделов");

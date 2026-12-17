@@ -1130,7 +1130,7 @@ body.no-ticket .sticky-top { display: none; }
 .t-author { margin-top: 6px; text-align: right; color: var(--muted); font-size: 13px; }
 
 /* Режим сменщика: только добавление и просмотр */
-body.shift-ro .ca-del-badge, body.shift-ro #undoBtn, body.shift-ro #redoBtn, body.role-shift #tabWarehouseBtn, body.role-shift #tabOneCBtn, body.role-shift #backupSaveBtn, body.role-shift #backupLoadBtn, body.role-shift .shift-hide { display: none !important; }
+body.shift-ro .ca-del-badge, body.shift-ro #undoBtn, body.shift-ro #redoBtn, body.role-shift:not(.role-foreman) #tabWarehouseBtn, body.role-shift #tabOneCBtn, body.role-shift #backupSaveBtn, body.role-shift #backupLoadBtn, body.role-shift .shift-hide { display: none !important; }
 body.shift-ro .countInput { pointer-events: none; }
 body.shift-ro .btn.plus, body.shift-ro .btn.minus { display: none !important; }
 
@@ -1232,7 +1232,11 @@ button.mod-item.active { background: var(--accent-soft); color: var(--accent-ink
   #tabInvBtn .tab-icon, #tabOrdersBtn .tab-icon { display: block; }
   body.has-ticket .tabs-strip { display: none; }
 }
-body.role-shift .tabs-strip { display: none !important; }
+body.role-shift:not(.role-foreman) .tabs-strip { display: none !important; }
+/* бригадир: «Учёт | Заказы» и «Склад» (без «1С», инвентаризации и карты), склад — только просмотр */
+body.role-foreman #tabOneCBtn, body.role-foreman #tabInvBtn, body.role-foreman #tabMapBtn,
+body.role-foreman .wh-menu-btn, body.role-foreman #whUndoBtn, body.role-foreman #whRedoBtn, body.role-foreman #whGroupEditWrap { display: none !important; }
+body.role-foreman #tabWarehouseBtn { width: calc(2 * var(--tab-half)); border-radius: 10px; border-right-width: 1px; }
 /* совсем узкий телефон: версия прячется (видна на ПК), кнопки чуть уже */
 @media (max-width: 400px) { .tabs-strip .tab-btn { font-size: 13px; } .tabs-strip { --tab-half: 54px; } }
 @media (max-width: 370px) { .topbar #appVersionBadge { display: none; } .tabs-strip { --tab-half: 50px; } }
