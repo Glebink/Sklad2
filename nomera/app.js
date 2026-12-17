@@ -162,6 +162,7 @@ function openPick(code, edit) {
   pickEditing = !j || !!edit;
   $("nmPickCode").textContent = code;
   const ex = $("nmPickExists"), opts = $("nmOpts");
+  $("nmPick").classList.toggle("nm-dupmode", !!j && !pickEditing);
   if (j && !pickEditing) {
     $("nmPickTitle").textContent = "Уже в очереди";
     ex.hidden = false;
@@ -242,12 +243,41 @@ $("nmManualClear").style.display = "none";
 /* ---------- сканер ---------- */
 let stream = null, scanTimer = 0, scanTick = 0, scanBusy = false;
 const canvas = document.createElement("canvas");
+// Камеру не гасим между сканированиями: каждый новый getUserMedia браузер (особенно Safari) встречает вопросом
+// о разрешении. Поток живёт, пока страница на экране, и гаснет через 5 минут без сканирования.
+let keepTimer = 0, torchOn = false;
 function stopCamera() {
-  clearTimeout(scanTimer); scanTimer = 0;
+  clearTimeout(scanTimer); scanTimer = 0; clearTimeout(keepTimer); keepTimer = 0;
   if (stream) { try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {} stream = null; }
+  torchOn = false; setTorchUi(false, false);
   const v = $("nmVideo"); try { v.pause(); } catch (e) {} v.srcObject = null;
 }
-function closeScanner() { stopCamera(); $("nmScanner").hidden = true; syncModalLock(); }
+function closeScanner() {
+  clearTimeout(scanTimer); scanTimer = 0;
+  setTorch(false);   // фонарик не оставляем гореть
+  try { $("nmVideo").pause(); } catch (e) {}
+  $("nmScanner").hidden = true; syncModalLock();
+  clearTimeout(keepTimer); keepTimer = setTimeout(stopCamera, 5 * 60 * 1000);
+}
+/* ---------- фонарик (где камера это умеет: Chrome на Android; iPhone в Safari — нет) ---------- */
+function videoTrack() { return stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null; }
+function torchSupported() {
+  const t = videoTrack();
+  try { const c = t && t.getCapabilities ? t.getCapabilities() : null; return !!(c && c.torch); } catch (e) { return false; }
+}
+function setTorchUi(supported, on) {
+  const b = $("nmTorchBtn"); b.hidden = !supported;
+  b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.textContent = "Фонарик: " + (on ? "вкл" : "выкл");
+}
+async function setTorch(on) {
+  const t = videoTrack();
+  if (!t || !torchSupported()) { torchOn = false; return; }
+  try { await t.applyConstraints({ advanced: [{ torch: !!on }] }); torchOn = !!on; }
+  catch (e) { torchOn = false; toast("Фонарик не включился"); }
+  setTorchUi(true, torchOn);
+}
+$("nmTorchBtn").addEventListener("click", () => setTorch(!torchOn));
 function decodeCanvas(w, h, both) {
   const ctx = canvas.getContext("2d");
   const d = ctx.getImageData(0, 0, w, h);
@@ -276,6 +306,14 @@ function scanLoop() {
 async function openScanner() {
   $("nmScanMsg").textContent = "Наведите камеру на QR самоката";
   $("nmScanner").hidden = false; syncModalLock();
+  clearTimeout(keepTimer); keepTimer = 0;
+  const live = videoTrack();
+  if (live && live.readyState === "live") {   // камера уже открыта — повторно разрешение не спрашивается
+    const v = $("nmVideo"); try { await v.play(); } catch (e) {}
+    setTorchUi(torchSupported(), false); torchOn = false;
+    scanTick = 0; scanTimer = setTimeout(scanLoop, 100); return;
+  }
+  stopCamera();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     $("nmScanMsg").textContent = "Камера недоступна здесь. Сфотографируйте QR или введите номер."; return;
   }
@@ -283,6 +321,7 @@ async function openScanner() {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
     const v = $("nmVideo"); v.srcObject = stream; v.setAttribute("playsinline", ""); v.muted = true;
     try { await v.play(); } catch (e) {}
+    setTorchUi(torchSupported(), false);
     scanTick = 0; scanTimer = setTimeout(scanLoop, 200);
   } catch (e) {
     stopCamera();
@@ -315,7 +354,7 @@ $("nmShotFile").addEventListener("change", (e) => {
   img.onerror = () => { URL.revokeObjectURL(url); toast("Не удалось прочитать снимок"); };
   img.src = url;
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden && stream) closeScanner(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && stream) { closeScanner(); stopCamera(); } });
 
 /* ---------- история: прошлые дни ---------- */
 async function loadHist() {
@@ -371,7 +410,7 @@ if (window.Auth) {
       await refresh();
       startRealtime();
     },
-    onLogout: () => { closeScanner(); }
+    onLogout: () => { closeScanner(); stopCamera(); }
   });
 } else {
   $("nmList").innerHTML = `<div class="t-empty">Не загрузилась библиотека входа — нет связи с сервером.</div>`;

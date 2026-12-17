@@ -2143,6 +2143,42 @@ const tests = {
     const r = await device(s, { login: "ivan", role: "repair" }); const z = await r.open("/nomera/"); await z.waitForTimeout(300);
     assert(z.url().includes("/zakaz/"), "ремонтник по-прежнему в заявках");
     eq(f.errors, [], "ошибки страницы"); await f.close(); await r.close();
+  },
+  async "номера: камера открывается один раз, фонарик, заметная надпись «Уже в очереди»"() {
+    const s = seededServer();
+    s.db.plate_jobs.push({ id: "pj1", day: TODAY(), code: "HC188A", need: ["front", "rear"], done: [], status: "new", author: "ilya", taken_by: null, created_at: "2026-01-01T10:00:00Z", updated_at: "2026-01-01T10:00:00Z" });
+    const a = await device(s, { login: "nikita", role: "mover", width: 390, touch: true });
+    await a.ctx.addInitScript(() => {   // поддельная камера: настоящий MediaStream с «фонариком»
+      window.__gum = 0; window.__torch = [];
+      const gum = async () => {
+        window.__gum++;
+        const c = document.createElement("canvas"); c.width = 160; c.height = 120; c.getContext("2d").fillRect(0, 0, 160, 120);
+        const st = c.captureStream(5), tr = st.getVideoTracks()[0];
+        tr.getCapabilities = () => ({ torch: true });
+        tr.applyConstraints = async (o) => { window.__torch.push(o.advanced[0].torch); };
+        return st;
+      };
+      Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: gum }, configurable: true });
+    });
+    const p = await a.open("/nomera/");
+    await p.tap("#nmScanBtn"); await p.waitForTimeout(400);
+    eq(await p.isVisible("#nmTorchBtn"), true, "кнопка фонарика есть, если камера умеет");
+    await p.tap("#nmTorchBtn"); await p.waitForTimeout(100);
+    eq([await p.textContent("#nmTorchBtn"), await p.evaluate(() => window.__torch)], ["Фонарик: вкл", [true]], "фонарик включён");
+    await p.tap("#nmTorchBtn"); await p.waitForTimeout(100);
+    eq(await p.textContent("#nmTorchBtn"), "Фонарик: выкл", "фонарик выключен");
+    await p.tap("#nmTorchBtn"); await p.tap("#nmScanClose"); await p.waitForTimeout(150);
+    eq((await p.evaluate(() => window.__torch)).slice(-1), [false], "при закрытии сканера фонарик гасится");
+    await p.tap("#nmScanBtn"); await p.waitForTimeout(300); await p.tap("#nmScanClose"); await p.tap("#nmScanBtn"); await p.waitForTimeout(300);
+    eq(await p.evaluate(() => window.__gum), 1, "камера запрошена один раз — разрешение не спрашивается заново");
+    await p.tap("#nmScanClose");
+    // «Уже в очереди» — крупная плашка
+    await p.fill("#nmManualInput", "HC188A"); await p.tap("#nmManualBtn"); await p.waitForTimeout(150);
+    eq(await p.$eval("#nmPick", (e) => e.classList.contains("nm-dupmode")), true, "режим «Уже в очереди»");
+    eq(await p.$eval("#nmPickTitle", (e) => parseFloat(getComputedStyle(e).fontSize) >= 20), true, "заголовок крупный");
+    await p.tap("#nmPickYes"); await p.waitForTimeout(80);
+    eq(await p.$eval("#nmPick", (e) => e.classList.contains("nm-dupmode")), false, "в режиме правки плашки нет");
+    eq(a.errors, [], "ошибки страницы"); await a.close();
   }
 };
 

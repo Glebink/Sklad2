@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Номера">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612171420">
-<link rel="stylesheet" href="style.css?v=2612171420">
-<link rel="stylesheet" href="../auth.css?v=2612171420">
+<link rel="stylesheet" href="../uchet/style.css?v=2612171432">
+<link rel="stylesheet" href="style.css?v=2612171432">
+<link rel="stylesheet" href="../auth.css?v=2612171432">
 </head>
 <body class="nm-body">
 
@@ -91,6 +91,7 @@
   <video id="nmVideo" playsinline muted autoplay></video>
   <div class="nm-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div class="nm-scan-bottom">
+    <button type="button" class="util nm-torch" id="nmTorchBtn" aria-pressed="false" hidden>Фонарик: выкл</button>
     <button type="button" class="util" id="nmShotBtn">Сфотографировать QR</button>
     <button type="button" class="util" id="nmTypeBtn">Ввести вручную</button>
   </div>
@@ -147,8 +148,8 @@
 
 <script src="../lib/supabase-2.45.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="../auth.js?v=2612171420"></script>
-<script src="app.js?v=2612171420"></script>
+<script src="../auth.js?v=2612171432"></script>
+<script src="app.js?v=2612171432"></script>
 
 </body>
 </html>

@@ -52,11 +52,17 @@ body.nm-mover #modMenuPanel { display: none !important; }
 .nm-frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; }
 .nm-scan-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; gap: 10px; justify-content: center;
   padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #000b); }
+.nm-scan-bottom { flex-wrap: wrap; }
 .nm-scan-bottom .util { min-height: 46px; padding: 0 16px; font-weight: 700; }
+.nm-scan-bottom .util.nm-torch.on { background: var(--warn); color: #1b1400; border-color: var(--warn); }
 
 /* окно выбора номеров */
 .nm-code { margin: 4px 0 10px; text-align: center; font-family: var(--mono); font-weight: 800; font-size: 28px; letter-spacing: 1px; }
-.nm-exists { margin: 0 0 10px; text-align: center; color: var(--muted); font-size: 14px; }
+.nm-exists { margin: 0 0 12px; padding: 10px 12px; text-align: center; font-size: 16px; font-weight: 700; line-height: 1.35;
+  border-radius: 10px; border-left: 5px solid var(--warn); background: var(--s-accepted-bg); color: var(--s-accepted-fg); }
+/* «Уже в очереди»: заголовок и плашка заметные — чтобы не отправить самокат дважды */
+.nm-dupmode .modal-title { margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; background: var(--warn); color: #1b1400; font-size: 22px; font-weight: 800; text-align: center; }
+.nm-dupmode .nm-code { color: var(--s-accepted-fg); }
 .nm-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 14px; }
 .nm-opt { position: relative; font: inherit; font-size: 16px; font-weight: 700; min-height: 56px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); cursor: pointer; }
 .nm-opt.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
