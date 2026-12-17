@@ -487,6 +487,23 @@ const tests = {
     const d2 = await device(s, { login: "ivan", role: "user" }), p2 = await d2.open("/uchet/"); await sync(p2);
     eq(await p2.evaluate(() => document.getElementById("modelsWrap").hidden), true, "у других кнопки нет");
     eq(d.errors.concat(d2.errors), [], "ошибки страницы"); await d.close(); await d2.close();
+    // сменщик: своя кнопка и своя настройка (на его устройстве), настройка hleb на него не действует
+    const s3 = seededServer();
+    s3.seed("potreblenie_catalog_v1", { parts: [{ code: "M4", name: "Ролик А", model: "YGW 4.0" }, { code: "M9", name: "Ролик Б", model: "9Bot" },
+      { code: "M49", name: "Ролик В", model: "YGW 4.0", model2: "9Bot" }], consumables: [] });
+    const d3 = await device(s3, { login: "sklad", role: "shift" });
+    let p3 = await d3.open("/uchet/"); await sync(p3);
+    await p3.click("#ticketNewBtn"); await p3.click("#newTicketYes"); await p3.waitForTimeout(200);
+    const codes3 = async () => { await p3.fill("#newItemName", "ролик"); await p3.waitForTimeout(100);
+      const r = await p3.$$eval("#addSuggestBox .suggest-item .code", (a) => a.map((e) => e.textContent).sort());
+      await p3.fill("#newItemName", ""); await p3.waitForTimeout(100); return r; };
+    eq(await codes3(), ["M4", "M49", "M9"], "у сменщика всё включено");
+    eq(await p3.isVisible("#modelsBtn"), true, "у сменщика кнопка есть");
+    await p3.click("#modelsBtn"); await p3.click('#modelsPop .sw[data-model="9Bot"]'); await p3.keyboard.press("Escape");
+    eq(await codes3(), ["M4", "M49"], "сменщик выключил 9Bot");
+    await p3.reload(); await p3.waitForTimeout(400);
+    eq(await codes3(), ["M4", "M49"], "после перезагрузки настройка осталась");
+    eq(d3.errors, [], "ошибки страницы у сменщика"); await d3.close();
   },
 
   async "фото деталей: строка в две строки у hleb и ремонтника, загрузка в окне правки"() {

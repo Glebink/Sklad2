@@ -356,9 +356,14 @@ function renderSuggestionsFrom(box, query, onPick, store, emptyText, opts) {
     });
   });
 }
-/* Модели, детали которых не подсказываются в «Учёте» (🔧 у hleb). Хранится в складе (warehouse.offModels) —
-   синхронизируется со всеми устройствами. Позиция прячется, только если ВСЕ её модели выключены; без модели — видна всегда. */
-function offModels() { return Array.isArray(warehouse.offModels) ? warehouse.offModels : []; }
+/* Модели, детали которых не подсказываются в «Учёте» (🔧 у hleb и у сменщика — у каждого своя настройка).
+   hleb — в складе (warehouse.offModels), синхронизируется со всеми его устройствами; сменщик — на своём устройстве
+   (склад он не пишет). Позиция прячется, только если ВСЕ её модели выключены; без модели — видна всегда. */
+const SHIFT_OFF_MODELS_KEY = "sklad2_shift_off_models_v1";
+function offModels() {
+  if (isShift()) { try { const a = JSON.parse(localStorage.getItem(SHIFT_OFF_MODELS_KEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  return Array.isArray(warehouse.offModels) ? warehouse.offModels : [];
+}
 function modelEnabledFor(it) {
   const off = offModels();
   if (!off.length) return true;
@@ -375,14 +380,18 @@ function renderModelsPop() {
 function setModelOn(m, on) {
   const off = offModels().filter((x) => x !== m);
   if (!on) off.push(m);
-  if (off.length) warehouse.offModels = MODEL_DISPLAY_ORDER.filter((x) => off.indexOf(x) !== -1);
-  else delete warehouse.offModels;
-  saveWarehouse();
+  const sorted = MODEL_DISPLAY_ORDER.filter((x) => off.indexOf(x) !== -1);
+  if (isShift()) {
+    try { if (sorted.length) localStorage.setItem(SHIFT_OFF_MODELS_KEY, JSON.stringify(sorted)); else localStorage.removeItem(SHIFT_OFF_MODELS_KEY); } catch (e) {}
+  } else {
+    if (sorted.length) warehouse.offModels = sorted; else delete warehouse.offModels;
+    saveWarehouse();
+  }
   renderModelsPop();
 }
 function updateModelsBtn() {
   const wrap = document.getElementById("modelsWrap");
-  wrap.hidden = MY_LOGIN !== "hleb";
+  wrap.hidden = !(MY_LOGIN === "hleb" || isShift());
   if (!wrap.hidden) renderModelsPop();
 }
 (function () {
