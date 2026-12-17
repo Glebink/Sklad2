@@ -425,14 +425,6 @@ function isInTransfer(r) {
     (r.code && t.code === r.code) || (!r.code && !t.code && t.name === r.name)
   );
 }
-function ocCmpFilterText() {
-  return ocCmpTitle() + (ocCmp.limit === "" || ocCmp.limit == null ? "" : ` · остаток < ${ocCmp.limit}`);
-}
-function ocCompareAsText() {
-  const v = (x) => x === null || x === undefined ? "—" : x;
-  return `Сравнение остатков (${ocCmpFilterText()})\nФерма / Бестуж / ЦС\n` + ocCompareRows.map((r) =>
-    `${r.code ? r.code + " — " : ""}${r.name}: ${r.mine} / ${v(r.best)} / ${v(r.cs)}`).join("\n");
-}
 document.getElementById("ocCompareBtn").addEventListener("click", () => {
   document.getElementById("ocCompareSearch").value = "";
   document.getElementById("ocCompareLimit").value = ocCmp.limit === "" || ocCmp.limit == null ? "" : ocCmp.limit;
@@ -466,7 +458,11 @@ document.querySelectorAll("#ocCompareCatPanel [data-cat]").forEach((btn) => {
     runOcCompare();
   });
 });
-document.getElementById("ocCompareOverlay").addEventListener("click", () => document.getElementById("ocCompareCatPanel").classList.remove("open"));
+document.getElementById("ocCompareOverlay").addEventListener("click", (e) => {
+  document.getElementById("ocCompareCatPanel").classList.remove("open");
+  // нажатие мимо окна — только с подтверждением
+  if (e.target.id === "ocCompareOverlay" && confirm("Закрыть окно сравнения?")) closeModal("ocCompareOverlay");
+});
 // Поиск по уже посчитанному списку — только перерисовка.
 document.getElementById("ocCompareSearch").addEventListener("input", renderOcCompareList);
 document.getElementById("ocCompareSearchClear").addEventListener("click", () => {
@@ -478,37 +474,6 @@ document.getElementById("ocCompareSearchClear").addEventListener("click", () => 
 document.getElementById("ocCompareX").addEventListener("click", () => {
   closeModal("ocCompareOverlay");
 });
-document.getElementById("ocCompareClose").addEventListener("click", () => {
-  closeModal("ocCompareOverlay");
-});
-document.getElementById("ocCompareCopy").addEventListener("click", async () => {
-  const text = ocCompareAsText();
-  try {
-    await navigator.clipboard.writeText(text);
-    alert("Список скопирован.");
-  } catch (e) {
-    window.prompt("Не удалось скопировать автоматически. Скопируйте текст вручную:", text);
-  }
-});
-document.getElementById("ocComparePrint").addEventListener("click", () => {
-  const v = (x) => x === null || x === undefined ? "—" : x;
-  const rows = ocCompareRows.map((r) => `<tr>
-      <td>${escapeHtml(r.code || "—")}</td>
-      <td>${escapeHtml(r.name)}</td>
-      <td style="text-align:center">${r.mine}</td>
-      <td style="text-align:center">${v(r.best)}</td>
-      <td style="text-align:center">${v(r.cs)}</td>
-    </tr>`).join("");
-  document.getElementById("printArea").innerHTML = `
-    <h1>Сравнение остатков</h1>
-    <div class="print-date">${escapeHtml(ocCmpFilterText())} · позиций: ${ocCompareRows.length}</div>
-    <table>
-      <thead><tr><th style="width:130px;">Код</th><th>Наименование</th><th style="width:70px;">Ферма</th><th style="width:70px;">Бестуж</th><th style="width:70px;">ЦС</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>`;
-  window.print();
-});
-
 document.getElementById("ocImportRun").addEventListener("click", () => {
   const f = ocImportFileRows, b = ocImportFileRowsBest, c = ocImportFileRowsCs;
   if (!f && !b && !c) { alert("Выберите файл .xlsx хотя бы одного склада."); return; }

@@ -509,10 +509,15 @@ const tests = {
     await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model=""]'); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model="9Bot"]'); await p.waitForTimeout(100);
     eq(await p.textContent("#ocCompareCatTitle"), "Самокаты · 9Bot", "кнопка показывает категорию");
     eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["S9"], "только 9Bot с остатком < 10");
+    eq(await p.$$eval("#ocCompareClose, #ocCompareCopy, #ocComparePrint", (a) => a.length), 0, "нет кнопок Закрыть/Копировать/Печать");
+    p.removeAllListeners("dialog"); p.once("dialog", (dl) => dl.dismiss()); await p.mouse.click(3, 3); await p.waitForTimeout(100);
+    eq(await p.isVisible("#ocCompareList"), true, "мимо окна + «Отмена» — окно остаётся");
     await p.click("#ocCompareList .cmp-add"); await p.waitForTimeout(100);
     eq(await p.evaluate(() => transferList.map((t) => t.code + ":" + t.other)), ["S9:12"], "«+» — в перемещение с остатком Бестужевской");
     await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="all"]'); await p.fill("#ocCompareLimit", ""); await p.fill("#ocCompareSearch", "светоотр"); await p.waitForTimeout(100);
     eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["763KG50-01-0"], "поиск");
+    p.on("dialog", (dl) => dl.accept()); await p.mouse.click(3, 3); await p.waitForTimeout(100);
+    eq(await p.isVisible("#ocCompareList"), false, "мимо окна + «ОК» — окно закрыто");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
