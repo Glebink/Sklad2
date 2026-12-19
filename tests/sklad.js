@@ -1,0 +1,392 @@
+/* Тесты: «Склад», «1С», инвентаризация, импорт и сравнение остатков, фото деталей. Запуск — из tests/run.js. */
+const { ROOT, fs, path, device, sync, quiet, names, assert, eq, STOCK, seededServer, makeXlsx } = require("./helpers");
+
+module.exports = {
+
+  async "инвентаризация: создание, факт, сортировка, заявка на списание"() {
+    const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabInvBtn"); await quiet(p, 150);
+    await p.click("#invNewBtn"); await p.click("#invNewYes"); await quiet(p, 200);
+    const shown = () => p.$$eval("#inv-body-parts tr .main-name", (a) => a.map((x) => x.textContent));
+    eq((await shown()).length, 4, "снимок 1С");
+    const fact = async (i, v) => { const el = await p.$(`#inv-body-parts tr[data-index="${i}"] .inv-input`); await el.fill(String(v)); await el.press("Tab"); };
+    await fact(0, 2); await fact(1, 40);   // болтов меньше, курток больше
+    await p.click('th.inv-sort[data-col="fact"]'); await quiet(p, 100);
+    eq((await shown())[0], "Куртка рабочая", "сортировка по «Склад» по убыванию");
+    await fact(2, 12);
+    eq(await p.evaluate(() => invSelected().fact), { 0: 2, 1: 40, 2: 12 }, "ввод при сортировке попал в свою позицию");
+    await p.fill("#invAddName", "Болт М6"); await quiet(p, 100);
+    eq(await p.$eval("#invAddSuggestBox .suggest-oc-qty", (e) => e.textContent), "5", "в подсказке — остаток 1С");
+    await p.fill("#invAddQty", "1"); await p.click("#invAddBtn"); await quiet(p, 150);
+    eq(await p.evaluate(() => invSelected().fact[0]), 3, "найденное прибавляется");
+    await p.click("#invTotalBtn"); await p.click("#invToTicketBtn"); await quiet(p, 200);
+    const t = await p.evaluate(() => { const k = ticketKeys().pop(), e = dataByDate[k]; return { note: e.note, counts: e.counts }; });
+    eq(t, { note: "Списание инвента", counts: { "code::111": 2 } }, "заявка на списание");
+    await sync(p);
+    eq(Object.keys(s.kv("potreblenie_inventory_v1")).length, 1, "инвентаризация на сервере");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "склад (вариант Б): узлы у моделей, у позиции — свой узел в каждой модели"() {
+    const s = seededServer();
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.push(
+      { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", qty: 0, cat: "scooter", kind: "cons" },
+      { code: "164ZD50-01-0", name: "Внешняя водонепроницаемая станция", model: "YGW 5.0", qty: 0, cat: "scooter", groups: { "YGW 5.0": "Контроллер" } },
+      { code: "817YX12-01-0", name: "Гайка M12", model: "YGW 5.0", model2: "YGW 4.0", qty: 0, cat: "scooter", groups: { "YGW 5.0": "Ступица", "YGW 4.0": "Мотор" } });
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 5.0"]'); await quiet(p, 150);
+    eq(await p.isVisible("#whGroupBtn"), true, "у 5.0 — кнопка узлов");
+    const names = () => p.$$eval("#wh-body-parts tr[data-index] .main-name", (a) => a.map((x) => x.textContent));
+    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Контроллер"]'); await quiet(p, 100);
+    eq(await names(), ["Внешняя водонепроницаемая станция"], "узел «Контроллер»");
+    eq(await p.textContent("#whGroupBtn"), "Контроллер", "название узла на кнопке");
+    eq(await p.$$eval("#whKindSwitch", (a) => a.length), 0, "«Детали | Расходники» в варианте Б нет");
+    await p.click("#whGroupBtn"); await quiet(p, 100);
+    eq(await p.$$eval('#whGroupPanel [data-group="Прочее"]', (a) => a.length), 1, "есть узел «Прочее»");
+    await p.click('#whGroupPanel [data-group="none"]'); await quiet(p, 100);
+    eq(await names(), ["Мотор-колесо", "Винт M4x11"], "без узла (пока такие есть)");
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
+    eq(await p.$$eval("#whEditGroups select", (a) => a.length), 1, "у позиции одной модели — один выбор узла");
+    await p.selectOption('#whEditGroups select[data-model="YGW 5.0"]', "Мотор"); await p.click("#whEditSave"); await quiet(p, 150);
+    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").groups), { "YGW 5.0": "Мотор" }, "узел в окне правки");
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "817YX12-01-0")));
+    eq(await p.$$eval("#whEditGroups select", (a) => a.map((x) => x.dataset.model + ":" + x.value)), ["YGW 4.0:Мотор", "YGW 5.0:Ступица"], "у общей позиции — узел для каждой модели");
+    await p.selectOption('#whEditGroups select[data-model="YGW 4.0"]', "Метизы"); await p.click("#whEditSave"); await quiet(p, 150);
+    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "817YX12-01-0").groups), { "YGW 5.0": "Ступица", "YGW 4.0": "Метизы" }, "узлы двух моделей сохранены");
+    await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 4.0"]'); await quiet(p, 100);
+    eq(await p.isVisible("#whGroupBtn"), true, "у 4.0 — свои узлы");
+    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Метизы"]'); await quiet(p, 100);
+    eq(await names(), ["Гайка M12"], "в 4.0 позиция — в своём узле");
+    // правка списка узлов (hleb): переименовать, порядок, добавить, удалить пустой
+    await p.click("#whGroupEditBtn"); await quiet(p, 100);
+    const ge = () => p.$$eval("#whGroupEditPanel .wge-row[data-i] .wge-name", (a) => a.map((x) => x.value));
+    eq((await ge()).slice(0, 3), ["АКБ", "Биты", "Задняя вилка"], "список узлов 4.0 в окне правки");
+    eq(await p.$eval('#whGroupEditPanel .wge-row[data-i="3"] .wge-del', (b) => b.disabled), true, "узел с позициями удалить нельзя");
+    await p.fill('#whGroupEditPanel .wge-row[data-i="3"] .wge-name', "Крепёж"); await p.press('#whGroupEditPanel .wge-row[data-i="3"] .wge-name', "Enter"); await quiet(p, 150);
+    eq(await p.evaluate(() => [warehouse.parts.find((x) => x.code === "817YX12-01-0").groups["YGW 4.0"], whFilter.group, warehouse.groupLists["YGW 4.0"][3]]), ["Крепёж", "Крепёж", "Крепёж"], "переименование — у позиций и в фильтре");
+    eq(await p.textContent("#whGroupBtn"), "Крепёж", "на кнопке — новое название");
+    await p.click('#whGroupEditPanel .wge-move[data-i="3"][data-d="-1"]'); await quiet(p, 100);
+    eq((await ge()).slice(2, 4), ["Крепёж", "Задняя вилка"], "узел поднят выше");
+    await p.fill("#wgeNew", "Колёса"); await p.click("#wgeAdd"); await quiet(p, 100);
+    eq((await ge()).slice(-2), ["Колёса", "Прочее"], "новый узел — перед «Прочее»");
+    await p.fill("#wgeNew", "колёса"); await p.click("#wgeAdd"); await quiet(p, 100);
+    eq((await ge()).filter((x) => x === "Колёса").length, 1, "повтор не добавляется");
+    const last = (await ge()).length - 2;
+    eq(await p.$eval(`#whGroupEditPanel .wge-row[data-i="${last}"] .wge-del`, (b) => b.disabled), false, "пустой узел можно удалить");
+    await p.click(`#whGroupEditPanel .wge-row[data-i="${last}"] .wge-del`); await quiet(p, 100);
+    eq((await ge()).includes("Колёса"), false, "узел удалён");
+    await p.click("#whUndoBtn"); await quiet(p, 150);
+    eq(await p.evaluate(() => warehouse.groupLists["YGW 4.0"].includes("Колёса")), true, "удаление узла отменяется");
+    await p.click("#whGroupBtn"); await p.click("#whTitle"); await quiet(p, 100);
+    eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [false, true], "открыли категории — список узлов закрылся");
+    await p.click("#whGroupBtn"); await quiet(p, 100);
+    eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [true, false], "открыли узлы — список категорий закрылся");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "импорт остатков: три склада, любой — отдельно, сохраняются только по «Импортировать»"() {
+    const s = seededServer();
+    const d = await device(s), p = await d.open("/uchet/#onec"); await sync(p);
+    const file = (rows) => ({ name: "ост.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: makeXlsx([["Артикул", "Номенклатура", "В наличии"]].concat(rows)) });
+    const kv = (k) => (s.db.sklad_kv.find((r) => r.key === k) || {}).value;
+    const onec0 = JSON.stringify(kv("potreblenie_onec_v1"));
+    await p.click("#ocImportBtn");
+    eq(await p.$$eval("#ocImportOverlay .field-label", (a) => a.map((e) => e.textContent)),
+      ["Склад «Ферма» — мой (обновит остатки в 1С)", "Склад «Бестужевская» (сохранится отдельно)", "Склад «ЦС» — Центральный (сохранится отдельно)"], "три склада");
+    eq(await p.isVisible("#ocImportHint"), false, "пояснений нет");
+    // только Бестужевская — без «Фермы»
+    await p.setInputFiles("#ocImportFileBest", file([["B1", "Болт", 5], ["B2", "Гайка", 0]]));
+    await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileBestInfo").textContent));
+    eq(await p.evaluate(() => bestStock), null, "при выборе файла ещё не сохранено");
+    await p.click("#ocImportRun"); await quiet(p, 150);
+    eq(await p.evaluate(() => bestStock.rows.map((r) => r.code + ":" + r.qty)), ["B1:5", "B2:0"], "Бестужевская сохранена отдельно");
+    // только ЦС
+    await p.click("#ocImportBtn");
+    eq(await p.textContent("#ocImportFileBestInfo").then((t) => /Загружено 2 позиций/.test(t)), true, "видно, что Бестужевская загружена");
+    await p.setInputFiles("#ocImportFileCs", file([["C1", "Шайба", 7]]));
+    await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileCsInfo").textContent));
+    await p.click("#ocImportRun"); await quiet(p, 150);
+    eq(await p.evaluate(() => csStock.rows.map((r) => r.code + ":" + r.qty)), ["C1:7"], "ЦС сохранён");
+    await sync(p);
+    eq(kv("potreblenie_best_stock_v1").rows.length, 2, "Бестужевская на сервере");
+    eq(kv("potreblenie_cs_stock_v1").rows.map((r) => r.code), ["C1"], "ЦС на сервере");
+    eq(JSON.stringify(kv("potreblenie_onec_v1")), onec0, "1С («Ферма») не тронута");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "сравнение остатков: таблица Ферма / Бестуж / ЦС, категория, «Остаток <», поиск, «+»"() {
+    const s = seededServer();
+    const oc = s.db.sklad_kv.find((r) => r.key === "potreblenie_onec_v1").value.parts;
+    oc.push({ code: "763KG50-01-0", name: "Боковой светоотр. (оранжевый)", model: "YGW 5.0", qty: 907 },
+      { code: "T1", name: "Отвертка крестовая", qty: 3 }, { code: "S9", name: "Ролик 9", model: "9Bot", qty: 5 });
+    s.seed("potreblenie_best_stock_v1", { savedAt: Date.now(), rows: [{ code: "763KG50-01-0", name: "x", qty: 50 }, { code: "S9", name: "Ролик 9", qty: 12 }] });
+    s.seed("potreblenie_cs_stock_v1", { savedAt: Date.now(), rows: [{ code: "763KG50-01-0", name: "x", qty: 5000 }] });
+    const d = await device(s), p = await d.open("/uchet/#onec"); await sync(p);
+    await p.click("#ocImportBtn"); await p.click("#ocCompareBtn"); await quiet(p, 150);
+    eq(await p.$$eval("#ocCompareOverlay .cmp-table th", (a) => a.map((e) => e.textContent)), ["Код", "Наименование", "Ферма ↑", "Бестуж", "ЦС", ""], "столбцы как в наброске");
+    const row = (code) => p.$$eval("#ocCompareList tr", (a, c) => { const tr = a.find((t) => t.cells[0].textContent === c); return tr ? Array.from(tr.cells).slice(0, 5).map((td) => (td.firstChild ? td.firstChild.textContent : "").trim()) : null; }, code);
+    eq(await row("763KG50-01-0"), ["763KG50-01-0", "Боковой светоотр. (оранжевый)", "907", "50", "5000"], "три склада в строке");
+    eq(await row("T1"), ["T1", "Отвертка крестовая", "3", "—", "—"], "нет на других складах — прочерк");
+    const firstCodes = () => p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent));
+    const asc = await firstCodes();
+    eq(asc[asc.length - 1], "763KG50-01-0", "по умолчанию — от меньшего к большему, 907 внизу");
+    await p.click("#ocCompareSortMine"); await quiet(p, 100);
+    eq((await firstCodes())[0], "763KG50-01-0", "нажатие на «Ферма» — от большего к меньшему");
+    eq(await p.textContent("#ocCompareSortArrow"), "↓", "стрелка");
+    await p.click("#ocCompareSortMine"); await quiet(p, 100);
+    eq(await firstCodes(), asc, "ещё раз — снова от меньшего");
+    await p.fill("#ocCompareLimit", "10"); await quiet(p, 100);
+    eq(await row("763KG50-01-0"), null, "Остаток < 10 — 907 скрыта");
+    eq(await row("S9") !== null && await row("T1") !== null, true, "3 и 5 — видны");
+    await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model=""]'); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model="9Bot"]'); await quiet(p, 100);
+    eq(await p.textContent("#ocCompareCatTitle"), "Самокаты · 9Bot", "кнопка показывает категорию");
+    eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["S9"], "только 9Bot с остатком < 10");
+    eq(await p.$$eval("#ocCompareClose, #ocCompareCopy, #ocComparePrint", (a) => a.length), 0, "нет кнопок Закрыть/Копировать/Печать");
+    p.removeAllListeners("dialog"); p.once("dialog", (dl) => dl.dismiss()); await p.mouse.click(3, 3); await quiet(p, 100);
+    eq(await p.isVisible("#ocCompareList"), true, "мимо окна + «Отмена» — окно остаётся");
+    await p.click("#ocCompareList .cmp-add"); await quiet(p, 100);
+    eq(await p.evaluate(() => transferList.map((t) => t.code + ":" + t.other)), ["S9:12"], "«+» — в перемещение с остатком Бестужевской");
+    eq(await p.evaluate(() => { renderTransferList(); return Array.from(document.querySelectorAll("#ocTransferList .cmp-cell")).map((c) => c.textContent.replace(/\s+/g, " ").trim()); }),
+      await p.evaluate(() => ["Ферма " + transferList[0].mine, "Бестуж. 12", "ЦС —"]), "в перемещении — Ферма / Бестуж / ЦС (на ЦС нет — «—»)");
+    eq(await p.evaluate(() => { transferList.push({ code: "763KG50-01-0", name: "x", model: "", mine: 0, other: 0 }); renderTransferList(); const t = transferList.pop(); renderTransferList(); return [t.other, t.cs]; }), [50, 5000], "остаток ЦС подставляется");
+    await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="all"]'); await p.fill("#ocCompareLimit", ""); await p.fill("#ocCompareSearch", "светоотр"); await quiet(p, 100);
+    eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["763KG50-01-0"], "поиск");
+    p.on("dialog", (dl) => dl.accept()); await p.mouse.click(3, 3); await quiet(p, 100);
+    eq(await p.isVisible("#ocCompareList"), false, "мимо окна + «ОК» — окно закрыто");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "фото деталей: строка в две строки у hleb и ремонтника, загрузка в окне правки"() {
+    const s = seededServer();
+    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
+    s.db.files["cat5/333.jpg"] = png; s.db.files["cat5/333b.jpg"] = png;
+    Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg", photo2: "cat5/333b.jpg" });
+    const d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.tap("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 300);
+    eq(await p.$$eval("#viewWarehouse thead th", (a) => a.map((x) => x.textContent.trim())), ["", "1С ↕"], "шапка — только «1С»");
+    eq(await p.$$eval("#wh-body-parts tr.has-photo", (a) => a.length), 1, "строка с фото одна");
+    eq(await p.$$eval("#wh-body-parts tr:not(.wh-ph-row)", (a) => a.length), 0, "без фото — тоже карточки");
+    eq(await p.$eval("tr.has-photo .wh-ph-code", (e) => e.textContent), "333", "код сверху");
+    eq(await p.$eval("tr.has-photo .wh-ph-qty", (e) => e.textContent), "12", "остаток 1С сверху");
+    eq(await p.$$eval("tr.has-photo .wh-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "обе картинки загрузились");
+    const h = await p.$eval("tr.has-photo", (e) => e.getBoundingClientRect().height), h0 = await p.$eval("#wh-body-parts tr:not(.has-photo)", (e) => e.getBoundingClientRect().height);
+    assert(h > h0 * 1.3, `карточка с фото выше карточки без фото (${h} / ${h0})`);
+    await p.tap("tr.has-photo .wh-ph-img"); await quiet(p, 300);
+    eq(await p.isVisible("#photoView img"), true, "фото на весь экран"); await p.tap("#photoView");
+    eq(await p.evaluate(() => selectedWH.parts.size), 0, "нажатие на фото строку не отмечает");
+    // окно правки: убрать фото, загрузить своё
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 200);
+    eq(await p.isVisible('.wh-edit-photo[data-slot="0"] .wh-edit-photo-prev'), true, "в окне правки — фото 1");
+    eq(await p.isVisible('.wh-edit-photo[data-slot="1"] .wh-edit-photo-prev'), true, "и фото 2");
+    await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await quiet(p, 150);
+    eq(await p.evaluate(() => { const it = warehouse.parts.find((x) => x.code === "333"); return [it.photo, it.photo2]; }), ["cat5/333b.jpg", undefined], "убрали первое — второе стало первым");
+    eq(await p.$$eval("tr.has-photo .wh-ph-img", (a) => a.length), 1, "в строке одно фото");
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 150);
+    await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await quiet(p, 150);
+    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").photo), undefined, "фото убрано");
+    eq(await p.$$eval("#wh-body-parts tr.has-photo", (a) => a.length), 0, "фото в карточке больше нет");
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await quiet(p, 150);
+    await p.setInputFiles('.wh-edit-photo[data-slot="1"] input[type=file]', { name: "болт.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-192.png")) });
+    await p.waitForTimeout(600);
+    eq(await p.textContent('.wh-edit-photo[data-slot="1"] .wep-add'), "Заменить", "загружено — «Заменить»");
+    await p.tap("#whEditSave"); await quiet(p, 150);
+    const ph = await p.evaluate(() => warehouse.parts.find((x) => x.code === "111").photo);
+    assert(/^wh\/.+\.jpg$/.test(ph || ""), "путь своего фото: " + ph);
+    assert(/^data:image\/jpeg/.test(s.db.files[ph] || ""), "своё фото — JPEG в хранилище");
+    // ремонтник: фото из каталога
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true, ...(x.code === "333" ? { photo: "cat5/333.jpg", photo2: "cat5/333b.jpg" } : {}) })), consumables: [] });
+    const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true }), z = await r.open("/zakaz/");
+    await quiet(z, 300); await z.tap("#zkTabStock"); await quiet(z, 400);
+    eq(await z.$$eval("#zkStockBody tr.has-photo", (a) => a.length), 1, "у ремонтника строка с фото");
+    eq(await z.$$eval("#zkStockBody tr:not(.zk-ph-row)", (a) => a.length), 0, "у ремонтника без фото — тоже карточки");
+    eq(await z.$$eval("tr.has-photo .zk-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "у ремонтника обе картинки загрузились");
+    await z.tap("tr.has-photo .zk-ph-img"); await quiet(z, 300);
+    eq(await z.isVisible("#photoView img"), true, "у ремонтника фото на весь экран");
+    eq(d.errors.concat(r.errors), [], "ошибки страницы"); await d.close(); await r.close();
+  },
+
+  async "1С: «+ Позиция» — новая позиция вручную"() {
+    const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabOneCBtn"); await quiet(p, 150);
+    const n0 = await p.evaluate(() => onec.parts.length);
+    await p.click("#ocAddBtn"); await quiet(p, 100);
+    eq(await p.textContent("#ocEditTitle"), "Новая позиция 1C:", "окно новой позиции");
+    eq(await p.isVisible("#ocEditQty"), true, "поле остатка");
+    await p.fill("#ocEditCode", "111"); await p.fill("#ocEditName", "Дубль");
+    await p.click("#ocEditSave"); await quiet(p, 100);   // alert «код уже есть» принимается сам
+    eq(await p.evaluate(() => onec.parts.length), n0, "дубль кода не добавлен");
+    await p.fill("#ocEditCode", "555"); await p.fill("#ocEditName", "Гайка М8"); await p.fill("#ocEditQty", "40");
+    await p.click('#ocEditModel [data-model="YGW 5.0"]'); await p.click('#ocEditCat [data-model="scooter"]');
+    await p.click("#ocEditSave"); await quiet(p, 300);
+    eq(await p.evaluate(() => onec.parts[onec.parts.length - 1]), { code: "555", name: "Гайка М8", qty: 40, model: "YGW 5.0", cat: "scooter" }, "позиция добавлена");
+    eq(await p.isVisible("#ocEditOverlay"), false, "окно закрыто");
+    eq(await p.$$eval("#oc-body-parts tr.row-flash", (a) => a.length), 1, "новая строка подсвечена");
+    await sync(p);
+    assert(s.kv("potreblenie_onec_v1").parts.some((x) => x.code === "555"), "сохранено на сервере");
+    await p.click("#ocUndoBtn"); await quiet(p, 150);
+    eq(await p.evaluate(() => onec.parts.length), n0, "↶ убирает добавленную");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "склад: окно правки — компактно, мимо не закрывается, фон стоит"() {
+    const s = seededServer(), d = await device(s, { width: 390, height: 500, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
+    await quiet(p, 100);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 200);
+    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Модель", "Узел 5.0", "В коробке", "Размер Д/Ш/В"], "категория, модель и узел — подпись слева");
+    const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
+    assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
+    await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await quiet(p, 200);
+    await p.mouse.click(5, 5); await quiet(p, 100);
+    eq(await p.isVisible("#whEditOverlay .modal-box"), true, "нажатие мимо окна его не закрывает");
+    await p.click("#whEditCancel"); await quiet(p, 150);
+    eq(await p.isVisible("#whEditOverlay .modal-box"), false, "«Отмена» закрывает");
+    eq(await p.evaluate(() => pageYOffset), 400, "страница под окном не прокрутилась");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "склад: два кода в карточке — в строку через «/», копируются по отдельности"() {
+    const s = seededServer();
+    s.seed("potreblenie_warehouse_v1", { parts: [{ code: "531XX40-01-0 / 531SQ40-01-0", name: "Левый защитный кожух тормоза", model: "YGW 5.0", cat: "scooter", qty: 0 }], consumables: [] });
+    s.seed("potreblenie_onec_v1", { parts: [{ code: "531XX40-01-0", name: "Левый защитный кожух тормоза", qty: 7 }], consumables: [] });
+    const d = await device(s, { width: 390, height: 700, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 150);
+    eq(await p.textContent("#wh-body-parts .wh-ph-code"), "531XX40-01-0/531SQ40-01-0", "оба кода через «/»");
+    const r = await p.$$eval("#wh-body-parts .wh-ph-code .code-text", (a) => a.map((e) => e.getBoundingClientRect()));
+    const box = await p.$eval("#wh-body-parts .wh-ph-code", (e) => e.getBoundingClientRect());
+    assert(Math.abs(r[0].top - r[1].top) < 2, "в одну строку");
+    assert(r[1].right <= box.right, "влезают в ячейку");
+    await p.tap('#wh-body-parts .code-text[data-code="531SQ40-01-0"]'); await quiet(p, 100);
+    eq(await p.$$eval("#wh-body-parts .code-copied", (a) => a.map((x) => x.dataset.code)), ["531SQ40-01-0"], "скопирован второй код");
+    await p.tap('#wh-body-parts .code-text[data-code="531XX40-01-0"]'); await quiet(p, 100);
+    eq(await p.$$eval("#wh-body-parts .code-copied", (a) => a.map((x) => x.dataset.code)), ["531XX40-01-0"], "скопирован первый код");
+    eq(await p.evaluate(() => selectedWH.parts.size), 0, "нажатие на код карточку не отмечает");
+    eq(await p.$$eval("#wh-body-parts .alt-code", (a) => a.length), 0, "код 1С (один из двух) повторно не пишется");
+    eq(await p.$eval("#wh-body-parts .wh-ph-qty", (e) => e.textContent), "7", "остаток 1С по одному из кодов");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "склад: модель — раскрывающимся списком, можно все три"() {
+    const s = seededServer(), d = await device(s, { width: 390, height: 700, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 150);
+    eq(await p.textContent("#whEditModelLabel"), "5.0", "на кнопке — модель позиции");
+    eq(await p.isVisible("#whEditModel"), false, "список закрыт");
+    await p.tap("#whEditModelBtn"); await quiet(p, 100);
+    await p.tap('#whEditModel [data-model="YGW 4.0"]'); await p.tap('#whEditModel [data-model="9Bot"]'); await quiet(p, 100);
+    eq(await p.isVisible("#whEditModel"), true, "список не закрывается при выборе");
+    eq(await p.textContent("#whEditModelLabel"), "4.0 · 5.0 · 9Bot", "отмечены все три");
+    eq(await p.$$eval("#whEditGroups select", (a) => a.map((x) => x.dataset.model)), ["YGW 4.0", "YGW 5.0"], "узлы — у 4.0 и 5.0");
+    await p.tap("#whEditName"); await quiet(p, 100);
+    eq(await p.isVisible("#whEditModel"), false, "нажатие мимо списка закрывает его");
+    await p.tap("#whEditSave"); await quiet(p, 200);
+    const it = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333"));
+    eq([it.model, it.model2, it.model3], ["YGW 4.0", "YGW 5.0", "9Bot"], "сохранены три модели");
+    eq(await p.evaluate(() => modelsOf(onec.parts.find((x) => x.code === "333"))), ["YGW 4.0", "YGW 5.0", "9Bot"], "и у позиции 1С");
+    eq(await p.$$eval('#wh-body-parts tr[data-index] .wh-ph-model span', (a) => a.map((x) => x.textContent).filter((t) => t === "9Bot").length), 1, "в карточке — 9Bot");
+    // снять две — останется одна
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 150);
+    await p.tap("#whEditModelBtn"); await p.tap('#whEditModel [data-model="YGW 4.0"]'); await p.tap('#whEditModel [data-model="9Bot"]');
+    await p.tap("#whEditSave"); await quiet(p, 200);
+    const it2 = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333"));
+    eq([it2.model, it2.model2, it2.model3], ["YGW 5.0", undefined, undefined], "лишние поля убраны");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "фото на весь экран: фон стоит, колесо — масштаб, тянется мышью"() {
+    const s = seededServer();
+    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
+    s.db.files["cat5/333.jpg"] = png;
+    Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg" });
+    const d = await device(s, { width: 1000, height: 700 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.paddingBottom = "3000px"; });
+    await quiet(p, 300);
+    await p.evaluate(() => window.scrollTo(0, 400)); const y0 = await p.evaluate(() => window.scrollY);
+    await p.evaluate(() => document.querySelector("tr.has-photo .wh-ph-img").click()); await quiet(p, 300);
+    eq(await p.isVisible("#photoView img"), true, "фото открылось");
+    eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), true, "фон заперт");
+    const sc = () => p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).a);
+    await p.mouse.move(500, 350); await p.mouse.wheel(0, -1200); await quiet(p, 100);
+    assert(await sc() > 1.5, "колесо вверх — фото крупнее");
+    const tx0 = await p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).e);
+    await p.mouse.down(); await p.mouse.move(560, 350, { steps: 5 }); await p.mouse.up(); await quiet(p, 100);
+    eq(await p.isVisible("#photoView img"), true, "после перетаскивания фото не закрылось");
+    assert(await p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).e) !== tx0, "фото сдвинулось");
+    await p.mouse.wheel(0, 3000); await quiet(p, 100);
+    eq(await sc(), 1, "колесо вниз — обратно до 1");
+    await p.mouse.click(500, 350); await quiet(p, 100);
+    eq(await p.isVisible("#photoView"), false, "нажатие закрывает");
+    eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), false, "замок снят");
+    eq(await p.evaluate(() => window.scrollY), y0, "прокрутка страницы на месте");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "склад: строка фильтров прилипает под поиском"() {
+    for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 760, touch: true }]) {
+      const s = seededServer(), d = await device(s, size), p = await d.open("/uchet/"); await sync(p);
+      await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.querySelector("#viewWarehouse .table-scroll").style.minHeight = "4000px"; });
+      await quiet(p, 200);
+      await p.evaluate(() => window.scrollTo(0, 1200)); await quiet(p, 200);
+      const r = await p.evaluate(() => ({ head: Math.round(document.querySelector("#viewWarehouse .section-head").getBoundingClientRect().top),
+        search: Math.round(document.getElementById("stickyTop").getBoundingClientRect().bottom), y: window.scrollY }));
+      assert(r.y > 1000, "страница прокрутилась");
+
+      assert(Math.abs(r.head - r.search) <= 1, `${size.width}: фильтры сразу под поиском (${r.head} / ${r.search})`);
+      eq(await p.evaluate(() => { const b = document.getElementById("whUndoBtn").getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === document.getElementById("whUndoBtn"); }), true, "↶ видна и нажимается");
+      await p.click("#whTitle"); await quiet(p, 150);
+      eq(await p.isVisible("#whFilterPanel"), true, "список категорий открывается");
+      eq(d.errors, [], "ошибки страницы"); await d.close();
+    }
+  },
+
+  async "склад: «В коробке» — поле в окне правки, ячейка на ПК"() {
+    const s = seededServer();
+    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
+    s.db.files["cat5/333.jpg"] = png;
+    Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg" });
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 200);
+    for (const code of ["333", "111"]) {
+      await p.evaluate((c) => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === c)), code); await quiet(p, 150);
+      eq(await p.isVisible("#whEditBox"), true, "поле «В коробке» есть");
+      const lab = await p.$$eval("#whEditOverlay .field-label", (a) => a.filter((e) => e.offsetParent).map((e) => e.textContent.trim()));
+      assert(lab.indexOf("В коробке") === lab.findIndex((x) => /^Ключевые/.test(x)) + 1, "сразу после ключевых слов: " + lab.join(" | "));
+      await p.fill("#whEditBox", code === "333" ? "50" : "12"); await p.click("#whEditSave"); await quiet(p, 200);
+    }
+    eq(await p.evaluate(() => ["333", "111"].map((c) => warehouse.parts.find((x) => x.code === c).box)), [50, 12], "сохранено числом");
+    await sync(p); eq(s.kv("potreblenie_warehouse_v1").parts.find((x) => x.code === "333").box, 50, "ушло на сервер");
+    const cell = (c) => p.$eval(`#wh-body-parts tr:has(.code-text[data-code="${c}"])`, (tr) => {
+      const b = tr.querySelector(".wh-ph-box"), m = tr.querySelector(".wh-ph-model");
+      return { text: b && b.textContent, left: b && b.getBoundingClientRect().right <= m.getBoundingClientRect().left + 1, vis: !!(b && b.offsetParent) };
+    });
+    eq(await cell("333"), { text: "В коробке: 50", left: true, vis: true }, "с фото: ячейка слева от модели");
+    eq(await cell("111"), { text: "В коробке: 12", left: true, vis: true }, "без фото: тоже");
+    const w = await p.$$eval('#wh-body-parts .wh-ph-photo', (a) => a.map((e) => Math.round(e.getBoundingClientRect().width)));
+    eq(new Set(w).size, 1, "ширина фото у всех карточек одна");
+    // пустое — поле убирается
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await quiet(p, 150);
+    eq(await p.inputValue("#whEditBox"), "12", "в окне — сохранённое");
+    await p.fill("#whEditBox", ""); await p.click("#whEditSave"); await quiet(p, 200);
+    eq(await p.evaluate(() => "box" in warehouse.parts.find((x) => x.code === "111")), false, "пусто — поля нет");
+    await d.close();
+    const m = await device(s, { width: 390, height: 760, touch: true }), q = await m.open("/uchet/"); await sync(q);
+    await q.tap("#tabWarehouseBtn"); await q.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(q, 200);
+    eq(await q.$eval('#wh-body-parts tr:has(.code-text[data-code="333"]) .wh-ph-box', (b) => !!b.offsetParent), false, "на телефоне не показывается");
+    eq(d.errors.concat(m.errors), [], "ошибки страницы"); await m.close();
+  },
+
+  async "склад: поиск подсвечивает карточку"() {
+    const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); });
+    const bg = (sel) => p.$eval(sel, (e) => getComputedStyle(e).backgroundColor);
+    const plain = await bg('#wh-body-parts tr[data-index] td');
+    await p.fill("#whSearchInput", "отвертка"); await quiet(p, 200); await p.evaluate(() => goToMatch("wh", 1)); await quiet(p, 200);
+    eq(await p.$$eval("#wh-body-parts tr.row-current", (a) => a.length), 1, "найдена одна");
+    assert(await bg("#wh-body-parts tr.row-current td") !== plain, "найденная карточка подсвечена");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+};
