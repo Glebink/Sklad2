@@ -16,6 +16,8 @@
   location.replace('./' + m + '/' + location.hash);
 })();
 </script>
+<!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
+<script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <p><a href="uchet/">Учёт потребления</a> · <a href="baza/">База знаний</a></p>

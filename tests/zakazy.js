@@ -315,6 +315,43 @@ module.exports = {
     }
   },
 
+  async "ремонтник: строки заявки — − и + меняют количество, «−» при 1 шт. убирает (с вопросом); окна снизу"() {
+    const s = seededServer();
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });
+    const d = await device(s, { login: "ivan", role: "repair", width: 390, height: 760, touch: true }), p = await d.open("/zakaz/"); await quiet(p, 200);
+    await p.tap("#zkNewBtn"); await quiet(p, 200);
+    await p.fill("#newItemName", "болт"); await quiet(p, 100); await p.tap("#addSuggestBox .suggest-item"); await p.fill("#newItemQty", "2"); await p.tap("#addItemBtn"); await quiet(p, 150);
+    const row = '#zkBody tr[data-i="0"]', qty = () => p.$eval(row + " .zk-qty", (i) => i.value);
+    eq([await p.textContent(row + " td.name"), await p.textContent(row + " td.code")], ["Болт М6", "111"], "название и код под ним");
+    await p.tap(row + ' .zk-step[data-d="1"]'); await quiet(p, 80);
+    eq(await qty(), "3", "+");
+    await p.tap(row + ' .zk-step[data-d="-1"]'); await p.tap(row + ' .zk-step[data-d="-1"]'); await quiet(p, 80);
+    eq([await qty(), await p.$eval(row + ' .zk-step[data-d="-1"]', (b) => b.classList.contains("zk-del"))], ["1", true], "до 1 шт.; дальше «−» — убрать");
+    await p.tap(row + ' .zk-step[data-d="-1"]'); await quiet(p, 150);
+    await p.waitForTimeout(300);   // окно доезжает снизу
+    const box = await p.$eval("#zkDelAsk .modal-box", (b) => { const r = b.getBoundingClientRect(); return Math.round(innerHeight - r.bottom); });
+    eq(box, 0, "вопрос «убрать?» — окном снизу");
+    await p.tap("#zkDelYes"); await quiet(p, 150);
+    eq(await p.$$eval("#zkBody tr[data-i]", (a) => a.length), 0, "позиция убрана");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "ремонтник: тёмная тема — по умолчанию как в системе, переключатель в профиле запоминается"() {
+    const s = seededServer();
+    const d = await device(s, { login: "ivan", role: "repair", width: 390, touch: true });
+    const p = await d.open("/zakaz/"); await p.emulateMedia({ colorScheme: "dark" }); await quiet(p, 200);
+    const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const dark0 = await bg();
+    await p.tap("#profileBtn"); await quiet(p, 150);
+    eq(await p.$eval("#zkAccountOverlay .theme-toggle", (c) => c.checked), true, "система тёмная — переключатель включён");
+    await p.tap("#zkAccountOverlay .pf-switch .acc-knob"); await quiet(p, 100);
+    eq([await p.evaluate(() => document.documentElement.dataset.theme), await p.evaluate(() => localStorage.getItem("sklad2_theme"))], ["light", "light"], "выбрана светлая");
+    assert(await bg() !== dark0, "фон сменился на светлый");
+    await p.reload(); await quiet(p, 200);
+    eq(await p.evaluate(() => document.documentElement.dataset.theme), "light", "после перезагрузки — светлая");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "бригадир: учёт, «Заказы» и «Номера», доступ как у hleb к заказам"() {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });

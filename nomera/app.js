@@ -7,7 +7,7 @@
    Данные — таблица plate_jobs (один день — один список, день по Москве; прошлые дни — «История», только чтение).
    Статус и день считает триггер plate_jobs_guard, права проверяет RLS. Realtime — список обновляется сразу.
    Сканер: камера (getUserMedia) + jsQR из lib/ — одинаково на iPhone и Android; запасной путь — снимок QR и ввод вручную. */
-const APP_VERSION = "v2.0";   // меняется вместе с uchet/js/core.js, baza/app.js, zakaz/app.js и CACHE_NAME в sw.js
+const APP_VERSION = "v3.0";   // меняется вместе с uchet/js/core.js, baza/app.js, zakaz/app.js и CACHE_NAME в sw.js
 const CACHE_KEY = "sklad2_nomera_today_v1";
 const PLATES = [["front", "Передний", "Пер"], ["rear", "Задний", "Зад"], ["left", "Левый", "Лев"], ["right", "Правый", "Прав"]];
 const PLATE_NAME = { front: "передний", rear: "задний", left: "левый", right: "правый" };
@@ -45,15 +45,22 @@ function leaveIfNotAllowed() {
   location.replace(ACCESS.crew ? "../zakaz/" : "../uchet/");   // в «Заказе» — экран «Доступ не включён», если и он выключен
   return true;
 }
-// Меню разделов: у hleb и бригадира — Учёт / База знаний / Номера; у «парня» — «Заказ», если он включён; иначе меню нет.
+// Меню разделов «Номера ▾» — у hleb и бригадира (Учёт / База знаний / Номера); у «парня» — просто название,
+// а при включённом «Заказе» — нижняя панель «Заявки · Склад · Номера».
 function applyRole() {
   const crew = !!ACCESS && ACCESS.crew;
-  document.body.classList.toggle("nm-mover", !ACCESS || (crew && !ACCESS.zakaz));   // роль ещё неизвестна — тоже без меню
-  document.body.classList.toggle("nm-crew", crew);
+  document.body.classList.toggle("nm-mover", !ACCESS || crew);   // роль ещё неизвестна — тоже без меню
+  const bar = crew && ACCESS.zakaz;
+  $("crewTabbar").hidden = !bar;
+  $("tbStock").hidden = !(bar && ACCESS.sklad);
+  document.body.classList.toggle("has-tabbar", bar);
 }
 if (!leaveIfNotAllowed()) { try { localStorage.setItem("sklad2_last_module", "nomera"); } catch (e) {} }
 applyRole();
 $("appVersionBadge").textContent = APP_VERSION;
+// значок профиля — первая буква логина (до входа — «?»)
+function setProfileAva() { $("profileAva").textContent = (LOGIN || "?").slice(0, 1).toUpperCase(); }
+setProfileAva();
 
 /* ---------- состояние ---------- */
 let today = todayStr();
@@ -80,7 +87,7 @@ async function loadNames() {
   const r = await Auth.withTimeout(sb().from("profiles").select("login, name"), 15000);
   if (r.error || !r.data) return;
   names = {}; r.data.forEach((p) => { names[p.login] = p.name || p.login; });
-  const me = names[LOGIN]; $("nmMeName").textContent = me || "—";
+  const me = names[LOGIN]; $("nmMeName").textContent = me || LOGIN || "—";
 }
 async function refresh() {
   try { await Promise.all([loadToday(), loadNames()]); setDot("ok"); if (mode === "hist") await loadHist(); }
@@ -108,21 +115,22 @@ async function dbUpdate(job, patch) {
 function visible(j) {
   return filter === "all" || (filter === "queue" ? j.status === "new" : j.status === filter);
 }
+// Карточка самоката: номер, статус, ⋯ (Изменить / Убрать); только нужные номера полными словами
+// (нажатие — сделан / не сделан); одна заметная кнопка: «Взять в работу» или «Готово — все номера».
 function cardHtml(j, readonly) {
-  const plates = PLATES.map((p) => {
-    const need = j.need.indexOf(p[0]) >= 0, done = j.done.indexOf(p[0]) >= 0;
-    return `<button type="button" class="nm-pl ${need ? (done ? "done" : "need") : "off"}${need && !readonly ? " tap" : ""}" data-p="${p[0]}"${need && !readonly ? "" : " tabindex=\"-1\""}>${p[2]}${done ? " ✓" : ""}</button>`;
+  const plates = PLATES.filter((p) => j.need.indexOf(p[0]) >= 0).map((p) => {
+    const done = j.done.indexOf(p[0]) >= 0;
+    return `<button type="button" class="nm-pl ${done ? "done" : "need"}${readonly ? "" : " tap"}" data-p="${p[0]}"${readonly ? " tabindex=\"-1\"" : ""}>${p[1]}${done ? " ✓" : ""}</button>`;
   }).join("");
-  let acts = "";
-  if (!readonly) {
-    if (j.status === "new") acts += `<button class="util primary" data-act="take">Взять</button>`;
-    if (j.status === "work") acts += `<button class="util primary" data-act="finish">Готово</button>`;
-    acts += `<button class="util" data-act="edit">Изменить</button><button class="util nm-del" data-act="del">Убрать</button>`;
-  }
+  const main = readonly ? "" : j.status === "new" ? `<button class="nm-main" data-act="take">Взять в работу</button>`
+    : j.status === "work" ? `<button class="nm-main" data-act="finish">Готово — все номера</button>` : "";
+  const more = readonly ? "" : `<button type="button" class="nm-more-btn" data-act="more" aria-label="Изменить или убрать" title="Изменить или убрать">⋯</button>`
+    + `<div class="nm-more"><button data-act="edit">Изменить номера</button><button class="nm-del" data-act="del">Убрать из очереди</button></div>`;
   const who = j.taken_by ? "делает " + esc(nameOf(j.taken_by)) : "принёс " + esc(nameOf(j.author));
   return `<div class="nm-card st-${j.status}" data-id="${esc(j.id)}">`
-    + `<div class="nm-row"><span class="nm-num">${esc(j.code)}</span><span class="nm-st st-${j.status}">${STATUS[j.status]}</span><span class="nm-grow"></span><span class="nm-meta">${who} · ${fmtTime(j.created_at)}</span></div>`
-    + `<div class="nm-plates">${plates}</div>` + (acts ? `<div class="nm-acts">${acts}</div>` : "") + `</div>`;
+    + `<div class="nm-row"><span class="nm-num">${esc(j.code)}</span><span class="nm-st st-${j.status}">${STATUS[j.status]}</span><span class="nm-grow"></span>${more}</div>`
+    + `<div class="nm-meta">${who} · ${fmtTime(j.created_at)}</div>`
+    + `<div class="nm-plates">${plates}</div>` + main + `</div>`;
 }
 function render() {
   const cnt = { "new": 0, work: 0, done: 0 };
@@ -150,6 +158,9 @@ $("nmList").addEventListener("click", async (e) => {
     return;
   }
   const b = e.target.closest("[data-act]"); if (!b) return;
+  const open = $("nmList").querySelector(".nm-card.more-open");
+  if (open && (open !== card || b.dataset.act !== "more")) open.classList.remove("more-open");
+  if (b.dataset.act === "more") { card.classList.toggle("more-open"); return; }
   if (b.dataset.act === "take") dbUpdate(j, { taken_by: LOGIN });
   else if (b.dataset.act === "finish") dbUpdate(j, { done: j.need.slice() });
   else if (b.dataset.act === "edit") openPick(j.code, true);
@@ -391,6 +402,7 @@ function setMode(m) {
 }
 $("nmTabToday").addEventListener("click", (e) => { e.preventDefault(); setMode("today"); });
 $("nmTabHist").addEventListener("click", (e) => { e.preventDefault(); setMode("hist"); });
+$("tbNomera").addEventListener("click", (e) => { e.preventDefault(); setMode("today"); window.scrollTo(0, 0); });
 
 /* ---------- меню разделов, аккаунт ---------- */
 (function () {
@@ -399,7 +411,13 @@ $("nmTabHist").addEventListener("click", (e) => { e.preventDefault(); setMode("h
   document.addEventListener("click", (e) => { if (!panel.classList.contains("open")) return; if (e.target.closest("#modMenuPanel") || e.target.closest("#modMenuBtn")) return; panel.classList.remove("open"); });
   $("modNmBtn").addEventListener("click", () => panel.classList.remove("open"));
 })();
-$("profileBtn").addEventListener("click", () => { $("nmMeLogin").textContent = LOGIN || "—"; $("nmMeName").textContent = names[LOGIN] || "—"; $("nmAccountLine").textContent = LOGIN ? "" : "Вход не выполнен."; openModal("nmAccount"); });
+$("profileBtn").addEventListener("click", () => {
+  $("nmMeLogin").textContent = LOGIN || "—"; $("nmMeName").textContent = names[LOGIN] || LOGIN || "—";
+  $("nmMeAva").textContent = (LOGIN || "?").slice(0, 1).toUpperCase();
+  $("nmMeRole").textContent = ({ mover: "Мувер", repair: "Ремонтник", foreman: "Бригадир", requester: "Кладовщик" })[ROLE] || "";
+  $("nmAccountLine").textContent = LOGIN ? "" : "Вход не выполнен.";
+  openModal("nmAccount");
+});
 $("nmAccountClose").addEventListener("click", () => closeModal("nmAccount"));
 $("nmAccount").addEventListener("click", (e) => { if (e.target.id === "nmAccount") closeModal("nmAccount"); });
 $("nmLogoutBtn").addEventListener("click", () => { closeModal("nmAccount"); if (window.Auth) Auth.logout(); });
@@ -410,7 +428,7 @@ if (location.hash === "#history") setMode("hist");
 if (window.Auth) {
   Auth.gate({
     onLogin: async () => {
-      try { const r = await Auth.loadRole(); if (r) { ROLE = r.role; LOGIN = r.login; ACCESS = Auth.access(r); applyRole(); if (leaveIfNotAllowed()) return; } } catch (e) {}
+      try { const r = await Auth.loadRole(); if (r) { ROLE = r.role; LOGIN = r.login; ACCESS = Auth.access(r); applyRole(); setProfileAva(); if (leaveIfNotAllowed()) return; } } catch (e) {}
       await refresh();
       startRealtime();
     },

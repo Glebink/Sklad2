@@ -15,7 +15,7 @@ module.exports = {
     await p.tap("#nmPickYes"); await quiet(p, 100);
     eq(await p.$$eval("#nmList .nm-card", (c) => c.length), 0, "без выбора номеров не отправляется");
     await p.tap('#nmOpts [data-p="front"]'); await p.tap('#nmOpts [data-p="rear"]'); await p.tap("#nmPickYes"); await quiet(p, 200);
-    eq(await p.$$eval("#nmList .nm-card .nm-plates .nm-pl.need", (c) => c.map((x) => x.textContent)), ["Пер", "Зад"], "в очереди: передний и задний");
+    eq(await p.$$eval("#nmList .nm-card .nm-plates .nm-pl.need", (c) => c.map((x) => x.textContent)), ["Передний", "Задний"], "в очереди: только нужные номера, полными словами");
     // второй мувер сидит за столом: видит самокат и берёт его
     const b = await device(s, { login: "ilya", role: "mover" }), q = await b.open("/nomera/");
     eq(await q.$$eval("#nmList .nm-num", (c) => c.map((x) => x.textContent)), ["HC188A"], "второй мувер видит самокат");
@@ -41,7 +41,9 @@ module.exports = {
     eq([job.need, job.status], [["front", "rear", "left"], "work"], "добавили левый — снова в работе");
     // убрать из очереди может любой мувер
     await q.evaluate(() => refresh()); await quiet(q, 150);
-    await q.click('#nmFilter [data-f="all"]'); await q.click('#nmList [data-act="del"]'); await q.click("#nmDelYes"); await quiet(q, 150);
+    await q.click('#nmFilter [data-f="all"]');
+    eq(await q.isVisible('#nmList [data-act="del"]'), false, "«Убрать» спрятано под ⋯");
+    await q.click('#nmList [data-act="more"]'); await q.click('#nmList [data-act="del"]'); await q.click("#nmDelYes"); await quiet(q, 150);
     eq(s.db.plate_jobs.filter((r) => r.day === TODAY()).length, 0, "убрано из очереди");
     // история: прошлый день отдельным списком, только чтение
     await q.click("#nmTabHist"); await quiet(q, 150);

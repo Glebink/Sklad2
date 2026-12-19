@@ -5,7 +5,7 @@
    hleb — админ: создаёт, переименовывает, двигает и удаляет ячейки, добавляет, двигает, удаляет
    и скачивает файлы. Остальные (boss, sklad) — только смотрят.
    Общее со страницей просмотра — common.js. */
-const APP_VERSION = "v2.0";   // меняется вместе с uchet/js/core.js и CACHE_NAME в sw.js
+const APP_VERSION = "v3.0";   // меняется вместе с uchet/js/core.js и CACHE_NAME в sw.js
 function plural(n, a, b, c) { const m = n % 10, h = n % 100; return n + " " + (m === 1 && h !== 11 ? a : (m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c)); }
 function saveCellsLocal(cells) { try { localStorage.setItem(CELLS_CACHE_KEY, JSON.stringify(cells)); } catch (e) {} }
 const KIND_LABEL = { docx: "W", xlsx: "X", pdf: "PDF", image: "IMG" };
@@ -37,6 +37,9 @@ function closeModal(id) { $(id).classList.remove("open"); syncModalLock(); }
 function current() { return cells.find((c) => c.id === currentId) || null; }
 
 $("appVersionBadge").textContent = APP_VERSION;
+// значок профиля — первая буква логина (до входа — «?»)
+function setProfileAva() { $("profileAva").textContent = (MY_LOGIN || "?").slice(0, 1).toUpperCase(); }
+setProfileAva();
 function applyRole() {
   document.body.classList.toggle("role-shift", ROLE === "shift");
   document.body.classList.toggle("kb-admin", isAdmin());
@@ -343,7 +346,7 @@ if (window.Auth) {
     onLogin: async () => {
       try {
         const r = await Auth.loadRole();
-        if (r) { if (r.role === "repair" || r.role === "mover") { location.replace(Auth.crewHome(r)); return; } ROLE = r.role; MY_LOGIN = r.login; applyRole(); }
+        if (r) { if (r.role === "repair" || r.role === "mover") { location.replace(Auth.crewHome(r)); return; } ROLE = r.role; MY_LOGIN = r.login; applyRole(); setProfileAva(); }
       } catch (e) {}
       await refresh();
       renderList();

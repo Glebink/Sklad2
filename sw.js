@@ -1,8 +1,8 @@
 // Общий service worker сервиса «Склад» (Учёт потребления + База знаний).
 // Версия держится одинаковой с APP_VERSION в uchet/js/core.js, baza/app.js и zakaz/app.js.
-const CACHE_NAME = "sklad2-cache-v2.0";
+const CACHE_NAME = "sklad2-cache-v3.0";
 const SHELL = [
-  "./", "index.html", "manifest.json", "auth.js", "auth.css", "icon-192.png", "icon-512.png",
+  "./", "index.html", "manifest.json", "auth.js", "auth.css", "theme.js", "icon-192.png", "icon-512.png",
   "uchet/", "uchet/index.html", "uchet/style.css",
   "uchet/js/core.js", "uchet/js/search.js", "uchet/js/consumption.js", "uchet/js/tickets.js", "uchet/js/warehouse.js", "uchet/js/tabs.js", "uchet/js/stock-import.js", "uchet/js/onec.js", "uchet/js/ui.js", "uchet/js/sync.js", "uchet/js/inventory.js", "uchet/js/orders.js", "uchet/js/map.js", "uchet/js/map3d.js", "uchet/js/accounts.js", "uchet/js/start.js",
   "zakaz/", "zakaz/index.html", "zakaz/style.css", "zakaz/app.js",

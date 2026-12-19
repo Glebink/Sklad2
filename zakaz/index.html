@@ -11,32 +11,21 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Склад">
+<!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
+<script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612192151">
-<link rel="stylesheet" href="style.css?v=2612192151">
-<link rel="stylesheet" href="../auth.css?v=2612192151">
+<link rel="stylesheet" href="../uchet/style.css?v=2612192217">
+<link rel="stylesheet" href="style.css?v=2612192217">
+<link rel="stylesheet" href="../auth.css?v=2612192217">
 </head>
-<body class="has-list no-ticket">
+<body class="has-list no-ticket sheets">
 
 <!-- Заявки ремонтника на детали: слева свои заявки, справа выбранная (на телефоне — два экрана) -->
 <header class="topbar">
   <div class="topbar-left">
-  <!-- значок; если у аккаунта включены и «Заказ», и «Номера» — меню разделов со стрелкой (body.zk-menu) -->
-  <div class="menu-wrap mod-menu-wrap">
-    <button class="brand-btn zk-brand" id="modMenuBtn" aria-haspopup="true" aria-label="Разделы" title="Разделы">
-      <span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
-      <svg class="brand-caret" id="zkCaret" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-    </button>
-    <div class="mod-panel" id="modMenuPanel">
-      <button type="button" class="mod-item active" id="modZkBtn">Заявки на детали</button>
-      <a class="mod-item" href="../nomera/">Номера</a>
-    </div>
-  </div>
-  <!-- «Заявка | Склад»: заявки на детали / склад с остатками (только просмотр) -->
-  <nav class="tabs-strip zk-tabs" aria-label="Разделы">
-    <span class="tab-pair"><a class="tab-btn active" id="zkTabOrders" href="#">Заявка</a><a class="tab-btn" id="zkTabStock" href="#sklad">Склад</a></span>
-  </nav>
+  <!-- название раздела: «Заявки» или «Склад»; переходы — нижней панелью -->
+  <span class="mod-title static" id="zkTitle">Заявки</span>
   <div class="app-header">
     <button class="iconbtn ticket-back" id="zkBackBtn" title="К списку заявок" aria-label="К списку заявок">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
@@ -45,8 +34,11 @@
   </div>
   </div>
   <div class="topbar-right">
-    <span id="appVersionBadge" title="Версия"></span>
-    <button class="iconbtn profile-btn" id="profileBtn" title="Аккаунт" aria-label="Аккаунт">
+    <button class="iconbtn hdr-plus" id="zkNewBtn" aria-label="Новая заявка" title="Новая заявка">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button class="iconbtn profile-btn has-ava" id="profileBtn" title="Аккаунт" aria-label="Аккаунт">
+      <span class="profile-ava" id="profileAva"></span>
       <svg id="profileIcon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
       <img class="zk-avatar zk-avatar-btn" id="profileAvatar" alt="" hidden>
       <span class="sync-dot" id="syncDot"></span>
@@ -54,15 +46,17 @@
   </div>
 </header>
 
+<!-- Нижняя панель (телефон): только включённые у аккаунта разделы — «Заявки», «Склад», «Номера».
+     Один раздел — панели нет; в открытой заявке — тоже нет (там «‹»). -->
+<nav class="tabbar" id="crewTabbar" aria-label="Разделы" hidden>
+  <a class="tb-item active" id="zkTabOrders" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg><span>Заявки</span></a>
+  <a class="tb-item" id="zkTabStock" href="#sklad"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8M7 17h10"/></svg><span>Склад</span></a>
+  <a class="tb-item" id="tbNomera" href="../nomera/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg><span>Номера</span></a>
+</nav>
+
 <div class="page">
 
 <section class="u-list" id="zkList">
-  <div class="t-tools">
-    <span></span>
-    <button class="tool-btn" id="zkNewBtn" aria-label="Новая заявка" title="Новая заявка">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-  </div>
   <div class="t-cards" id="zkCards"><div class="t-empty">Загрузка…</div></div>
 </section>
 <div class="ticket-empty" id="zkEmpty">Выберите заявку слева или создайте новую кнопкой «+».</div>
@@ -93,7 +87,7 @@
     <span class="zk-status" id="zkStatus"></span>
   </div>
   <div class="table-scroll">
-  <table class="zk-table">
+  <table class="zk-table zk-order-table">
     <thead><tr><th class="zk-n">№</th><th>Код</th><th>Деталь</th><th class="zk-num">Шт</th><th class="zk-num zk-issued-col">Выдано</th></tr></thead>
     <tbody id="zkBody"></tbody>
   </table>
@@ -145,27 +139,27 @@
 
 <!-- Аккаунт -->
 <div class="modal-overlay" id="zkAccountOverlay">
-  <div class="modal-box">
-    <p class="modal-title">Аккаунт</p>
-    <!-- фото: нажатие — выбрать новое (сжимается на телефоне до 256 px) -->
-    <button type="button" class="zk-ava-pick" id="zkAvatarPick" title="Сменить фото" aria-label="Сменить фото">
-      <img class="zk-avatar" id="zkAvatarBig" alt="" hidden>
-      <svg id="zkAvatarNone" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-      <span class="zk-ava-cam" aria-hidden="true">📷</span>
-    </button>
-    <input type="file" id="zkAvatarFile" accept="image/*" hidden>
-    <button type="button" class="zk-ava-del" id="zkAvatarDel" hidden>Убрать фото</button>
-    <dl class="zk-me">
-      <dt>Логин</dt><dd class="mono" id="zkMeLogin"></dd>
-      <dt>Имя</dt><dd id="zkMeName"></dd>
-      <dt>Должность</dt><dd id="zkMeTitle"></dd>
-    </dl>
-    <p class="zk-note" id="zkMeHint">Имя видит кладовщик в ваших заказах. Сменить имя — через кладовщика.</p>
-    <p class="sync-status-line" id="zkAccountLine"></p>
-    <div class="modal-actions">
-      <button class="confirm-no" id="zkAccountClose">Закрыть</button>
-      <button class="confirm-yes" id="zkLogoutBtn">Выйти</button>
+  <div class="modal-box wide pf-box">
+    <div class="pf-head">
+      <!-- фото: нажатие — выбрать новое (сжимается на телефоне до 256 px) -->
+      <button type="button" class="zk-ava-pick" id="zkAvatarPick" title="Сменить фото" aria-label="Сменить фото">
+        <img class="zk-avatar" id="zkAvatarBig" alt="" hidden>
+        <svg id="zkAvatarNone" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+        <span class="zk-ava-cam" aria-hidden="true">📷</span>
+      </button>
+      <input type="file" id="zkAvatarFile" accept="image/*" hidden>
+      <div class="pf-who"><div class="pf-login" id="zkMeName"></div><div class="pf-role" id="zkMeTitle"></div></div>
+      <button class="iconbtn acc-x" id="zkAccountClose" title="Закрыть" aria-label="Закрыть">✕</button>
     </div>
+    <div class="pf-group pf-list">
+      <div class="pf-row"><span>Логин</span><span class="pf-val mono" id="zkMeLogin"></span></div>
+      <label class="pf-row pf-switch"><span>Тёмная тема</span><span class="acc-switch"><input type="checkbox" class="theme-toggle"><span class="acc-knob"></span></span></label>
+      <button type="button" class="pf-row pf-link pf-danger" id="zkAvatarDel" hidden>Убрать фото</button>
+    </div>
+    <p class="pf-help" id="zkMeHint">Имя видит кладовщик в ваших заказах. Сменить имя — через кладовщика.</p>
+    <p class="sync-status-line" id="zkAccountLine"></p>
+    <div class="pf-group"><button class="pf-row pf-logout" id="zkLogoutBtn">Выйти из аккаунта</button></div>
+    <div class="pf-ver">Версия <span id="appVersionBadge" title="Версия"></span></div>
   </div>
 </div>
 
@@ -210,10 +204,11 @@
 <input type="file" id="zkPhotoFile" accept="image/*" capture="environment" hidden>
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
+<script src="../theme.js?v=2612192217"></script>
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612192151"></script>
-<script src="../uchet/js/search.js?v=2612192151"></script>
-<script src="app.js?v=2612192151"></script>
+<script src="../auth.js?v=2612192217"></script>
+<script src="../uchet/js/search.js?v=2612192217"></script>
+<script src="app.js?v=2612192217"></script>
 
 </body>
 </html>

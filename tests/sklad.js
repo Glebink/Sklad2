@@ -1,11 +1,11 @@
 /* Тесты: «Склад», «1С», инвентаризация, импорт и сравнение остатков, фото деталей. Запуск — из tests/run.js. */
-const { ROOT, fs, path, device, sync, quiet, names, assert, eq, STOCK, seededServer, makeXlsx } = require("./helpers");
+const { openTab, ROOT, fs, path, device, sync, quiet, names, assert, eq, STOCK, seededServer, makeXlsx } = require("./helpers");
 
 module.exports = {
 
   async "инвентаризация: создание, факт, сортировка, заявка на списание"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabInvBtn"); await quiet(p, 150);
+    await openTab(p, "#tabInvBtn"); await quiet(p, 150);
     await p.click("#invNewBtn"); await p.click("#invNewYes"); await quiet(p, 200);
     const shown = () => p.$$eval("#inv-body-parts tr .main-name", (a) => a.map((x) => x.textContent));
     eq((await shown()).length, 4, "снимок 1С");

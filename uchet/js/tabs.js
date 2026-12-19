@@ -23,8 +23,11 @@ function switchTab(target) {
     document.getElementById(viewId).classList.toggle("active", on);
   });
   document.getElementById("tabInvBtn").classList.toggle("active", inv);
-  const modPanel = document.getElementById("modMenuPanel");
-  if (modPanel) modPanel.classList.remove("open");
+  // «Ещё»: открыта «Карта» или «Инвентаризация» — кнопка выделена и подписана её именем
+  const more = target === "map" ? "Карта" : inv ? "Инвент." : "";
+  document.getElementById("tabMoreBtn").classList.toggle("active", !!more);
+  document.getElementById("tabMoreLabel").textContent = more || "Ещё";
+  ["modMenuPanel", "tabMorePanel"].forEach((id) => document.getElementById(id).classList.remove("open"));
 
   // 2) Остальное — в защищённом блоке: даже если что-то упадёт,
   //    вкладка уже переключилась и экран не «залипнет».
@@ -47,6 +50,15 @@ function switchTab(target) {
   }
 }
 
+// «Ещё» (Карта, Инвентаризация) — только если в нём есть хоть одна вкладка
+function updateMoreTab() {
+  document.getElementById("tabMoreWrap").hidden = document.getElementById("tabMapBtn").hidden && document.getElementById("tabInvBtn").hidden;
+}
+(function () {
+  const btn = document.getElementById("tabMoreBtn"), panel = document.getElementById("tabMorePanel");
+  btn.addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("modMenuPanel").classList.remove("open"); panel.classList.toggle("open"); });
+  document.addEventListener("click", (e) => { if (panel.classList.contains("open") && !e.target.closest("#tabMoreWrap")) panel.classList.remove("open"); });
+})();
 function tabTargetFromId(id) {
   if (id === "tabWarehouseBtn") return "warehouse";
   if (id === "tabOneCBtn") return "onec";

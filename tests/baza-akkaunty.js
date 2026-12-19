@@ -73,26 +73,32 @@ module.exports = {
   async "аккаунты: доступ к разделам — переходы, меню, экран «Доступ не включён», права сервера"() {
     const s = seededServer(), prof = (l) => s.db.profiles.find((x) => x.login === l);
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });
-    // мувер с включённым «Заказом»: оба раздела, меню со стрелкой
+    // мувер с включённым «Заказом»: внизу панель «Заявки · Склад · Номера», меню у названия нет
     Object.assign(prof("nikita"), { zakaz: true, sklad: true });
     const m = await device(s, { login: "nikita", role: "mover", width: 390, touch: true });
+    const bar = (p) => p.evaluate(() => { const b = document.getElementById("crewTabbar"); return b.hidden ? null : [...b.querySelectorAll(".tb-item")].filter((x) => !x.hidden).map((x) => x.textContent.trim() + (x.classList.contains("active") ? "*" : "")); });
     const z = await m.open("/zakaz/"); await quiet(z, 300);
     assert(z.url().includes("/zakaz/"), "мувера с «Заказом» пускает в заявки");
-    eq(await z.isVisible("#zkCaret"), true, "стрелка меню разделов");
-    await z.tap("#modMenuBtn"); await quiet(z, 100);
-    eq(await z.$$eval("#modMenuPanel .mod-item", (a) => a.map((x) => x.textContent)), ["Заявки на детали", "Номера"], "меню: заявки и номера");
-    const n = await m.open("/nomera/"); await quiet(n, 300);
-    eq(await n.isVisible("#nmCaret"), true, "в «Номерах» тоже стрелка");
-    await n.tap("#modMenuBtn"); await quiet(n, 100);
-    eq(await n.$$eval("#modMenuPanel .mod-item", (a) => a.filter((x) => getComputedStyle(x).display !== "none").map((x) => x.textContent)), ["Заявки на детали", "Номера"], "в «Номерах» — те же пункты, без учёта и базы");
+    eq(await bar(z), ["Заявки*", "Склад", "Номера"], "нижняя панель в заявках");
+    eq(await z.$$eval("#modMenuBtn", (a) => a.length), 0, "меню у названия нет");
+    await z.tap("#zkTabStock"); await quiet(z, 150);
+    eq([await z.textContent("#zkTitle"), await bar(z)], ["Склад", ["Заявки", "Склад*", "Номера"]], "вкладка «Склад»");
+    await z.tap("#tbNomera"); await z.waitForURL(/\/nomera\//); await quiet(z, 300);
+    eq(await bar(z), ["Заявки", "Склад", "Номера*"], "та же панель в «Номерах»");
+    eq(await z.isVisible("#nmCaret"), false, "в «Номерах» у «парня» меню нет");
     eq(m.errors, [], "ошибки у мувера"); await m.close();
+    // без «Склада»: панель «Заявки · Номера»
+    Object.assign(prof("nikita"), { sklad: false });
+    const m2 = await device(s, { login: "nikita", role: "mover", width: 390, touch: true }), z3 = await m2.open("/zakaz/"); await quiet(z3, 300);
+    eq(await bar(z3), ["Заявки*", "Номера"], "без «Склада» — две вкладки");
+    await m2.close();
     // ремонтник с одними «Номерами»: из учёта и «Заказа» уводит в «Номера», меню нет
     Object.assign(prof("ivan"), { nomera: true, zakaz: false, sklad: false });
     const r = await device(s, { login: "ivan", role: "repair" }), u = await r.open("/uchet/"); await quiet(u, 300);
     assert(u.url().includes("/nomera/"), "из учёта — в «Номера»");
     const z2 = await r.open("/zakaz/"); await quiet(z2, 300);
     assert(z2.url().includes("/nomera/"), "из «Заказа» — в «Номера»");
-    eq(await z2.isVisible("#nmCaret"), false, "без «Заказа» меню нет");
+    eq([await z2.isVisible("#nmCaret"), await z2.isVisible("#crewTabbar")], [false, false], "без «Заказа» — ни меню, ни нижней панели");
     const ins = s.handle({ op: "query", login: "ivan", args: { table: "parts_orders", op: "insert", payload: { items: [] }, filters: [] } });
     eq(!!ins.error, true, "сервер: без «Заказа» заявку не создать");
     eq(r.errors, [], "ошибки у ремонтника"); await r.close();

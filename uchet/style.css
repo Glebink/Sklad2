@@ -8,13 +8,14 @@
     --ok: #2E9E4F; --ok-ink: #14602B; --warn: #E0A800; --bad: #D64535; --bad-ink: #8C1D18;
     --hl-1: #FFF1C2; --hl-2: #FFE69A; --hl-3: #FFD7A0;
     --solid-fg: #FFFFFF; --overlay: rgba(22, 26, 34, .45);
-    --danger: #D64535; --border: var(--line); --row-alt: var(--surface-2); --suggest-bg: #FFFFFF; --suggest-hover: var(--surface-2);
+    --danger: #D64535; --seg-track: #E3E5EA; --seg-on: #FFFFFF; --border: var(--line); --row-alt: var(--surface-2); --suggest-bg: #FFFFFF; --suggest-hover: var(--surface-2);
     --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --mono: 'IBM Plex Mono', ui-monospace, monospace;
     color-scheme: light;
   }
+  /* тёмная тема: как в системе или вручную (html[data-theme] — переключатель в профиле «парней», sklad2_theme) */
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --bg: #12151B; --surface: #1B2029; --surface-2: #222833; --fg: #E8EBF1; --muted: #A1A9B8;
       --line: #2C3340; --line-strong: #3B4454; --accent: #7B9CF0; --accent-fg: #0E1424; --accent-soft: #22304F; --accent-ink: #B9CBFA;
       --s-new-bg: #2B313D; --s-new-fg: #C9CFDB; --s-new-dot: #8D96A8;
@@ -24,9 +25,22 @@
       --ok: #3DB866; --ok-ink: #8EE0A9; --warn: #E8B413; --bad: #F0614F; --bad-ink: #FFB4AD;
       --hl-1: #433512; --hl-2: #5A4818; --hl-3: #5C3A14;
       --solid-fg: #0E1424; --overlay: rgba(0, 0, 0, .6);
-      --danger: #F0614F; --suggest-bg: #2A313E; --suggest-hover: #353D4C;   /* подсказки светлее фона, чтобы не сливались */
+      --danger: #F0614F; --seg-track: #232934; --seg-on: #3B4454; --suggest-bg: #2A313E; --suggest-hover: #353D4C;   /* подсказки светлее фона, чтобы не сливались */
       color-scheme: dark;
     }
+  }
+  :root[data-theme="dark"] {
+      --bg: #12151B; --surface: #1B2029; --surface-2: #222833; --fg: #E8EBF1; --muted: #A1A9B8;
+      --line: #2C3340; --line-strong: #3B4454; --accent: #7B9CF0; --accent-fg: #0E1424; --accent-soft: #22304F; --accent-ink: #B9CBFA;
+      --s-new-bg: #2B313D; --s-new-fg: #C9CFDB; --s-new-dot: #8D96A8;
+      --s-rejected-bg: #46201E; --s-rejected-fg: #FFB4AD; --s-rejected-dot: #F0614F;
+      --s-accepted-bg: #433512; --s-accepted-fg: #FFD76A; --s-accepted-dot: #E8B413;
+      --s-ordered-bg: #173A24; --s-ordered-fg: #8EE0A9; --s-ordered-dot: #3DB866;
+      --ok: #3DB866; --ok-ink: #8EE0A9; --warn: #E8B413; --bad: #F0614F; --bad-ink: #FFB4AD;
+      --hl-1: #433512; --hl-2: #5A4818; --hl-3: #5C3A14;
+      --solid-fg: #0E1424; --overlay: rgba(0, 0, 0, .6);
+      --danger: #F0614F; --seg-track: #232934; --seg-on: #3B4454; --suggest-bg: #2A313E; --suggest-hover: #353D4C;   /* подсказки светлее фона, чтобы не сливались */
+      color-scheme: dark;
   }
   input, select, textarea { color: var(--fg); background-color: var(--surface); }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
@@ -515,10 +529,11 @@
      Заменил поле ввода: значения всего три, набирать руками незачем. */
   .model-switch {
     display: flex;
-    border:1px solid var(--border);
-    border-radius:8px;
-    overflow: hidden;
-    background:var(--surface-2);
+    gap: 2px;
+    padding: 2px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    background: var(--seg-track);
     height: 40px;
     flex: 0 0 auto;
   }
@@ -528,18 +543,19 @@
     border:none;
     background:transparent;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     color:var(--muted);
+    border-radius: 8px;
     cursor: pointer;
     padding: 0 2px;
     white-space: nowrap;
     -webkit-appearance: none;
     appearance: none;
   }
-  .model-switch .ms-opt + .ms-opt { border-left:1px solid var(--border); }
   .model-switch .ms-opt.active {
-    background:var(--accent);
-    color:var(--solid-fg);
+    background: var(--seg-on);
+    color: var(--fg);
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
   }
 
   .history-range { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
@@ -1032,10 +1048,6 @@
 }
 @media (min-width: 1400px) { .topbar { max-width: 1400px; margin-left: auto; margin-right: auto; } }
 .topbar::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: calc(var(--top0) + var(--topbar-h)); background: var(--bg); z-index: -1; }
-.brand-btn { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--accent-soft); font: inherit; font-weight: 700; font-size: 16px; color: var(--fg); cursor: pointer; }
-.brand-btn:active { background: var(--line); }
-.brand-mark { width: 34px; height: 34px; border-radius: 8px; background: var(--accent); display: flex; align-items: center; justify-content: center; }
-.brand-caret { flex: 0 0 auto; width: 22px; height: 22px; padding: 3px; box-sizing: border-box; border-radius: 50%; background: var(--accent); color: var(--accent-fg); }
 .mod-menu-wrap { position: relative; }
 .mod-panel { z-index: 220; }
 button.iconbtn.profile-btn { position: relative; width: 44px; height: 44px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line-strong); color: var(--fg); }
@@ -1102,16 +1114,11 @@ body:not(.has-list) #datePickerBox { display: none; }
 .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .topbar .app-header { gap: 8px; min-width: 0; }
 .topbar .date-picker { min-width: 0; }
-.topbar #appVersionBadge { align-self: flex-start; }
 body.no-ticket .sticky-top { display: none; }
 @media (max-width: 899px) {
   .topbar { gap: 6px; }
   .topbar-left, .topbar .app-header { gap: 6px; }
-  /* на телефоне стрелка — маленькая, без кружка: показывает, что в значке прячется меню разделов */
-  .brand-btn { padding: 4px 3px 4px 4px; gap: 1px; }
-  .brand-caret { width: 16px; height: 16px; padding: 0; background: none; color: var(--fg); }
   .topbar .date-picker { padding: 0 8px; height: 44px; }
-  body.has-ticket .topbar #appVersionBadge { display: none; }
   body.has-ticket .topbar .mod-menu-wrap { display: none; }
 }
 
@@ -1179,7 +1186,6 @@ body:not(.ca-search-collapsed) .ca-search-toggle, body:not([data-tab="consumptio
 /* Верхняя панель: дата убрана; версия и меню «⋮» — справа рядом с профилем */
 #datePickerBox { display: none !important; }
 .topbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 0 auto; }
-.topbar-right #appVersionBadge { align-self: center; }
 .topbar-right .menu-panel { right: 0; left: auto; }
 
 /* ПК: таблицы Учёта, Склада и 1С уже на 15%, по центру правой части */
@@ -1194,53 +1200,6 @@ body:not(.ca-search-collapsed) .ca-search-toggle, body:not([data-tab="consumptio
 /* Вложенный выбор в меню разделов: Учёт потребления → Учёт / Склад / 1С */
 button.mod-item { width: 100%; border: 0; background: transparent; font: inherit; font-weight: 600; font-size: 15px; text-align: left; cursor: pointer; }
 button.mod-item.active { background: var(--accent-soft); color: var(--accent-ink); }
-/* Вкладки строкой в шапке: Учёт · [Склад | 1С] · Инвентаризация */
-.tabs-strip { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.tabs-strip .tab-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
-  height: 44px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 10px;
-  background: var(--surface); color: var(--fg); font-size: 15px; font-weight: 700; white-space: nowrap; }
-.tabs-strip .tab-btn:active { background: var(--accent-soft); }
-.tabs-strip .tab-btn.active { background: var(--accent); color: var(--solid-fg); border-color: var(--accent); }
-.tabs-strip [hidden] { display: none !important; }
-/* «Учёт | Заказы» — той же ширины, что «Склад | 1С»; все половинки равные.
-   Без «Заказов» (не hleb) «Учёт» — на всю кнопку. */
-.tabs-strip { --tab-half: 78px; }
-.tab-pair .tab-btn { width: var(--tab-half); padding: 0; }
-.tab-pair:not(:has(#tabOrdersBtn:not([hidden]))) #tabConsumptionBtn { width: calc(2 * var(--tab-half)); border-radius: 10px; border-right-width: 1px; }
-.tab-pair { display: inline-flex; }
-.tab-pair .tab-btn:first-child { border-radius: 10px 0 0 10px; border-right-width: 0; }
-.tab-pair .tab-btn:last-child { border-radius: 0 10px 10px 0; border-left: 1px solid var(--line-strong); }
-.tab-short, .tab-icon { display: none; }
-@media (max-width: 1199px) { .tab-long { display: none; } .tab-short { display: inline; } }
-@media (max-width: 899px) {
-  .tabs-strip { gap: 4px; }
-  .tabs-strip .tab-btn { padding: 0 9px; font-size: 14px; }
-  .tabs-strip { --tab-half: 58px; }
-  /* на телефоне «Инвентаризация» и «Заказы» — значками, чтобы обе пары кнопок поместились одинаковой ширины */
-  #tabInvBtn { width: 44px; padding: 0; }
-  #tabInvBtn .tab-short, #tabOrdersBtn .tab-short { display: none; }
-  #tabInvBtn .tab-icon, #tabOrdersBtn .tab-icon { display: block; }
-  body.has-ticket .tabs-strip { display: none; }
-}
-body.role-shift:not(.role-foreman) .tabs-strip { display: none !important; }
-/* бригадир: «Учёт | Заказы» и «Склад» (без «1С», инвентаризации и карты), склад — только просмотр */
-body.role-foreman #tabOneCBtn, body.role-foreman #tabInvBtn, body.role-foreman #tabMapBtn,
-body.role-foreman .wh-menu-btn, body.role-foreman #whUndoBtn, body.role-foreman #whRedoBtn, body.role-foreman #whGroupEditWrap { display: none !important; }
-body.role-foreman #tabWarehouseBtn { width: calc(2 * var(--tab-half)); border-radius: 10px; border-right-width: 1px; }
-/* совсем узкий телефон: версия прячется (видна на ПК), кнопки чуть уже */
-@media (max-width: 400px) { .tabs-strip .tab-btn { font-size: 13px; } .tabs-strip { --tab-half: 54px; } }
-@media (max-width: 370px) { .topbar #appVersionBadge { display: none; } .tabs-strip { --tab-half: 50px; } }
-/* у hleb на телефоне ещё вкладка «Заказы»: значки уже, версия прячется */
-@media (max-width: 430px) {
-  #tabInvBtn { width: 40px; }
-  .topbar:has(#tabOrdersBtn:not([hidden])) #appVersionBadge { display: none; }
-}
-@media (max-width: 430px) { .tabs-strip:has(#tabOrdersBtn:not([hidden])) { --tab-half: 50px; } }
-@media (max-width: 370px) { .tabs-strip:has(#tabOrdersBtn:not([hidden])) { --tab-half: 46px; } }
-/* число новых заказов — кружком в углу вкладки */
-.tabs-strip .tab-btn { position: relative; }
-.tab-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px;
-  background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 
 #viewConsumption td.code, #viewConsumption td.code .code-text { font-weight: 700; }
 @media (max-width: 899px) {
@@ -2039,12 +1998,10 @@ html body { overflow-x: clip; }
 .mp-item.sel rect:first-child { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 50; }
 .mp-item.bad rect:first-child { stroke: var(--danger); stroke-dasharray: 80 50; }
 .mp-name { fill: var(--fg); font-weight: 700; pointer-events: none; }
-@media (prefers-color-scheme: dark) { .mp-mesh, .mp-door, .mp-door-arc { stroke: #A7AEB8; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.mp-mesh, .mp-door, .mp-door-arc) { stroke: #A7AEB8; } }
+:root[data-theme="dark"] :is(.mp-mesh, .mp-door, .mp-door-arc) { stroke: #A7AEB8; }
 /* на телефоне вкладка — значком; раскладка — столбиком: план, 3D, панель */
 @media (max-width: 899px) {
-  #tabMapBtn { width: 40px; padding: 0; }
-  #tabMapBtn .tab-short { display: none; }
-  #tabMapBtn .tab-icon { display: block; }
   #viewMap { padding: 0 0 16px; }
   .map-bar { gap: 6px; padding: 4px 0 8px; }
   .map-sel { flex: 1 1 100%; min-width: 0; }
@@ -2089,24 +2046,6 @@ html body { overflow-x: clip; }
   .map-pad-row button:active { background: var(--accent-soft); }
   .map-pad-row .map-pad-step { font-size: 12px; }
   #viewMap.pad-on { padding-bottom: 110px; }
-}
-/* у hleb на телефоне ещё «Карта»: всё чуть уже, чтобы шапка поместилась */
-@media (max-width: 430px) {
-  .topbar:has(#tabMapBtn:not([hidden])) .brand-btn { padding: 0; gap: 0; justify-content: center; }
-  .topbar:has(#tabMapBtn:not([hidden])) .brand-caret { width: 14px; height: 14px; }
-  .tabs-strip:has(#tabMapBtn:not([hidden])) { --tab-half: 44px; gap: 3px; }
-  .tabs-strip:has(#tabMapBtn:not([hidden])) .tab-btn { font-size: 12.5px; }
-  .tabs-strip:has(#tabMapBtn:not([hidden])) #tabInvBtn, #tabMapBtn { width: 36px; }
-}
-@media (max-width: 380px) {
-  .tabs-strip:has(#tabMapBtn:not([hidden])) { --tab-half: 41px; }
-  .tabs-strip:has(#tabMapBtn:not([hidden])) .tab-btn { font-size: 12px; }
-  .tabs-strip:has(#tabMapBtn:not([hidden])) #tabInvBtn, #tabMapBtn { width: 33px; }
-}
-@media (max-width: 365px) {
-  .tabs-strip:has(#tabMapBtn:not([hidden])) { --tab-half: 39px; gap: 2px; }
-  .tabs-strip:has(#tabMapBtn:not([hidden])) .tab-btn { font-size: 11.5px; }
-  .tabs-strip:has(#tabMapBtn:not([hidden])) #tabInvBtn, #tabMapBtn { width: 31px; }
 }
 
 
@@ -2327,3 +2266,87 @@ html body { overflow-x: clip; }
 }
 .cmp-table th.cmp-sort { cursor: pointer; user-select: none; }
 .cmp-table th.cmp-sort:hover { color: var(--accent); }
+
+/* ==================== Шапка (20.12): «Раздел ▾» · вкладки-переключатель · профиль-аватар ====================
+   Общая для Учёта, Заказа, Номеров, Базы знаний. На телефоне у Учёта вкладки — панелью внизу экрана. */
+.mod-title { display: inline-flex; align-items: center; gap: 4px; height: 44px; padding: 0 6px; border: 0; border-radius: 10px; background: none;
+  font: inherit; font-size: 19px; font-weight: 700; color: var(--fg); white-space: nowrap; cursor: pointer; }
+.mod-title:active { background: var(--line); }
+.mod-title .brand-caret { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.mod-title.static { cursor: default; } .mod-title.static:active { background: none; } .mod-title.static .brand-caret { display: none; }
+.seg-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px; background: var(--seg-track); flex: 0 0 auto; }
+.seg-tabs [hidden] { display: none !important; }
+.seg-tabs .tab-btn { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
+  height: 38px; min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: none; color: var(--muted);
+  font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+.seg-tabs .tab-btn:active { background: var(--line-strong); }
+.seg-tabs .tab-btn.active { background: var(--seg-on); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.seg-tabs .tab-icon { display: none; }
+.more-wrap { position: relative; display: inline-flex; }
+.more-wrap .tab-btn { gap: 4px; }
+.more-wrap .tab-icon { display: none; }
+.more-panel { left: auto; right: 0; }
+.tab-badge { position: absolute; top: 2px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px;
+  background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; }
+/* профиль — кружок с первой буквой логина; точка — обмен с сервером */
+button.iconbtn.profile-btn.has-ava { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent-soft); color: var(--accent-ink); }
+.profile-btn.has-ava > svg { display: none; }
+.profile-ava { font-size: 16px; font-weight: 700; }
+.pf-ver { margin-top: 4px; text-align: center; font-size: 11px; color: var(--muted); }
+.pf-ver #appVersionBadge { font-size: 11px; margin: 0; }
+/* кому не положено: сменщику вкладок нет; бригадиру — «Учёт · Заказы · Склад», склад только просмотр */
+body.role-shift:not(.role-foreman) .seg-tabs { display: none !important; }
+body.role-foreman #tabOneCBtn, body.role-foreman #tabMoreWrap,
+body.role-foreman .wh-menu-btn, body.role-foreman #whUndoBtn, body.role-foreman #whRedoBtn, body.role-foreman #whGroupEditWrap { display: none !important; }
+@media (max-width: 899px) {
+  .mod-title { font-size: 18px; padding: 0 4px; }
+  .seg-tabs .tab-btn { padding: 0 12px; font-size: 14px; }
+  /* Учёт на телефоне: вкладки — панель внизу (значок + подпись), шапка — «Учёт ▾» и профиль */
+  body.app-uchet { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
+  body.app-uchet.has-ticket, body.app-uchet.role-shift:not(.role-foreman) { --tabbar: 0px; }
+  body.app-uchet.has-ticket .seg-tabs { display: none; }
+  .app-uchet .seg-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 170; display: flex; gap: 0; border-radius: 0;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
+  .app-uchet .seg-tabs > .tab-btn, .app-uchet .more-wrap { flex: 1 1 0; min-width: 0; }
+  .app-uchet .seg-tabs .tab-btn { flex-direction: column; gap: 2px; height: 52px; min-height: 52px; padding: 0; width: 100%;
+    font-size: 11px; font-weight: 600; background: none; box-shadow: none; color: var(--muted); }
+  .app-uchet .seg-tabs .tab-btn.active { color: var(--accent); background: none; box-shadow: none; }
+  .app-uchet .seg-tabs .tab-icon { display: block; }
+  .app-uchet .more-caret { display: none; }
+  .app-uchet .more-panel { top: auto; bottom: 100%; right: 4px; margin: 0 0 8px; }
+  .app-uchet .tab-badge { top: 2px; right: calc(50% - 22px); }
+  .app-uchet .page { padding-bottom: calc(var(--tabbar) + 16px); }
+  .app-uchet #backBtn, .app-uchet #topBtn { bottom: calc(14px + var(--tabbar)); }
+  .app-uchet .ticket-toast { bottom: calc(20px + var(--tabbar) + env(safe-area-inset-bottom)); }
+  .app-uchet .map-pad:not([hidden]) { bottom: calc(8px + var(--tabbar)); }
+  .app-uchet #viewMap.pad-on { padding-bottom: calc(110px + var(--tabbar)); }
+}
+
+/* Нижняя панель разделов «парней» (Заказ, Номера): только включённые разделы; в открытой заявке не видна */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 170; display: flex; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+.tabbar[hidden], .tabbar [hidden] { display: none !important; }
+.tb-item { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 52px;
+  color: var(--muted); font-size: 11px; font-weight: 600; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.tb-item.active { color: var(--accent); }
+body.has-tabbar { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
+body.has-tabbar.has-ticket { --tabbar: 0px; }
+body.has-tabbar.has-ticket .tabbar { display: none; }
+body.has-tabbar .page { padding-bottom: calc(var(--tabbar) + 16px); }
+
+/* Всплывающие сообщения — над нижней панелью */
+body.has-tabbar .nm-toast, body.has-tabbar .ticket-toast { bottom: calc(var(--tabbar) + 12px); }
+/* Окна у «парней» (Заказ, Номера) на телефоне — выезжают снизу, как в iPhone */
+@media (max-width: 899px) {
+  body.sheets .modal-overlay { align-items: flex-end; }
+  body.sheets .modal-box, body.sheets .modal-box.wide { width: 100%; max-width: none; max-height: 88dvh; box-sizing: border-box; border-radius: 18px 18px 0 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom)); animation: sheet-up .22s ease-out; }
+  @keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+}
+/* «+» в шапке (новая заявка) — круглая кнопка рядом с профилем */
+button.iconbtn.hdr-plus { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-fg); display: inline-flex; align-items: center; justify-content: center; }
+button.iconbtn.hdr-plus:active { opacity: .8; }
+.pf-val { margin-left: auto; color: var(--muted); font-size: 14px; }
+.pf-danger { color: var(--danger); }
+.pf-switch { cursor: pointer; }
+.pf-switch .acc-switch { margin-left: auto; flex-direction: row; }

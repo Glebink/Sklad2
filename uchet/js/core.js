@@ -26,8 +26,8 @@ function registerSuggestZone(box, inputs) { if (box) suggestZones.push({ box, in
 
 let lastTabSwitch = 0;
 function handleTabPress(e) {
-  const btn = e.target && e.target.closest ? e.target.closest(".tab-btn") : null;
-  if (!btn) return;
+  const btn = e.target && e.target.closest ? e.target.closest(".tab-btn, #tabMorePanel .mod-item") : null;
+  if (!btn || btn.id === "tabMoreBtn") return;   // «Ещё» только раскрывает меню (tabs.js)
   // Вкладки — ссылки (#warehouse и т.п.): колесо мыши, Ctrl/Cmd/Shift+клик открывают в новой вкладке браузера
   if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -50,7 +50,7 @@ document.addEventListener("pointerup", handleTabPress);   // страховка 
 
 // Версия: меняется вместе с CACHE_NAME в ../sw.js и APP_VERSION в ../baza/app.js.
 // Только показывается в шапке и пишется в резервную копию, как число не сравнивается.
-const APP_VERSION = "v2.0";
+const APP_VERSION = "v3.0";
 {
   const el = document.getElementById("appVersionBadge");
   if (el) el.textContent = APP_VERSION;

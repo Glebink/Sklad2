@@ -222,37 +222,46 @@ module.exports = {
     eq(d.errors.concat(r.errors, sh.errors), [], "ошибки страницы"); await d.close(); await r.close(); await sh.close();
   },
 
-  async "шапка помещается на телефоне и ПК"() {
+  async "шапка: «Учёт ▾», вкладки (на телефоне — внизу), «Ещё», профиль-буква; помещается"() {
     const s = seededServer();
     for (const width of [360, 390, 1280]) {
-      const d = await device(s, { width, height: 700 }), p = await d.open("/uchet/");
+      const d = await device(s, { width, height: 700, touch: width < 900 }), p = await d.open("/uchet/"); await sync(p);
       const r = await p.evaluate(() => {
         const box = (id) => document.getElementById(id).getBoundingClientRect();
-        return { over: document.documentElement.scrollWidth - innerWidth, gap: box("profileBtn").left - box("tabsStrip").right, ordShown: !document.getElementById("tabOrdersBtn").hidden,
-          pairs: [box("tabConsumptionBtn").width + box("tabOrdersBtn").width, box("tabWarehouseBtn").width + box("tabOneCBtn").width], half: box("tabWarehouseBtn").width === box("tabOneCBtn").width };
+        const vis = (id) => { const e = document.getElementById(id); return !!e.offsetParent || getComputedStyle(e).position === "fixed"; };
+        return { over: document.documentElement.scrollWidth - innerWidth, title: document.querySelector("#modMenuBtn span").textContent,
+          tabs: ["tabConsumptionBtn", "tabOrdersBtn", "tabWarehouseBtn", "tabOneCBtn", "tabMoreBtn"].map(vis),
+          bottom: Math.round(innerHeight - box("tabsStrip").bottom), ava: document.getElementById("profileAva").textContent,
+          gap: box("profileBtn").left - Math.max(box("tabsStrip").right * (innerWidth >= 900), box("modMenuBtn").right) };
       });
       assert(r.over <= 0, `ширина ${width}: страница шире экрана на ${r.over}`);
-      assert(r.gap >= 0, `ширина ${width}: вкладки наезжают на профиль (${r.gap})`);
-      assert(r.half, `ширина ${width}: половинки «Склад | 1С» разной ширины`);
-      assert(r.ordShown, `ширина ${width}: у hleb нет вкладки «Заказы»`);
-      assert(r.pairs[0] === r.pairs[1], `ширина ${width}: «Учёт | Заказы» и «Склад | 1С» разной ширины (${r.pairs})`);
-      await d.close();
+      eq([r.title, r.ava], ["Учёт", "H"], `ширина ${width}: «Учёт» и буква профиля`);
+      eq(r.tabs, [true, true, true, true, true], `ширина ${width}: Учёт, Заказы, Склад, 1С, Ещё`);
+      assert(r.gap >= 0, `ширина ${width}: шапка наезжает на профиль (${r.gap})`);
+      if (width < 900) eq(r.bottom, 0, `ширина ${width}: вкладки — внизу экрана`);
+      else assert(r.bottom > 400, `ширина ${width}: вкладки — в шапке`);
+      await (width < 900 ? p.tap("#tabMoreBtn") : p.click("#tabMoreBtn")); await quiet(p, 80);
+      eq(await p.$$eval("#tabMorePanel .mod-item", (a) => a.filter((x) => !x.hidden).map((x) => x.textContent)), ["Карта склада", "Инвентаризация"], `ширина ${width}: в «Ещё»`);
+      await (width < 900 ? p.tap("#tabInvBtn") : p.click("#tabInvBtn")); await quiet(p, 150);
+      eq([await p.textContent("#tabMoreLabel"), await p.$eval("#tabMoreBtn", (b) => b.classList.contains("active"))], ["Инвент.", true], `ширина ${width}: «Ещё» подписано открытой вкладкой`);
+      eq(await p.evaluate(() => document.getElementById("appVersionBadge").closest("#syncOverlay") !== null), true, "версия — в окне профиля");
+      eq(d.errors, [], "ошибки страницы"); await d.close();
     }
   },
 
-  async "значок меню разделов: на телефоне рядом со значком видна стрелка (у всех, у кого в меню несколько разделов)"() {
+  async "название раздела со стрелкой: меню у всех, у кого в нём несколько разделов"() {
     const s = seededServer();
     const arrow = (p) => p.evaluate(() => { const c = document.querySelector("#modMenuBtn .brand-caret"); if (!c) return null; const r = c.getBoundingClientRect(); return { shown: getComputedStyle(c).display !== "none" && r.width > 8, over: document.documentElement.scrollWidth - innerWidth }; });
     for (const [login, role, url] of [["hleb", "requester", "/uchet/"], ["boss", "boss", "/uchet/"], ["sklad", "shift", "/uchet/"], ["brig", "foreman", "/uchet/"], ["hleb", "requester", "/baza/"], ["brig", "foreman", "/nomera/"], ["hleb", "requester", "/nomera/"]]) {
       const d = await device(s, { login, role, width: 360, height: 700, touch: true }), p = await d.open(url); await quiet(p, 300);
       const a = await arrow(p);
-      assert(a && a.shown, `${role} ${url}: стрелки у значка меню нет`);
+      assert(a && a.shown, `${role} ${url}: стрелки у названия нет`);
       assert(a.over <= 0, `${role} ${url}: со стрелкой страница шире экрана на ${a.over}`);
       await d.close();
     }
     const m = await device(s, { login: "nikita", role: "mover", width: 360, height: 700, touch: true }), n = await m.open("/nomera/"); await quiet(n, 300);
     const am = await arrow(n);
-    assert(am && !am.shown, "мувер: у него один раздел — стрелки быть не должно");
+    assert(am && !am.shown, "мувер: меню нет — стрелки быть не должно");
     await m.close();
   },
 

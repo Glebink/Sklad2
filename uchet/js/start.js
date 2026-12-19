@@ -6,7 +6,7 @@
   const panel = document.getElementById("modMenuPanel");
   if (!btn || !panel) return;
   try { localStorage.setItem("sklad2_last_module", "uchet"); } catch (e) {}
-  btn.addEventListener("click", (e) => { e.stopPropagation(); panel.classList.toggle("open"); });
+  btn.addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("tabMorePanel").classList.remove("open"); panel.classList.toggle("open"); });
   document.addEventListener("click", (e) => {
     if (!panel.classList.contains("open")) return;
     if (e.target.closest("#modMenuPanel") || e.target.closest("#modMenuBtn")) return;
@@ -31,6 +31,8 @@ document.getElementById("tabInvBtn").hidden = !canInventory();
 document.getElementById("tabOrdersBtn").hidden = !canOrders();
 { const nl = document.getElementById("modNomeraLink"); if (nl) nl.hidden = !(MY_LOGIN === "hleb" || ROLE === "foreman"); }
 document.getElementById("tabMapBtn").hidden = !canMap();
+updateMoreTab();
+setProfileAva(MY_LOGIN);
 updateModelsBtn();
 (function () {
   const h = (location.hash || "").replace("#", "");
@@ -64,6 +66,8 @@ if (window.Auth) {
         document.getElementById("tabOrdersBtn").hidden = !canOrders();
         { const nl = document.getElementById("modNomeraLink"); if (nl) nl.hidden = !(MY_LOGIN === "hleb" || ROLE === "foreman"); }
         document.getElementById("tabMapBtn").hidden = !canMap();
+        updateMoreTab();
+        setProfileAva(MY_LOGIN);
         updateModelsBtn();
         if (invOpen && !canInventory()) switchTab("onec");
         if (currentTab === "orders" && !canOrders()) switchTab("consumption");

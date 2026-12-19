@@ -8,7 +8,7 @@
    Данные — таблица parts_orders (items: [{ code, name, qty, issued? }]); права проверяет сервер (RLS):
    ремонтник видит и меняет только свои заявки, и только пока они новые или собираются.
    Детали для подсказок — каталог potreblenie_catalog_v1 из sklad_kv (названия, коды, модели, остаток 1С). */
-const APP_VERSION = "v2.0";   // меняется вместе с uchet/js/core.js, baza/app.js и CACHE_NAME в sw.js
+const APP_VERSION = "v3.0";   // меняется вместе с uchet/js/core.js, baza/app.js и CACHE_NAME в sw.js
 const CATALOG_KEY = "sklad2_zakaz_catalog_v1";   // каталог и свои заявки — на устройстве, чтобы открывалось без связи
 const ORDERS_KEY = "sklad2_zakaz_orders_v1";
 const SAVE_DELAY_MS = 600;
@@ -50,11 +50,15 @@ function leaveIfNotAllowed() {
   location.replace(ACCESS.crew ? "../nomera/" : LOGIN === "hleb" ? "../uchet/#orders" : "../uchet/");
   return true;
 }
-// «Склад» (остатки) и меню разделов — по переключателям доступа
+// «Склад» (остатки) и нижняя панель — по переключателям доступа; панель — если разделов больше одного
 function applyAccess() {
-  const a = ACCESS || {};
-  document.body.classList.toggle("no-sklad", !!ROLE && !a.sklad);
-  document.body.classList.toggle("zk-menu", !!a.nomera);
+  const a = ROLE ? ACCESS : { sklad: true };
+  document.body.classList.toggle("no-sklad", !a.sklad);
+  $("zkTabStock").hidden = !a.sklad;
+  $("tbNomera").hidden = !a.nomera;
+  const many = 1 + !!a.sklad + !!a.nomera > 1;
+  $("crewTabbar").hidden = !many;
+  document.body.classList.toggle("has-tabbar", many);
   if (!a.sklad && ROLE && stockMode) setMode(false);
 }
 if (!leaveIfNotAllowed()) { try { localStorage.setItem("sklad2_last_module", "zakaz"); } catch (e) {} }
@@ -91,6 +95,7 @@ function updateLayout() {
   $("zkStock").hidden = !stockMode;
   $("zkTabOrders").classList.toggle("active", !stockMode);
   $("zkTabStock").classList.toggle("active", stockMode);
+  $("zkTitle").textContent = stockMode ? "Склад" : "Заявки";
   document.body.classList.toggle("no-ticket", !o);
   document.body.classList.toggle("has-ticket", !!o);
   $("zkEmpty").hidden = !!o;
@@ -147,9 +152,10 @@ function renderView() {
       + `<td class="name">${it.photo ? `<button class="zk-photo" data-photo="${esc(it.photo)}" aria-label="Фото детали"><img alt=""><span>${esc(it.name || "Фото")}</span></button>` : esc(it.name)}`
       // кладовщик заменил деталь — прежняя мелко
       + `${it.was ? `<div class="zk-was">вместо: ${esc((it.was.code ? it.was.code + " — " : "") + it.was.name)}</div>` : ""}</td>`
-      // ✕ «убрать» — снаружи таблицы справа от строки (держится за ячейку «Шт»)
-      + `<td class="zk-num zk-qty-cell">${can ? `<input type="text" class="zk-qty" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${it.qty}" aria-label="Количество">` : it.qty}`
-      + `${can ? `<button class="zk-del" title="Убрать из заявки" aria-label="Убрать">✕</button>` : ""}</td>`
+      // количество: − число +; «−» при 1 шт. — убрать из заявки (с вопросом)
+      + `<td class="zk-num zk-qty-cell">${can ? `<button class="zk-step${it.qty <= 1 ? " zk-del" : ""}" data-d="-1" aria-label="${it.qty <= 1 ? "Убрать" : "Меньше"}">−</button>`
+        + `<input type="text" class="zk-qty" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${it.qty}" aria-label="Количество">`
+        + `<button class="zk-step" data-d="1" aria-label="Больше">+</button>` : it.qty + " шт"}</td>`
       + `<td class="zk-num zk-issued-col">${done ? issued : ""}</td></tr>`;
   }).join("") : `<tr><td colspan="${done ? 5 : 4}" class="wh-empty">${can ? "Добавьте детали строкой сверху." : "Позиций нет."}</td></tr>`;
   renderFoot(o);
@@ -358,6 +364,12 @@ $("zkBody").addEventListener("input", (e) => {
 $("zkBody").addEventListener("click", (e) => {
   const ph = e.target.closest(".zk-photo");
   if (ph) { openPhoto(ph.dataset.photo); return; }
+  const st = e.target.closest(".zk-step:not(.zk-del)"), o0 = current();
+  if (st && editable(o0)) {
+    const it = o0.items[+st.closest("tr").dataset.i];
+    if (it) { it.qty = Math.max(1, Math.min(9999, it.qty + +st.dataset.d)); scheduleSave(o0); renderView(); }
+    return;
+  }
   const del = e.target.closest(".zk-del"), o = current();
   if (!del || !editable(o)) return;
   const it = o.items[+del.closest("tr").dataset.i];
@@ -651,13 +663,15 @@ const ME_KEY = "sklad2_zakaz_me_v1";   // имя и фото — на устро
 let me = loadLocal(ME_KEY + "_" + LOGIN, { name: "", avatar: "", title: "" });
 function renderMe() {
   const a = me.avatar || "";
-  $("profileAvatar").hidden = !a; $("profileIcon").style.display = a ? "none" : "";
+  // в шапке: фото, иначе первая буква логина
+  $("profileAvatar").hidden = !a; $("profileIcon").style.display = "none";
+  $("profileAva").textContent = a ? "" : (LOGIN || "?").slice(0, 1).toUpperCase();
   if (a) $("profileAvatar").src = a;
   $("zkAvatarBig").hidden = !a; $("zkAvatarNone").style.display = a ? "none" : "";
   if (a) $("zkAvatarBig").src = a;
   $("zkAvatarDel").hidden = !a;
   $("zkMeLogin").textContent = LOGIN || "—";
-  $("zkMeName").textContent = me.name || "—";
+  $("zkMeName").textContent = me.name || LOGIN || "—";
   $("zkMeTitle").textContent = me.title || "Ремонтник";   // должность задаёт hleb в «Аккаунтах»; не задана — Ремонтник
 }
 async function loadMe() {
@@ -715,14 +729,6 @@ $("profileBtn").addEventListener("click", () => {
 $("zkAccountClose").addEventListener("click", () => closeModal("zkAccountOverlay"));
 $("zkAccountOverlay").addEventListener("click", (e) => { if (e.target.id === "zkAccountOverlay") closeModal("zkAccountOverlay"); });
 $("zkLogoutBtn").addEventListener("click", () => { closeModal("zkAccountOverlay"); if (window.Auth) Auth.logout(); });
-
-/* ---------- меню разделов: «Заказ» ⇄ «Номера», если включены оба ---------- */
-(function () {
-  const btn = $("modMenuBtn"), panel = $("modMenuPanel");
-  btn.addEventListener("click", (e) => { e.stopPropagation(); if (document.body.classList.contains("zk-menu")) panel.classList.toggle("open"); });
-  document.addEventListener("click", (e) => { if (panel.classList.contains("open") && !e.target.closest("#modMenuPanel, #modMenuBtn")) panel.classList.remove("open"); });
-  $("modZkBtn").addEventListener("click", () => panel.classList.remove("open"));
-})();
 
 /* ---------- старт ---------- */
 if (currentId && !current()) currentId = null;

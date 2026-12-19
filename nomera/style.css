@@ -1,12 +1,11 @@
 /* Номера — поверх стилей «Учёта» (../uchet/style.css): только своё. */
 [hidden] { display: none !important; }
 .page.nm-page { padding-top: calc(var(--top0) + var(--topbar-h) + 8px); padding-bottom: 32px; padding-left: 16px; padding-right: 16px; box-sizing: border-box; max-width: 760px; margin: 0 auto; }
-.nm-tabs { --tab-half: 92px; margin-left: 8px; }
+.nm-tabs { margin-left: 4px; }
 body.nm-mover #nmCaret { display: none; }
 body.nm-mover #modMenuBtn { cursor: default; }
+body.nm-mover #modMenuBtn:active { background: none; }
 body.nm-mover #modMenuPanel { display: none !important; }
-/* «парень» (ремонтник / мувер) — в меню только «Заявки на детали»; у hleb и бригадира его нет */
-body.nm-crew .nm-staff, body:not(.nm-crew) .nm-crew-only { display: none; }
 
 .nm-scan { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; border: 0; border-radius: 14px;
   background: var(--accent); color: var(--solid-fg); font: inherit; font-weight: 700; font-size: 17px; cursor: pointer; }
@@ -20,7 +19,8 @@ body.nm-crew .nm-staff, body:not(.nm-crew) .nm-crew-only { display: none; }
 .nm-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; position: relative; }
 .nm-card.st-new { box-shadow: inset 4px 0 0 var(--warn); }
 .nm-card.st-work { box-shadow: inset 4px 0 0 var(--accent); }
-.nm-card.st-done { box-shadow: inset 4px 0 0 var(--ok); opacity: .72; }
+.nm-card.st-done { box-shadow: inset 4px 0 0 var(--ok); }
+.nm-card.st-done .nm-plates { opacity: .8; }
 .nm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .nm-num { font-weight: 800; font-size: 20px; letter-spacing: .5px; font-family: var(--mono); }
 .nm-meta { color: var(--muted); font-size: 13px; }
@@ -30,15 +30,22 @@ body.nm-crew .nm-staff, body:not(.nm-crew) .nm-crew-only { display: none; }
 .nm-st.st-work { background: var(--accent-soft); color: var(--accent-ink); }
 .nm-st.st-done { background: var(--s-ordered-bg); color: var(--s-ordered-fg); }
 .nm-plates { display: flex; gap: 6px; flex-wrap: wrap; }
-.nm-pl { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 12px; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: default; }
-.nm-pl.need { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
-.nm-pl.done { background: var(--s-ordered-bg); border-color: var(--ok); color: var(--s-ordered-fg); }
-.nm-pl.off { opacity: .45; }
+.nm-pl { font: inherit; font-size: 14px; font-weight: 600; padding: 6px 14px; min-height: 36px; border-radius: 18px; border: 1px solid transparent; cursor: default; }
+.nm-pl.need { background: var(--accent-soft); color: var(--accent-ink); }
+.nm-pl.done { background: var(--s-ordered-bg); color: var(--s-ordered-fg); }
 .nm-pl.tap { cursor: pointer; }
-.nm-acts { display: flex; gap: 8px; flex-wrap: wrap; }
-.nm-acts .util { min-height: 40px; padding: 0 16px; font-weight: 700; }
-.nm-acts .util.primary { background: var(--accent); color: var(--solid-fg); border-color: var(--accent); }
-.nm-acts .nm-del { margin-left: auto; color: var(--bad-ink); }
+/* одна заметная кнопка; «Изменить» и «Убрать» — под ⋯ */
+.nm-main { width: 100%; min-height: 46px; border: 0; border-radius: 12px; background: var(--accent); color: var(--solid-fg); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.nm-main:active { opacity: .85; }
+.nm-card.st-work .nm-main { background: var(--ok); }
+.nm-more-btn { width: 36px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
+.nm-more-btn:active, .nm-card.more-open .nm-more-btn { background: var(--line); }
+.nm-more { display: none; position: absolute; z-index: 5; top: 44px; right: 8px; min-width: 190px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 12px;
+  background: var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.nm-card.more-open .nm-more { display: grid; gap: 2px; }
+.nm-more button { padding: 11px 12px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.nm-more button:active { background: var(--line); }
+.nm-more .nm-del { color: var(--danger); }
 
 /* сканер: камера на весь экран */
 .nm-scanner { position: fixed; inset: 0; z-index: 200; background: #000; display: flex; flex-direction: column; }
@@ -75,9 +82,8 @@ body.nm-crew .nm-staff, body:not(.nm-crew) .nm-crew-only { display: none; }
 .nm-opt.on::after { content: "✓"; position: absolute; right: 10px; top: 6px; font-size: 13px; }
 .nm-opts.view .nm-opt { pointer-events: none; }
 
-.nm-me { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 10px 0; text-align: left; font-size: 15px; }
-.nm-me dt { color: var(--muted); }
-.nm-me dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+/* «История» без открытого дня — заголовок не нужен (вкладка и так названа) */
+.nm-hist-head:has(#nmHistBack[hidden]) { display: none; }
 .nm-hist-head { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
 .nm-hist-head .section-title { margin: 0; }
 .nm-day { display: flex; justify-content: space-between; align-items: center; width: 100%; font: inherit; color: inherit; text-align: left;

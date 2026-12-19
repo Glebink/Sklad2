@@ -1121,7 +1121,15 @@ async function refreshAccountLine() {
   const login = u ? String(u.email || "").replace(/@zayavki\.app$/, "") : "";
   el.textContent = login || (isSyncConfigured() ? "нет связи (работа офлайн)" : "вход не выполнен");
   document.getElementById("pfAva").textContent = (login || "?").slice(0, 1).toUpperCase();
+  if (login) setProfileAva(login);
   document.getElementById("pfRole").textContent = login === "hleb" ? "Кладовщик" : (ACC_ROLE[ROLE] || "");
+}
+// Значок профиля в шапке: первая буква логина вместо человечка
+function setProfileAva(login) {
+  const a = document.getElementById("profileAva");
+  a.textContent = (login || "").slice(0, 1).toUpperCase();
+  a.hidden = !login;
+  document.getElementById("profileBtn").classList.toggle("has-ava", !!login);
 }
 function showConflictBox() {
   document.getElementById("pfConflict").hidden = !(syncConflict || isRestoredPending());

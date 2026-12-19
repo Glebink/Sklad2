@@ -39,6 +39,11 @@ async function device(server, { login = "hleb", role = "requester", width = 1280
   return { ctx, open, errors, close: () => ctx.close() };
 }
 const sync = (p) => p.evaluate(() => syncNow("safe"));
+// Вкладка из «Ещё» (Карта, Инвентаризация): раскрыть «Ещё» и нажать пункт
+async function openTab(p, sel, tap) {
+  if (!(await p.isVisible(sel))) { await (tap ? p.tap("#tabMoreBtn") : p.click("#tabMoreBtn")); await quiet(p, 60); }
+  await (tap ? p.tap(sel) : p.click(sel));
+}
 // Вместо «подожди N мс»: ждём, пока страница перестанет меняться (60 мс без изменений и два кадра).
 // Запасной вариант: если страница не успокаивается 3 с — идём дальше, и проверка покажет настоящую ошибку.
 // Страница перезагрузилась во время ожидания — обычная пауза на N мс.
@@ -126,4 +131,4 @@ function makeXlsx(rows) {
 // Браузер и адрес статического сервера задаёт run.js перед запуском сценариев.
 function init(b, url) { browser = b; base = url; }
 
-module.exports = { init, startStatic, ROOT, XLSX_MIME, makeServer, fs, path, device, sync, quiet, tick, addBox, names, addItem, assert, eq, STOCK, seededServer, TODAY, makeXlsx };
+module.exports = { openTab, init, startStatic, ROOT, XLSX_MIME, makeServer, fs, path, device, sync, quiet, tick, addBox, names, addItem, assert, eq, STOCK, seededServer, TODAY, makeXlsx };

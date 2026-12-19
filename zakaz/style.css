@@ -1,12 +1,8 @@
 /* Заявки ремонтника на детали — поверх стилей «Учёта» (../uchet/style.css): только своё. */
 [hidden] { display: none !important; }   /* hidden сильнее display у общих стилей учёта */
 .page { padding-top: calc(var(--top0) + var(--topbar-h)); padding-bottom: 24px; }
-/* меню разделов — только если включены и «Заказ», и «Номера» (body.zk-menu); иначе значок без стрелки и не нажимается */
-body:not(.zk-menu) .zk-brand { cursor: default; padding-right: 4px; }
-body:not(.zk-menu) .zk-brand:active { background: var(--accent-soft); }
-body:not(.zk-menu) #zkCaret, body:not(.zk-menu) #modMenuPanel { display: none !important; }
 /* «Склад» выключен у аккаунта: нет вкладки и чисел остатков в подсказках */
-body.no-sklad .zk-tabs, body.no-sklad .suggest-oc-qty { display: none !important; }
+body.no-sklad .suggest-oc-qty { display: none !important; }
 .zk-head-title { font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 .zk-view { min-width: 0; max-width: 900px; }
@@ -66,7 +62,7 @@ body:not(.zk-done) .zk-issued-col { display: none; }
 @media (max-width: 899px) {
   body.has-ticket .u-list, body.has-ticket #zkEmpty { display: none !important; }
   body.no-ticket .zk-head-title { display: none; }
-  body.has-ticket .mod-menu-wrap { display: none; }
+  body.has-ticket #zkTitle { display: none; }
   /* номер и дата — в шапке; здесь остаётся только статус (у черновика строки нет) */
   #zkViewTitle { display: none; }
   .zk-view-head:has(#zkStatus:empty) { display: none; }
@@ -81,18 +77,18 @@ body:not(.zk-done) .zk-issued-col { display: none; }
 
 /* профиль: логин, имя (задаёт hleb), фото */
 .zk-avatar { display: block; border-radius: 50%; object-fit: cover; }
-.zk-avatar-btn { width: 100%; height: 100%; border-radius: 9px; }
+.zk-avatar-btn { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 button.iconbtn.profile-btn:has(#profileAvatar:not([hidden])) { padding: 0; overflow: hidden; }
-.zk-ava-pick { position: relative; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; margin: 4px auto 6px;
+/* фото в окне аккаунта — кружок в шапке окна; 📷 — сменить */
+.zk-ava-pick { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; margin: 0;
   border-radius: 50%; border: 1px solid var(--line-strong); background: var(--accent-soft); color: var(--muted); cursor: pointer; padding: 0; }
 .zk-ava-pick .zk-avatar { width: 100%; height: 100%; }
-.zk-ava-cam { position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 50%; background: var(--surface);
-  border: 1px solid var(--line-strong); font-size: 15px; line-height: 28px; }
-.zk-ava-del { display: block; margin: 0 auto 8px; border: 0; background: none; color: var(--bad-ink); font: inherit; font-size: 13px; cursor: pointer; }
-.zk-me { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 10px 0; text-align: left; font-size: 15px; }
-.zk-me dt { color: var(--muted); }
-.zk-me dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
-#zkMeHint { font-size: 12.5px; margin-bottom: 8px; }
+.zk-ava-pick .zk-avatar { border-radius: 50%; object-fit: cover; }
+.zk-ava-cam { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface);
+  border: 1px solid var(--line-strong); font-size: 12px; line-height: 22px; }
+#zkMeHint { margin-top: 0; }
+/* «+» в шапке — только в списке заявок */
+body.has-ticket #zkNewBtn, body.zk-stock-mode #zkNewBtn { display: none; }
 /* ячейка (номер коробки с заказом) — ставит кладовщик */
 .zk-cell { display: inline-flex; align-items: baseline; gap: 6px; margin-left: 14px; padding: 4px 12px; border-radius: 10px;
   background: var(--accent-soft); color: var(--fg); font-weight: 700; }
@@ -127,8 +123,7 @@ button.iconbtn.profile-btn:has(#profileAvatar:not([hidden])) { padding: 0; overf
 .zk-add-block .zk-models { width: 100%; height: 44px; margin-top: -1px; border-radius: 0 0 10px 10px; }   /* высота — как у строки ввода */
 .zk-add-block .add-panel.one-row #addSuggestBox { left: 0; right: 0; top: calc(100% + 46px); }
 /* «Заявка | Склад» вверху; «Склад» — только просмотр */
-.zk-tabs { --tab-half: 86px; margin-left: 8px; }
-@media (max-width: 899px) { body.has-ticket .zk-tabs { display: none; } body.no-ticket .zk-head-title { display: none; } }
+body.no-ticket .zk-head-title { display: none; }   /* без открытой заявки — название раздела слева, второе не нужно */
 body.zk-stock-mode #zkList, body.zk-stock-mode #zkEmpty, body.zk-stock-mode #zkView, body.zk-stock-mode #zkBackBtn { display: none !important; }
 @media (min-width: 900px) { body.zk-stock-mode .zk-stock { margin-left: 0; } }
 .zk-stock { max-width: 900px; }
@@ -233,3 +228,28 @@ body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
   padding: 10px 16px; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 /* кладовщик заменил деталь — прежняя мелко */
 .zk-was { margin-top: 2px; font-size: 12px; color: var(--muted); }
+
+/* Строки заявки (только телефон-вид, у ремонтников нет ПК): название крупно, код под ним, справа − число +;
+   «−» при 1 шт. — убрать (с вопросом). Не выдано / частично — подсветка всей строки. */
+.zk-order-table { display: block; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.zk-order-table thead { display: none; }
+.zk-order-table tbody { display: block; }
+#zkBody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name qty" "code qty" "iss iss"; column-gap: 10px; align-items: center; padding: 10px 12px; }
+#zkBody tr + tr { border-top: 1px solid var(--line); }
+#zkBody td { display: block; border: 0; padding: 0; background: none; width: auto; text-align: left; }
+#zkBody td.zk-n { display: none; }
+#zkBody td.name { grid-area: name; font-size: 15px; font-weight: 600; }
+#zkBody td.code { grid-area: code; font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--muted); }
+#zkBody td.zk-qty-cell { grid-area: qty; display: flex; align-items: center; font-size: 15px; font-weight: 700; }
+#zkBody td.zk-issued-col { grid-area: iss; font-size: 12px; color: var(--muted); font-weight: 600; }
+body.zk-done #zkBody td.zk-issued-col::before { content: "выдано: "; font-weight: 400; }
+#zkBody td.wh-empty { grid-column: 1 / -1; text-align: center; }
+#zkBody tr.zk-short { background: var(--s-rejected-bg); }
+#zkBody tr.zk-part { background: var(--s-accepted-bg); }
+#zkBody .zk-qty { width: 44px; height: 36px; padding: 0; border: 0; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); border-radius: 0; font-size: 16px; }
+.zk-step { width: 36px; height: 36px; padding: 0; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--fg); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.zk-step[data-d="-1"] { border-radius: 10px 0 0 10px; }
+.zk-step[data-d="1"] { border-radius: 0 10px 10px 0; }
+.zk-step.zk-del { position: static; transform: none; color: var(--bad); }
+.zk-step:active { background: var(--line); }
+body.zk-editable .zk-view .table-scroll { width: 100%; }
