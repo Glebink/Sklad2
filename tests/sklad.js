@@ -3,6 +3,51 @@ const { openTab, ROOT, fs, path, device, sync, quiet, names, assert, eq, STOCK, 
 
 module.exports = {
 
+  async "QR деталей: у «Самокатов» — постоянный QR, заглушки — без; скан сканером (и в русской раскладке) открывает окно количества"() {
+    const s = seededServer();
+    const wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value;
+    wh.parts.forEach((p) => { if (p.code === "333") p.cat = "scooter"; });
+    const d = await device(s, { width: 1280, height: 800 }), p = await d.open("/uchet/#warehouse"); await sync(p); await quiet(p, 200);
+    const row = '#wh-body-parts tr[data-key="code::333"]';
+    eq(await p.$$eval("#wh-body-parts .wh-qr", (a) => a.length), 1, "значок QR — только у детали «Самокатов»");
+    await p.click(row + " .wh-qr"); await quiet(p, 200);
+    eq(await p.textContent("#whQrText"), "SK:333", "в QR — только код детали");
+    // QR читается тем же jsQR, что и камера
+    const read = await p.evaluate(() => new Promise((res) => {
+      const svg = document.querySelector("#whQrImg svg").outerHTML, img = new Image();
+      img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 300; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 300, 300); x.drawImage(img, 0, 0, 300, 300);
+        const r = jsQR(x.getImageData(0, 0, 300, 300).data, 300, 300); res(r && r.data); };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }));
+    eq(read, "SK:333", "QR читается");
+    const first = await p.innerHTML("#whQrImg");
+    await p.evaluate(() => closeModal("whQrOverlay")); await p.reload(); await sync(p); await quiet(p, 200);
+    await p.click(row + " .wh-qr"); await quiet(p, 200);
+    const again = (await p.innerHTML("#whQrImg")) === first;
+    eq(again, true, "QR тот же и после перезагрузки");
+    eq(await p.evaluate(() => { const w = { code: "Б210426", name: "x", cat: "scooter" }; return qrEligibility(w).ok; }), false, "русские буквы / заглушки — без QR");
+    await p.evaluate(() => closeModal("whQrOverlay"));
+    // заявка: сканер «печатает» быстро и жмёт Enter
+    await p.evaluate(() => switchTab("consumption")); await quiet(p, 150);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
+    await p.keyboard.type("SK:333", { delay: 5 }); await p.keyboard.press("Enter"); await quiet(p, 300);
+    eq([await p.isVisible("#caQtySheet .modal-box"), await p.inputValue("#caqVal")], [true, "1"], "скан — окно количества новой детали");
+    await p.fill("#caqVal", "4"); await p.click("#caqDone"); await quiet(p, 200);
+    eq(await p.evaluate(() => sections.parts.map((x) => x.code + ":" + counts[countKey("parts", x)])), ["333:4"], "деталь добавлена с количеством");
+    // русская раскладка: те же клавиши дают кириллицу, читаем физические клавиши
+    await p.evaluate(() => { const keys = [["KeyS", "Ы", true], ["KeyK", "Л", true], ["Semicolon", "Ж", true], ["Digit3", "3"], ["Digit3", "3"], ["Digit3", "3"]];
+      keys.forEach(([code, key, shiftKey]) => document.dispatchEvent(new KeyboardEvent("keydown", { code, key, shiftKey: !!shiftKey, bubbles: true })));
+      document.dispatchEvent(new KeyboardEvent("keydown", { code: "Enter", key: "Enter", bubbles: true })); });
+    await quiet(p, 300);
+    eq(await p.inputValue("#caqVal"), "4", "русская раскладка: та же деталь, её текущее количество");
+    await p.click("#caqDone"); await quiet(p, 150);
+    // человек печатает медленно — это не скан
+    await p.click("#newItemName"); await p.keyboard.type("333", { delay: 140 }); await p.keyboard.press("Enter"); await quiet(p, 200);
+    eq(await p.isVisible("#caQtySheet .modal-box"), false, "обычный ввод не считается сканом");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+
   async "инвентаризация: создание, факт, сортировка, заявка на списание"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabInvBtn"); await quiet(p, 150);

@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612192304">
-<link rel="stylesheet" href="../auth.css?v=2612192304">
+<link rel="stylesheet" href="style.css?v=2612192322">
+<link rel="stylesheet" href="../auth.css?v=2612192322">
 </head>
 <body class="app-uchet">
 
@@ -98,6 +98,10 @@
       <button type="button" class="add-clear" id="newItemClear" title="Очистить">✕</button>
     </div>
     <input type="text" id="newItemQty" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="1" title="Количество (если пусто — 1)">
+    <!-- скан QR детали камерой (js/qr.js); Bluetooth / USB-сканер работает и без кнопки -->
+    <button class="util ca-scan-btn" id="caScanBtn" type="button" title="Скан QR камерой" aria-label="Скан QR камерой">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 13v3"/></svg>
+    </button>
     <button class="util primary" id="addItemBtn" title="Добавить">+</button>
     <!-- Подсказки — прямой потомок панели, а не обёртки поля: обёртке нужен
          position:relative под крестик, и подсказки иначе сузились бы до
@@ -460,6 +464,27 @@
 </div>
 
 <!-- Модалка: списать / добавить количество по позиции (вкладка «Учёт») -->
+<!-- QR детали (Склад → значок QR у кода / меню строки): один на все коробки и ящики детали -->
+<div class="modal-overlay sheet" id="whQrOverlay">
+  <div class="modal-box wide qr-box">
+    <div class="caq-name" id="whQrName"></div>
+    <div class="caq-sub"><span class="mono" id="whQrCode"></span> · <span id="whQrModel"></span></div>
+    <div class="qr-img" id="whQrImg"></div>
+    <div class="qr-text mono" id="whQrText"></div>
+    <div class="qr-why" id="whQrWhy"></div>
+    <button type="button" class="t-act-cancel" id="whQrClose">Закрыть</button>
+  </div>
+</div>
+
+<!-- Скан QR камерой (выдача в заявке) -->
+<div class="modal-overlay sheet" id="camScanOverlay">
+  <div class="modal-box wide cam-box">
+    <div class="cam-view"><video id="camScanVideo" muted playsinline></video><div class="cam-frame"></div></div>
+    <div class="caq-sub" id="camScanMsg"></div>
+    <button type="button" class="t-act-cancel" id="camScanClose">Закрыть</button>
+  </div>
+</div>
+
 <!-- Телефон: действия с заявкой (долгое нажатие на заявку в списке, только hleb) — снизу -->
 <div class="modal-overlay sheet" id="ticketActSheet">
   <div class="modal-box wide t-act-box">
@@ -878,23 +903,26 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612192304"></script>
+<script src="../auth.js?v=2612192322"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612192304"></script>
-<script src="js/search.js?v=2612192304"></script>
-<script src="js/consumption.js?v=2612192304"></script>
-<script src="js/tickets.js?v=2612192304"></script>
-<script src="js/warehouse.js?v=2612192304"></script>
-<script src="js/tabs.js?v=2612192304"></script>
-<script src="js/stock-import.js?v=2612192304"></script>
-<script src="js/onec.js?v=2612192304"></script>
-<script src="js/ui.js?v=2612192304"></script>
-<script src="js/sync.js?v=2612192304"></script>
-<script src="js/inventory.js?v=2612192304"></script>
-<script src="js/orders.js?v=2612192304"></script>
-<script src="js/map.js?v=2612192304"></script>
-<script src="js/accounts.js?v=2612192304"></script>
-<script src="js/start.js?v=2612192304"></script>
+<script src="js/core.js?v=2612192322"></script>
+<script src="js/search.js?v=2612192322"></script>
+<script src="js/consumption.js?v=2612192322"></script>
+<script src="js/tickets.js?v=2612192322"></script>
+<script src="js/warehouse.js?v=2612192322"></script>
+<script src="js/tabs.js?v=2612192322"></script>
+<script src="js/stock-import.js?v=2612192322"></script>
+<script src="js/onec.js?v=2612192322"></script>
+<script src="js/ui.js?v=2612192322"></script>
+<script src="js/sync.js?v=2612192322"></script>
+<script src="js/inventory.js?v=2612192322"></script>
+<script src="js/orders.js?v=2612192322"></script>
+<script src="js/map.js?v=2612192322"></script>
+<script src="../lib/qrcode-generator-1.4.4.js"></script>
+<script src="../lib/jsQR-1.4.0.js"></script>
+<script src="js/qr.js?v=2612192322"></script>
+<script src="js/accounts.js?v=2612192322"></script>
+<script src="js/start.js?v=2612192322"></script>
 
 </body>
 </html>

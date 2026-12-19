@@ -79,6 +79,7 @@ function renderWhRows(section) {
   }).join("");
   fillPartPhotos(tbody, window.Auth && Auth.sb);
 }
+const WH_QR_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>`;
 function whRowMenuHtml(section, i) {
   return `<div class="menu-wrap wh-menu-wrap">
           <button class="iconbtn wh-menu-btn" data-section="${section}" data-index="${i}" title="Действия">⋮</button>
@@ -86,6 +87,7 @@ function whRowMenuHtml(section, i) {
             <button class="wh-edit" data-section="${section}" data-index="${i}" title="Редактировать">✎</button>
             <button class="wh-history" data-section="${section}" data-index="${i}" title="История выдачи">🕘</button>
             <button class="wh-print" data-section="${section}" data-index="${i}" title="Печать этикеток">🖨️</button>
+            <button class="wh-qr-menu" data-section="${section}" data-index="${i}" title="QR детали">▦</button>
             <button class="wh-del danger" data-section="${section}" data-index="${i}" title="Удалить со склада">✕</button>
           </div>
         </div>`;
@@ -99,7 +101,7 @@ function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
   const photos = [item.photo, item.photo2].filter(Boolean);
   return `<tr class="wh-ph-row${photos.length ? " has-photo" : ""}${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
     <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}${item.box ? " has-box" : ""}">
-      <div class="wh-ph-code">${cardCodeHtml(item.code)}</div>
+      <div class="wh-ph-code">${cardCodeHtml(item.code)}${whCatOf(item) === "scooter" && item.code ? `<button class="wh-qr" data-section="${section}" data-index="${i}" title="QR детали" aria-label="QR детали">${WH_QR_ICON}</button>` : ""}</div>
       ${item.box ? `<div class="wh-ph-box" title="Стандартно в коробке">В коробке: <b>${escapeHtml(String(item.box))}</b></div>` : ""}
       <div class="wh-ph-model">${models}</div>
       <div class="wh-ph-qty${q === 0 ? " zero" : ""}" title="Остаток 1С">${q === null ? "—" : q}</div>
@@ -429,6 +431,8 @@ function runWhRowAction(section, index, btn) {
     openHistory(section, warehouse[section][index]);
   } else if (btn.classList.contains("wh-print")) {
     printWarehouseLabels(warehouse[section][index]);
+  } else if (btn.classList.contains("wh-qr") || btn.classList.contains("wh-qr-menu")) {
+    openWhQr(section, index);   // js/qr.js
   }
 }
 /* Клик по кнопке внутри вынесенного меню. Ловим на перехвате, чтобы сработать

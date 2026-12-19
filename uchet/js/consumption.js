@@ -684,6 +684,20 @@ function openCaQty(section, index) {
   document.getElementById("caqName").textContent = item.name;
   document.getElementById("caqSub").textContent = (item.code || "—") + (stock !== undefined ? " · 1С " + stock : "");
   document.getElementById("caqVal").value = counts[key] || 0;
+  document.getElementById("caqDel").hidden = false;
+  openModal("caQtySheet");
+}
+// Скан QR (js/qr.js): деталь уже в заявке — её окно количества; нет — окно «новая в заявке» (добавится по «Готово»)
+function openCaQtyForItem(it) {
+  if (!canEditCurrent()) return;
+  const i = sections.parts.findIndex((x) => it.code ? x.code === it.code : (!x.code && x.name === it.name));
+  if (i >= 0) { openCaQty("parts", i); return; }
+  const stock = caStockOf(it);
+  caqItem = { section: "parts", key: countKey("parts", it), add: { name: it.name, code: it.code } };
+  document.getElementById("caqName").textContent = it.name;
+  document.getElementById("caqSub").textContent = (it.code || "—") + (stock !== undefined ? " · 1С " + stock : "") + " · новая в заявке";
+  document.getElementById("caqVal").value = 1;
+  document.getElementById("caqDel").hidden = true;
   openModal("caQtySheet");
 }
 function caqIndex() {
@@ -700,16 +714,26 @@ function caqRemove(i) {
   persistCurrent();
   renderSection(section);
 }
-function closeCaQty() { caqItem = null; closeModal("caQtySheet"); }
+function closeCaQty(saved) { caqItem = null; closeModal("caQtySheet"); if (typeof afterCaQtyClosed === "function") afterCaQtyClosed(!!saved); }
 document.querySelectorAll("#caQtySheet [data-d]").forEach((b) => b.addEventListener("click", () => {
   document.getElementById("caqVal").value = Math.max(0, caqVal() + Number(b.dataset.d));
 }));
 document.getElementById("caqDone").addEventListener("click", () => {
+  if (caqItem && caqItem.add) {   // новая позиция из скана
+    const v = caqVal(), it = caqItem.add;
+    if (v > 0) {
+      pushHistory();
+      sections.parts.push(it); counts[countKey("parts", it)] = v;
+      persistCurrent(); renderSection("parts");
+      flashRow(rowByDataIndex("body-parts", sections.parts.length - 1));
+    }
+    closeCaQty(v > 0); return;
+  }
   const i = caqIndex(); if (i < 0) { closeCaQty(); return; }
   const v = caqVal();
   if (v <= 0) { if (confirm("Количество 0 — убрать позицию из заявки?")) caqRemove(i); else return; }
   else if (v !== counts[caqItem.key]) { pushHistory(); counts[caqItem.key] = v; persistCurrent(); renderSection(caqItem.section); }
-  closeCaQty();
+  closeCaQty(true);
 });
 document.getElementById("caqDel").addEventListener("click", () => {
   const i = caqIndex(); if (i < 0) { closeCaQty(); return; }
