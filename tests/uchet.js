@@ -46,6 +46,39 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "список заявок: группы «Сегодня / Вчера / Ранее», кольцо «учтено», чужой автор, действия долгим нажатием"() {
+    const s = seededServer(), day = (n) => new Date(Date.now() + 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+    const it = (c, n) => ({ code: c, name: n }), T = day(0), Y = day(1), E = day(4);
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_data_by_date_v3").value = {
+      [T]: { sections: { parts: [it("111", "Болт М6"), it("333", "Мотор-колесо")] }, counts: { "code::111": 2, "code::333": 1 }, by: "hleb", note: "Срочно" },
+      [Y]: { sections: { parts: [it("444", "Отвертка крестовая")] }, counts: { "code::444": 1 }, by: "sklad" },
+      [E]: { sections: { parts: [it("111", "Болт М6")] }, counts: { "code::111": 1 }, by: "hleb" } };
+    s.seed("potreblenie_checks_v1_hleb", { [T]: { "code::111": true }, [Y]: { "code::444": true } });
+    const d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p); await quiet(p, 200);
+    eq(await p.$$eval("#ticketCards .t-group", (a) => a.map((x) => x.textContent)), ["Сегодня", "Вчера", "Ранее"], "группы");
+    const row = (k) => `#ticketCards .t-card[data-key="${k}"]`;
+    eq([await p.textContent(row(T) + " .t-ring"), await p.$$eval(row(Y) + " .t-ok", (a) => a.length), await p.textContent(row(E) + " .t-ring")], ["1/2", 1, "0/1"], "кольцо «учтено» и ✓");
+    eq([await p.textContent(row(T) + " .t-note"), await p.$$eval(row(T) + " .t-who", (a) => a.length), await p.textContent(row(Y) + " .t-who")], ["Срочно", 0, "Sklad"], "комментарий; своё имя не пишется, чужое — ярлыком");
+    eq(await p.isVisible(row(T) + " .t-menu-btn"), false, "на телефоне «⋯» нет");
+    const r = await p.$eval(row(Y), (e) => { const b = e.getBoundingClientRect(); return [b.x + 60, b.y + b.height / 2]; });
+    await p.touchscreen.tap(r[0], r[1]); await quiet(p, 150);
+    eq(await p.evaluate(() => currentDate), Y, "короткое касание — открыть заявку");
+    await p.evaluate(() => selectTicket(null)); await quiet(p, 150);
+    // долгое нажатие пальцем: pointerdown (touch) и отпускание через 0,65 с
+    const hold = (k, ms) => p.evaluate(([k, ms]) => new Promise((res) => {
+      const c = document.querySelector(`#ticketCards .t-card[data-key="${k}"]`), b = c.getBoundingClientRect();
+      const o = { pointerType: "touch", bubbles: true, clientX: b.x + 60, clientY: b.y + b.height / 2, isPrimary: true };
+      c.dispatchEvent(new PointerEvent("pointerdown", o));
+      setTimeout(() => { c.dispatchEvent(new PointerEvent("pointerup", o)); c.dispatchEvent(new MouseEvent("click", { bubbles: true })); res(); }, ms);
+    }), [k, ms]);
+    await hold(T, 650); await p.waitForTimeout(300);
+    eq(await p.isVisible("#ticketActSheet .modal-box"), true, "долгое нажатие — окно действий");
+    eq(await p.textContent("#tActSub"), "2 позиции · учтено 1", "в окне — сколько учтено");
+    await p.tap('#ticketActSheet [data-act="cancel"]'); await quiet(p, 150);
+    eq([await p.isVisible("#ticketActSheet .modal-box"), await p.evaluate(() => currentDate)], [false, null], "«Отмена» — заявка не открылась");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "заявки: копировать / вырезать / вставить неотмеченные позиции"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);

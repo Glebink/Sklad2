@@ -62,15 +62,22 @@
   }
 
   var MARK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>';
+  var EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var LOCK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   function loginHTML(msg) {
     return '<div class="auth-wrap"><form class="auth-card" id="authform" autocomplete="on">'
       + '<div class="auth-mark">' + MARK + '</div>'
       + '<h1>Склад</h1>'
-      + '<p class="auth-sub">Учёт потребления · База знаний</p>'
+      + '<p class="auth-sub">Вход для сотрудников</p>'
       + (msg ? '<p class="auth-msg">' + esc(msg) + '</p>' : '')
-      + '<label class="auth-field"><span>Логин</span><input class="auth-input" name="login" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>'
-      + '<label class="auth-field"><span>Пароль</span><input class="auth-input" name="password" type="password" autocomplete="current-password" required></label>'
-      + '<label class="auth-check"><input type="checkbox" name="remember" checked><span>Запомнить на этом устройстве<small>Если снять галочку, вход действует только в этом окне.</small></span></label>'
+      // логин и пароль — одна карточка из двух строк; «глаз» — показать пароль
+      + '<div class="auth-grp">'
+      + '<label class="auth-row"><span>Логин</span><input class="auth-input" name="login" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>'
+      + '<label class="auth-row"><span>Пароль</span><input class="auth-input" name="password" type="password" autocomplete="current-password" required>'
+      + '<button type="button" class="auth-eye" id="authEye" aria-label="Показать пароль" title="Показать пароль">' + EYE + '</button></label>'
+      + '</div>'
+      // выключено — вход только в этом окне (для общего телефона)
+      + '<label class="auth-sw"><span>Запомнить на этом телефоне</span><input type="checkbox" name="remember" checked><i aria-hidden="true"></i></label>'
       + '<div class="auth-err" id="authErr" role="alert"></div>'
       + '<button class="auth-btn" type="submit" id="authBtn">Войти</button>'
       + '</form></div>';
@@ -80,6 +87,11 @@
     opts = opts || {};
     box.innerHTML = loginHTML(opts.msg);
     var f = box.querySelector('#authform');
+    box.querySelector('#authEye').addEventListener('click', function () {
+      var show = f.password.type === 'password';
+      f.password.type = show ? 'text' : 'password';
+      this.classList.toggle('on', show); this.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
+    });
     f.addEventListener('submit', async function (e) {
       e.preventDefault();
       var err = box.querySelector('#authErr'), btn = box.querySelector('#authBtn');
@@ -141,12 +153,14 @@
     var el = document.createElement('div');
     el.className = 'auth-gate';
     el.id = 'noAccess';
+    var c = cachedRole() || {};
     el.innerHTML = '<div class="auth-wrap"><div class="auth-card">'
-      + '<div class="auth-mark">' + MARK + '</div>'
+      + '<div class="auth-mark auth-mark-off">' + LOCK + '</div>'
       + '<h1>Доступ не включён</h1>'
-      + '<p class="auth-sub">Попросите кладовщика включить вам «Заказ» или «Номера», потом откройте страницу заново.</p>'
-      + '<button class="auth-btn" type="button" id="noAccessReload">Обновить</button>'
-      + '<button class="auth-btn auth-btn-ghost" type="button" id="noAccessOut">Выйти из аккаунта</button>'
+      + '<p class="auth-sub">Попросите кладовщика включить вам разделы.</p>'
+      + (c.login ? '<p class="auth-msg">Вы вошли как <b>' + esc(c.login) + '</b></p>' : '')
+      + '<button class="auth-btn" type="button" id="noAccessReload">Проверить снова</button>'
+      + '<button class="auth-link" type="button" id="noAccessOut">Выйти из аккаунта</button>'
       + '</div></div>';
     document.body.appendChild(el);
     el.querySelector('#noAccessReload').onclick = function () { location.reload(); };

@@ -1,20 +1,34 @@
-/* Общий экран входа для всех сервисов (Учёт потребления, База знаний).
+/* Общий экран входа для всех разделов (Учёт, Заказ, Номера, База знаний) и экран «Доступ не включён».
    Использует переменные палитры модулей: --bg, --surface, --fg, --muted, --line-strong, --accent, --accent-fg. */
 .auth-gate { position: fixed; inset: 0; z-index: 10000; background: var(--bg, #F3F4F6); color: var(--fg, #161A22); overflow: auto; }
 .auth-wrap { min-height: 100vh; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 24px; font-family: var(--font, 'IBM Plex Sans', system-ui, sans-serif); }
 .auth-card { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; text-align: left; }
-.auth-mark { width: 48px; height: 48px; margin: 0 auto; border-radius: 12px; background: var(--accent, #2B4C9B); color: var(--accent-fg, #fff); display: flex; align-items: center; justify-content: center; }
+.auth-mark { width: 56px; height: 56px; margin: 0 auto; border-radius: 16px; background: var(--accent, #2B4C9B); color: var(--accent-fg, #fff); display: flex; align-items: center; justify-content: center; }
 .auth-card h1 { margin: 0; font-size: 22px; font-weight: 700; text-align: center; }
 .auth-sub { margin: 0; text-align: center; color: var(--muted, #5B6372); font-size: 13px; }
 .auth-msg { margin: 0; text-align: center; color: var(--muted, #5B6372); font-size: 14px; }
-.auth-field { display: flex; flex-direction: column; gap: 4px; }
-.auth-field > span { font-size: 12px; color: var(--muted, #5B6372); }
-.auth-input { width: 100%; box-sizing: border-box; min-height: 44px; border: 1px solid var(--line-strong, #C9CED8); border-radius: 8px; padding: 0 10px; font: inherit; font-size: 16px; background: var(--surface, #fff); color: var(--fg, #161A22); }
-.auth-input:focus-visible, .auth-btn:focus-visible { outline: 2px solid var(--accent, #2B4C9B); outline-offset: 2px; }
-.auth-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
-.auth-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
-.auth-check small { display: block; color: var(--muted, #5B6372); font-size: 12px; margin-top: 2px; }
-.auth-err { min-height: 18px; color: var(--bad, #D64535); font-size: 14px; }
-.auth-btn { min-height: 48px; border: 0; border-radius: 8px; background: var(--accent, #2B4C9B); color: var(--accent-fg, #fff); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
+/* логин и пароль — одна карточка из двух строк, подпись слева в строке */
+.auth-grp { margin-top: 8px; border: 1px solid var(--line, #DDE0E6); border-radius: 12px; background: var(--surface, #fff); overflow: hidden; }
+.auth-row { display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 6px 0 14px; }
+.auth-row + .auth-row { border-top: 1px solid var(--line, #DDE0E6); }
+.auth-row > span { flex: none; width: 64px; font-size: 15px; color: var(--muted, #5B6372); }
+.auth-input { flex: 1; min-width: 0; height: 48px; border: 0; padding: 0 8px 0 0; font: inherit; font-size: 16px; background: none; color: var(--fg, #161A22); outline: none; }
+.auth-row:focus-within { background: var(--surface-2, #F7F8FA); }
+.auth-eye { flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--muted, #5B6372); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.auth-eye.on { color: var(--accent, #2B4C9B); }
+.auth-btn:focus-visible, .auth-eye:focus-visible { outline: 2px solid var(--accent, #2B4C9B); outline-offset: 2px; }
+/* «Запомнить на этом телефоне» — переключатель */
+.auth-sw { display: flex; align-items: center; gap: 10px; padding: 0 4px; font-size: 14px; color: var(--muted, #5B6372); cursor: pointer; }
+.auth-sw span { flex: 1; }
+.auth-sw input { position: absolute; opacity: 0; pointer-events: none; }
+.auth-sw i { position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px; background: var(--line-strong, #C9CED8); transition: background .15s; }
+.auth-sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.auth-sw input:checked + i { background: var(--ok, #2E9E4F); }
+.auth-sw input:checked + i::after { transform: translateX(18px); }
+.auth-sw input:focus-visible + i { outline: 2px solid var(--accent, #2B4C9B); outline-offset: 2px; }
+.auth-mark-off { background: var(--line, #DDE0E6); color: var(--muted, #5B6372); }
+.auth-link { min-height: 40px; border: 0; background: none; color: var(--bad, #D64535); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.auth-err { min-height: 0; color: var(--bad, #D64535); font-size: 14px; }
+.auth-btn { min-height: 48px; border: 0; border-radius: 12px; background: var(--accent, #2B4C9B); color: var(--accent-fg, #fff); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
 .auth-btn:disabled { opacity: .5; cursor: not-allowed; }
-.auth-btn-ghost { background: transparent; color: var(--bad, #D64535); border: 1px solid var(--line-strong, #C9CED8); }
+

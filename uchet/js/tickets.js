@@ -1,7 +1,7 @@
 /* Учёт потребления — Левый столбец: список заявок на учёт, создание, комментарий, удаление.
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
 /* ==================== Левый столбец: заявки на учёт ==================== */
-let ticketQuery = "", ticketSearchOpen = false;
+let ticketQuery = "";
 function pluralRu(n, a, b, c) {
   const m = n % 10, h = n % 100;
   return n + " " + (m === 1 && h !== 11 ? a : (m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c));
@@ -42,19 +42,48 @@ function ticketCheckState(k, e) {
   const ch = localChecks[k] || {};
   return { done: items.filter((it) => ch[countKey("parts", it)]).length, total: items.length };
 }
-function checkDot(st) {
-  if (!st || MY_LOGIN !== "hleb") return "";   // пометка только для аккаунта hleb
-  const all = st.done === st.total;
-  return `<span class="t-check-dot ${all ? "ok" : "todo"}" title="${all ? "Все позиции отмечены" : "Отмечено " + st.done + " из " + st.total}"></span>`;
+// Кольцо «учтено» (только hleb): пустое — ничего не отмечено, заполняется по мере отметок; всё — зелёная ✓
+function checkRing(st) {
+  if (!st || MY_LOGIN !== "hleb") return "";
+  if (st.done === st.total) return `<span class="t-ok" title="Все позиции отмечены">✓</span>`;
+  const L = 81.7, f = (L * st.done / st.total).toFixed(1);
+  return `<span class="t-ring" title="Отмечено ${st.done} из ${st.total}"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" class="t-ring-bg"/>`
+    + (st.done ? `<circle cx="16" cy="16" r="13" class="t-ring-fg" stroke-dasharray="${f} ${L}" transform="rotate(-90 16 16)"/>` : "")
+    + `</svg>${st.done}/${st.total}</span>`;
 }
 function authorLabel(login) { const l = String(login || ""); return l.charAt(0).toUpperCase() + l.slice(1); }
+// Группа заявки по дате: «Сегодня», «Вчера», «Ранее»
+function ticketGroup(k) {
+  const d = k.slice(0, 10), t = todayStr();
+  if (d === t) return "Сегодня";
+  const y = new Date(t + "T12:00:00"); y.setDate(y.getDate() - 1);
+  return d === y.toISOString().slice(0, 10) ? "Вчера" : (d > t ? "Позже" : "Ранее");
+}
+// Под номером: время создания (если известно и заявка сегодняшняя/вчерашняя), иначе дата «ДД.ММ»
+function ticketWhen(k, e) {
+  const g = ticketGroup(k);
+  if (e.created && (g === "Сегодня" || g === "Вчера")) { const d = new Date(e.created), p = (n) => String(n).padStart(2, "0"); return p(d.getHours()) + ":" + p(d.getMinutes()); }
+  return k.slice(8, 10) + "." + k.slice(5, 7);
+}
+function ticketMenuHtml(k) {
+  return `<span class="t-menu-wrap"><span class="t-menu-btn" role="button" tabindex="0" title="Действия" aria-label="Действия">⋯</span>`
+    + `<span class="t-menu"><span class="t-act" role="button" data-act="note" data-key="${escapeHtml(k)}">✎ Комментарий</span>`
+    + `<span class="t-act" role="button" data-act="copy" data-key="${escapeHtml(k)}">⧉ Копировать</span>`
+    + `<span class="t-act" role="button" data-act="cut" data-key="${escapeHtml(k)}">✂ Вырезать</span>`
+    + (ticketClip && ticketClip.from !== k   // в ту же заявку не вставляем — удвоило бы количество
+        ? `<span class="t-act" role="button" data-act="paste" data-key="${escapeHtml(k)}">📋 Вставить (${ticketClip.lines.length})</span>` : "")
+    + `<span class="t-act danger" role="button" data-act="del" data-key="${escapeHtml(k)}">🗑 Удалить</span></span></span>`;
+}
+/* Список заявок (20.12): группы «Сегодня / Вчера / Ранее», строки в одной карточке:
+   слева «№N» и время (или дата), в середине число позиций, чужой автор ярлыком и комментарий, справа кольцо «учтено».
+   Действия (hleb): ПК — «⋯» при наведении или правый клик; телефон — долгое нажатие (окно снизу). */
 function renderTicketList() {
   const box = document.getElementById("ticketCards");
   if (!box) return;
   const nums = ticketNumberMap();
   const q = ticketQuery.trim().toLowerCase();
   const keys = ticketKeys().slice().reverse();   // новые сверху
-  const out = [];
+  const groups = [];
   keys.forEach((k) => {
     const e = dataByDate[k];
     let found = [];
@@ -66,24 +95,19 @@ function renderTicketList() {
         + `<span class="t-hit-meta">${f.it.code ? escapeHtml(f.it.code) + " · " : ""}${qty} шт</span></div>`;
     }).join("");
     const more = found.length > 6 ? `<div class="t-hit-more">и ещё ${found.length - 6}</div>` : "";
-    out.push(`<button class="t-card${k === currentDate ? " sel" : ""}" data-key="${escapeHtml(k)}">`
-      + `<div class="t-row"><span class="t-num"><span class="mono">№ ${nums[k]}</span>${checkDot(ticketCheckState(k, e))}</span><span class="t-date">${ticketDateLong(k)}</span></div>`
-      // автор — в строке с числом позиций; внизу «⋮» и комментарий во всю ширину
-      + `<div class="t-row t-sub"><span>${pluralRu(cnt, "позиция", "позиции", "позиций")}</span>${e.by ? `<span class="t-author">${escapeHtml(authorLabel(e.by))}</span>` : ""}</div>`
-      + ((canDeleteTickets() || e.note) ? `<div class="t-foot">`
-          + (canDeleteTickets() ? `<span class="t-menu-wrap"><span class="t-menu-btn" role="button" tabindex="0" title="Действия">⋮</span>`
-              + `<span class="t-menu"><span class="t-act" role="button" data-act="note" data-key="${escapeHtml(k)}">✎ Комментарий</span>`
-              + `<span class="t-act" role="button" data-act="copy" data-key="${escapeHtml(k)}">⧉ Копировать</span>`
-              + `<span class="t-act" role="button" data-act="cut" data-key="${escapeHtml(k)}">✂ Вырезать</span>`
-              + (ticketClip && ticketClip.from !== k   // в ту же заявку не вставляем — удвоило бы количество
-                  ? `<span class="t-act" role="button" data-act="paste" data-key="${escapeHtml(k)}">📋 Вставить (${ticketClip.lines.length})</span>` : "")
-              + `<span class="t-act danger" role="button" data-act="del" data-key="${escapeHtml(k)}">🗑 Удалить</span></span></span>` : "")
-          + (e.note ? `<span class="t-note" title="${escapeHtml(e.note)}">${escapeHtml(e.note)}</span>` : "")
-          + `</div>` : "")
+    const g = ticketGroup(k);
+    if (!groups.length || groups[groups.length - 1].name !== g) groups.push({ name: g, rows: [] });
+    groups[groups.length - 1].rows.push(`<button class="t-card t-line${k === currentDate ? " sel" : ""}" data-key="${escapeHtml(k)}">`
+      + `<span class="t-line-main"><span class="t-id"><b class="mono">№${nums[k]}</b><small>${ticketWhen(k, e)}</small></span>`
+      + `<span class="t-mid"><span class="t-cnt">${pluralRu(cnt, "позиция", "позиции", "позиций")}`
+      + `${e.by && e.by !== MY_LOGIN ? `<span class="t-who">${escapeHtml(authorLabel(e.by))}</span>` : ""}</span>`
+      + `${e.note ? `<span class="t-note" title="${escapeHtml(e.note)}">${escapeHtml(e.note)}</span>` : ""}</span>`
+      + (canDeleteTickets() ? ticketMenuHtml(k) : "")
+      + checkRing(ticketCheckState(k, e)) + `</span>`
       + `${shown}${more}`
       + `</button>`);
   });
-  box.innerHTML = out.length ? out.join("")
+  box.innerHTML = groups.length ? groups.map((g) => `<div class="t-group">${g.name}</div><div class="t-glist">${g.rows.join("")}</div>`).join("")
     : `<div class="t-empty">${q ? "Ничего не найдено" : "Заявок на учёт нет. Создайте кнопкой «+»."}</div>`;
 }
 function afterTicketChange() {
@@ -248,31 +272,63 @@ document.getElementById("ticketCards").addEventListener("click", (e) => {
     return;
   }
   const act = e.target.closest(".t-act");
-  if (act) {
-    e.stopPropagation();
-    closeTicketMenus();
-    if (!canDeleteTickets()) return;
-    const key = act.dataset.key;
-    const e2 = dataByDate[key];
-    if (!e2) return;
-    if (act.dataset.act === "note") { openTicketNote(key); return; }
-    if (act.dataset.act === "copy" || act.dataset.act === "cut") { ticketClipTake(key, act.dataset.act); return; }
-    if (act.dataset.act === "paste") { ticketClipPaste(key); return; }
-    openConfirmDelete("ticket",
-      `Удалить заявку на учёт № ${ticketNumberMap()[key]} за ${formatFull(key)} (${pluralRu(entryItemCount(e2), "позиция", "позиции", "позиций")})? Удаление уйдёт на сервер и на все устройства.`, key);
-    return;
-  }
+  if (act) { e.stopPropagation(); closeTicketMenus(); ticketAct(act.dataset.act, act.dataset.key); return; }
   if (e.target.closest(".t-menu")) return;
+  if (ticketHoldFired) { ticketHoldFired = false; return; }   // долгое нажатие уже открыло окно действий
   const c = e.target.closest(".t-card");
   if (c) selectTicket(c.dataset.key === currentDate ? null : c.dataset.key);   // повторный тап снимает выбор
 });
-document.getElementById("ticketSearchBtn").addEventListener("click", () => {
-  ticketSearchOpen = !ticketSearchOpen;
-  const box = document.getElementById("ticketSearchBox");
-  box.hidden = !ticketSearchOpen;
-  document.getElementById("ticketSearchBtn").classList.toggle("on", ticketSearchOpen);
-  if (ticketSearchOpen) document.getElementById("ticketSearchInput").focus();
-  else { ticketQuery = ""; document.getElementById("ticketSearchInput").value = ""; renderTicketList(); }
+// Действие с заявкой (только hleb): комментарий, копировать / вырезать неотмеченные, вставить, удалить
+function ticketAct(act, key) {
+  if (!canDeleteTickets()) return;
+  const e2 = dataByDate[key];
+  if (!e2) return;
+  if (act === "note") { openTicketNote(key); return; }
+  if (act === "copy" || act === "cut") { ticketClipTake(key, act); return; }
+  if (act === "paste") { ticketClipPaste(key); return; }
+  if (act === "del") openConfirmDelete("ticket",
+    `Удалить заявку на учёт № ${ticketNumberMap()[key]} за ${formatFull(key)} (${pluralRu(entryItemCount(e2), "позиция", "позиции", "позиций")})? Удаление уйдёт на сервер и на все устройства.`, key);
+}
+// ПК: правый клик по заявке — то же меню, что «⋯»
+document.getElementById("ticketCards").addEventListener("contextmenu", (e) => {
+  const c = e.target.closest(".t-card"); if (!c || !canDeleteTickets() || e.pointerType === "touch") return;
+  const w = c.querySelector(".t-menu-wrap"); if (!w) return;
+  e.preventDefault(); closeTicketMenus(); w.classList.add("open");
+});
+// Телефон: долгое нажатие (~0,45 с) на заявку — окно действий снизу; сдвиг пальца (прокрутка) — отмена
+let ticketHoldFired = false, ticketActKey = null;
+(function () {
+  const box = document.getElementById("ticketCards");
+  let t = 0, card = null, x0 = 0, y0 = 0;
+  const stop = () => { clearTimeout(t); t = 0; if (card) card.classList.remove("holding"); card = null; };
+  box.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch" || !canDeleteTickets()) return;
+    const c = e.target.closest(".t-card"); if (!c) return;
+    stop(); card = c; x0 = e.clientX; y0 = e.clientY; c.classList.add("holding");
+    t = setTimeout(() => { const c2 = card; stop(); if (!c2) return; ticketHoldFired = true; try { if (navigator.vibrate) navigator.vibrate(15); } catch (er) {} openTicketActs(c2.dataset.key); }, 450);
+  });
+  box.addEventListener("pointermove", (e) => { if (card && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => box.addEventListener(ev, stop));
+  box.addEventListener("contextmenu", (e) => { if (e.target.closest(".t-card") && (card || ticketHoldFired)) e.preventDefault(); });
+  window.addEventListener("scroll", stop, { passive: true });
+})();
+function openTicketActs(key) {
+  const e = dataByDate[key]; if (!e) return;
+  ticketActKey = key;
+  const st = ticketCheckState(key, e);
+  document.getElementById("tActTitle").textContent = "Заявка №" + ticketNumberMap()[key] + " · " + key.slice(8, 10) + "." + key.slice(5, 7);
+  document.getElementById("tActSub").textContent = pluralRu(entryItemCount(e), "позиция", "позиции", "позиций") + (st ? " · учтено " + st.done : "");
+  const paste = document.getElementById("tActPaste");
+  paste.hidden = !(ticketClip && ticketClip.from !== key);
+  if (!paste.hidden) paste.textContent = "📋 Вставить (" + ticketClip.lines.length + ")";
+  openModal("ticketActSheet");
+}
+document.getElementById("ticketActSheet").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (e.target.id !== "ticketActSheet" && !b) return;
+  closeModal("ticketActSheet");
+  setTimeout(() => { ticketHoldFired = false; }, 0);
+  if (b && b.dataset.act !== "cancel" && ticketActKey) ticketAct(b.dataset.act, ticketActKey);
 });
 document.getElementById("ticketSearchInput").addEventListener("input", (e) => {
   ticketQuery = e.target.value;

@@ -16,12 +16,15 @@ const tests = Object.assign({}, ...["uchet", "sklad", "karta", "zakazy", "nomera
   let failed = 0;
   // тесты независимы (у каждого свой поддельный сервер и свой контекст браузера) — гоняем по нескольку сразу
   const queue = Object.entries(tests).filter(([name]) => !only || name.includes(only));
-  const jobs = Math.max(1, +process.env.JOBS || 3);
+  const jobs = Math.max(1, +process.env.JOBS || 3), total = queue.length;
+  let done = 0;
+  // прогресс в процентах перед каждой строкой: [ 42%] ✓ название
+  const pct = () => "[" + String(Math.round(++done / total * 100)).padStart(3) + "%] ";
   await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => {
     for (let q; (q = queue.shift());) {
       const [name, fn] = q, t0 = Date.now();
-      try { await fn(); console.log("✓ " + name + (process.env.TIME ? `  (${((Date.now() - t0) / 1000).toFixed(1)} с)` : "")); }
-      catch (e) { failed++; console.log("✗ " + name + "\n    " + String(e.message).split("\n")[0] + (process.env.DBG ? "\n" + e.stack : "")); }
+      try { await fn(); console.log(pct() + "✓ " + name + (process.env.TIME ? `  (${((Date.now() - t0) / 1000).toFixed(1)} с)` : "")); }
+      catch (e) { failed++; console.log(pct() + "✗ " + name + "\n    " + String(e.message).split("\n")[0] + (process.env.DBG ? "\n" + e.stack : "")); }
     }
   }));
   await browser.close(); srv.close();

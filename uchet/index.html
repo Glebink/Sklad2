@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612192238">
-<link rel="stylesheet" href="../auth.css?v=2612192238">
+<link rel="stylesheet" href="style.css?v=2612192254">
+<link rel="stylesheet" href="../auth.css?v=2612192254">
 </head>
 <body class="app-uchet">
 
@@ -108,20 +108,17 @@
 
 <!-- Левый столбец: заявки на учёт (на телефоне — отдельный экран, как в заявках) -->
 <section class="u-list" id="ticketList">
-  <div class="t-tools">
-    <button class="tool-btn" id="ticketSearchBtn" aria-label="Поиск по деталям в заявках" title="Поиск по деталям в заявках">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    </button>
+  <!-- поиск сразу полем; «История сохранений»; «+» — новая заявка -->
+  <div class="t-tools t-tools-line">
+    <label class="t-search-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="ticketSearchInput" placeholder="Поиск по заявкам" title="Название или код детали, №, дата" autocomplete="off"></label>
     <button class="tool-btn history-btn" id="syncHistoryBtn" aria-label="История сохранений" title="История сохранений">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
     </button>
-    <button class="tool-btn" id="ticketNewBtn" aria-label="Новая заявка на учёт" title="Новая заявка на учёт">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <button class="tool-btn t-new" id="ticketNewBtn" aria-label="Новая заявка на учёт" title="Новая заявка на учёт">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>
   </div>
-  <label class="t-search" id="ticketSearchBox" hidden>
-    <input type="search" id="ticketSearchInput" placeholder="Название или код детали, №, дата" autocomplete="off">
-  </label>
   <div class="t-cards" id="ticketCards"></div>
 </section>
 <!-- Левый столбец в разделе «Инвентаризация» (только hleb): список инвентаризаций -->
@@ -463,6 +460,22 @@
 </div>
 
 <!-- Модалка: списать / добавить количество по позиции (вкладка «Учёт») -->
+<!-- Телефон: действия с заявкой (долгое нажатие на заявку в списке, только hleb) — снизу -->
+<div class="modal-overlay sheet" id="ticketActSheet">
+  <div class="modal-box wide t-act-box">
+    <div class="caq-name" id="tActTitle"></div>
+    <div class="caq-sub" id="tActSub"></div>
+    <div class="t-act-list">
+      <button type="button" data-act="note">✎ Комментарий</button>
+      <button type="button" data-act="copy">⧉ Копировать неотмеченные</button>
+      <button type="button" data-act="cut">✂ Вырезать неотмеченные</button>
+      <button type="button" data-act="paste" id="tActPaste" hidden></button>
+      <button type="button" data-act="del" class="danger">🗑 Удалить заявку</button>
+    </div>
+    <button type="button" class="t-act-cancel" data-act="cancel">Отмена</button>
+  </div>
+</div>
+
 <!-- Телефон: окно количества позиции (нажатие на число справа в строке) — снизу -->
 <div class="modal-overlay sheet" id="caQtySheet">
   <div class="modal-box wide caq-box">
@@ -865,23 +878,23 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612192238"></script>
+<script src="../auth.js?v=2612192254"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612192238"></script>
-<script src="js/search.js?v=2612192238"></script>
-<script src="js/consumption.js?v=2612192238"></script>
-<script src="js/tickets.js?v=2612192238"></script>
-<script src="js/warehouse.js?v=2612192238"></script>
-<script src="js/tabs.js?v=2612192238"></script>
-<script src="js/stock-import.js?v=2612192238"></script>
-<script src="js/onec.js?v=2612192238"></script>
-<script src="js/ui.js?v=2612192238"></script>
-<script src="js/sync.js?v=2612192238"></script>
-<script src="js/inventory.js?v=2612192238"></script>
-<script src="js/orders.js?v=2612192238"></script>
-<script src="js/map.js?v=2612192238"></script>
-<script src="js/accounts.js?v=2612192238"></script>
-<script src="js/start.js?v=2612192238"></script>
+<script src="js/core.js?v=2612192254"></script>
+<script src="js/search.js?v=2612192254"></script>
+<script src="js/consumption.js?v=2612192254"></script>
+<script src="js/tickets.js?v=2612192254"></script>
+<script src="js/warehouse.js?v=2612192254"></script>
+<script src="js/tabs.js?v=2612192254"></script>
+<script src="js/stock-import.js?v=2612192254"></script>
+<script src="js/onec.js?v=2612192254"></script>
+<script src="js/ui.js?v=2612192254"></script>
+<script src="js/sync.js?v=2612192254"></script>
+<script src="js/inventory.js?v=2612192254"></script>
+<script src="js/orders.js?v=2612192254"></script>
+<script src="js/map.js?v=2612192254"></script>
+<script src="js/accounts.js?v=2612192254"></script>
+<script src="js/start.js?v=2612192254"></script>
 
 </body>
 </html>
