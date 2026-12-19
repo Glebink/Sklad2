@@ -1115,8 +1115,9 @@ body.no-ticket .sticky-top { display: none; }
 @media (max-width: 899px) {
   .topbar { gap: 6px; }
   .topbar-left, .topbar .app-header { gap: 6px; }
-  .brand-caret { display: none; }
-  .brand-btn { padding: 4px; }
+  /* на телефоне стрелка — маленькая, без кружка: показывает, что в значке прячется меню разделов */
+  .brand-btn { padding: 4px 3px 4px 4px; gap: 1px; }
+  .brand-caret { width: 16px; height: 16px; padding: 0; background: none; color: var(--fg); }
   .topbar .date-picker { padding: 0 8px; height: 44px; }
   body.has-ticket .topbar #appVersionBadge { display: none; }
   body.has-ticket .topbar .mod-menu-wrap { display: none; }
@@ -2034,7 +2035,8 @@ html body { overflow-x: clip; }
 }
 /* у hleb на телефоне ещё «Карта»: всё чуть уже, чтобы шапка поместилась */
 @media (max-width: 430px) {
-  .topbar:has(#tabMapBtn:not([hidden])) .brand-btn { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
+  .topbar:has(#tabMapBtn:not([hidden])) .brand-btn { padding: 0; gap: 0; justify-content: center; }
+  .topbar:has(#tabMapBtn:not([hidden])) .brand-caret { width: 14px; height: 14px; }
   .tabs-strip:has(#tabMapBtn:not([hidden])) { --tab-half: 44px; gap: 3px; }
   .tabs-strip:has(#tabMapBtn:not([hidden])) .tab-btn { font-size: 12.5px; }
   .tabs-strip:has(#tabMapBtn:not([hidden])) #tabInvBtn, #tabMapBtn { width: 36px; }

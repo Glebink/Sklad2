@@ -240,6 +240,22 @@ module.exports = {
     }
   },
 
+  async "значок меню разделов: на телефоне рядом со значком видна стрелка (у всех, у кого в меню несколько разделов)"() {
+    const s = seededServer();
+    const arrow = (p) => p.evaluate(() => { const c = document.querySelector("#modMenuBtn .brand-caret"); if (!c) return null; const r = c.getBoundingClientRect(); return { shown: getComputedStyle(c).display !== "none" && r.width > 8, over: document.documentElement.scrollWidth - innerWidth }; });
+    for (const [login, role, url] of [["hleb", "requester", "/uchet/"], ["boss", "boss", "/uchet/"], ["sklad", "shift", "/uchet/"], ["brig", "foreman", "/uchet/"], ["hleb", "requester", "/baza/"], ["brig", "foreman", "/nomera/"], ["hleb", "requester", "/nomera/"]]) {
+      const d = await device(s, { login, role, width: 360, height: 700, touch: true }), p = await d.open(url); await quiet(p, 300);
+      const a = await arrow(p);
+      assert(a && a.shown, `${role} ${url}: стрелки у значка меню нет`);
+      assert(a.over <= 0, `${role} ${url}: со стрелкой страница шире экрана на ${a.over}`);
+      await d.close();
+    }
+    const m = await device(s, { login: "nikita", role: "mover", width: 360, height: 700, touch: true }), n = await m.open("/nomera/"); await quiet(n, 300);
+    const am = await arrow(n);
+    assert(am && !am.shown, "мувер: у него один раздел — стрелки быть не должно");
+    await m.close();
+  },
+
   async "учёт: двойной код в таблице — каждый копируется отдельно"() {
     const s = seededServer();
     s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333").code = "531XX40-01-0 / 531SQ40-01-0";

@@ -13,14 +13,14 @@
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612191041">
-<link rel="stylesheet" href="style.css?v=2612191041">
-<link rel="stylesheet" href="../auth.css?v=2612191041">
+<link rel="stylesheet" href="../uchet/style.css?v=2612191719">
+<link rel="stylesheet" href="style.css?v=2612191719">
+<link rel="stylesheet" href="../auth.css?v=2612191719">
 </head>
 <body class="has-list no-ticket">
 
 <!-- Заявки ремонтника на детали: слева свои заявки, справа выбранная (на телефоне — два экрана) -->
-<header class="topbar" id="topbar">
+<header class="topbar">
   <div class="topbar-left">
   <span class="brand-btn zk-brand" aria-hidden="true">
     <span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
@@ -150,6 +150,7 @@
     <dl class="zk-me">
       <dt>Логин</dt><dd class="mono" id="zkMeLogin"></dd>
       <dt>Имя</dt><dd id="zkMeName"></dd>
+      <dt>Должность</dt><dd id="zkMeTitle"></dd>
     </dl>
     <p class="zk-note" id="zkMeHint">Имя видит кладовщик в ваших заказах. Сменить имя — через кладовщика.</p>
     <p class="sync-status-line" id="zkAccountLine"></p>
@@ -202,9 +203,9 @@
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612191041"></script>
-<script src="../uchet/js/search.js?v=2612191041"></script>
-<script src="app.js?v=2612191041"></script>
+<script src="../auth.js?v=2612191719"></script>
+<script src="../uchet/js/search.js?v=2612191719"></script>
+<script src="app.js?v=2612191719"></script>
 
 </body>
 </html>

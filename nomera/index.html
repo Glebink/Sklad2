@@ -13,17 +13,17 @@
 <meta name="apple-mobile-web-app-title" content="Номера">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612191041">
-<link rel="stylesheet" href="style.css?v=2612191041">
-<link rel="stylesheet" href="../auth.css?v=2612191041">
+<link rel="stylesheet" href="../uchet/style.css?v=2612191719">
+<link rel="stylesheet" href="style.css?v=2612191719">
+<link rel="stylesheet" href="../auth.css?v=2612191719">
 </head>
 <body class="nm-body">
 
 <!-- Номера на самокаты: мувер сканирует QR, отмечает нужные номера — самокат попадает в общий список дня -->
-<header class="topbar" id="topbar">
+<header class="topbar">
   <div class="topbar-left">
   <!-- hleb: меню разделов (Учёт / База знаний / Номера); мувер: только значок -->
-  <div class="menu-wrap mod-menu-wrap" id="nmMenuWrap">
+  <div class="menu-wrap mod-menu-wrap">
     <button class="brand-btn" id="modMenuBtn" aria-haspopup="true" aria-label="Разделы" title="Разделы">
       <span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></span>
       <svg class="brand-caret" id="nmCaret" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
@@ -55,7 +55,7 @@
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
     <span>Сканировать QR</span>
   </button>
-  <div class="add-panel one-row nm-manual" id="nmManual">
+  <div class="add-panel one-row nm-manual">
     <div class="add-name-wrap">
       <input type="text" id="nmManualInput" placeholder="Номер вручную" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20">
       <button type="button" class="add-clear" id="nmManualClear" title="Очистить">✕</button>
@@ -148,8 +148,8 @@
 
 <script src="../lib/supabase-2.45.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="../auth.js?v=2612191041"></script>
-<script src="app.js?v=2612191041"></script>
+<script src="../auth.js?v=2612191719"></script>
+<script src="app.js?v=2612191719"></script>
 
 </body>
 </html>

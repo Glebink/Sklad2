@@ -24,14 +24,13 @@ Supabase из России без VPN не открывается, поэтом�
 - Запасной вариант, если посредник перестанет работать, — свой Supabase на этом же сервере (4 ГБ хватает).
 
 ## Ссылки
-- Репозиторий: https://github.com/Glebink/Sklad2 (ветка `main`)
-- Приложение (GitHub Pages): https://glebink.github.io/Sklad2/ — учёт `/uchet/`, база знаний `/baza/`
+- Репозиторий: https://github.com/Glebink/Sklad2 (ветка `main`, приватный)
+- Сайт: https://z53716.adman.cloud/ — учёт `/uchet/`, заявки ремонтников `/zakaz/`, база знаний `/baza/`, номера `/nomera/`
 - Supabase: https://supabase.com/dashboard/project/okgzagezzeeglkyrwbzv
   - SQL Editor: https://supabase.com/dashboard/project/okgzagezzeeglkyrwbzv/sql/new
   - Table Editor: https://supabase.com/dashboard/project/okgzagezzeeglkyrwbzv/editor
   - Пользователи: https://supabase.com/dashboard/project/okgzagezzeeglkyrwbzv/auth/users
-- Приложение ремонтника: https://glebink.github.io/Sklad2/zakaz/
-  - API: https://okgzagezzeeglkyrwbzv.supabase.co
+  - API: https://okgzagezzeeglkyrwbzv.supabase.co (с телефонов в России — через `/sb/` на сервере)
 
 Ключи и пароли в этот файл и в репозиторий не кладём.
 
@@ -261,7 +260,6 @@ server/             setup.sh — настройка своего сервера 
 
 ## Планы и открытые вопросы
 - Удалить бакет `photos` (пустой) в Supabase → Storage — делает пользователь.
-- В профиле ремонтника (`/zakaz/`, кнопка профиля) показывать его должность (Ремонтник / Электронщик / Мувер) строкой под именем, только для просмотра — по запросу.
 - Сменить слабые пароли основных аккаунтов и пароль root сервера — делает пользователь.
 - Ежедневная резервная копия базы на своём сервере — по запросу (у бесплатного Supabase своих копий, скорее всего, нет).
 - Если посредник к Supabase перестанет работать — свой Supabase на сервере ADMAN (4 ГБ хватает).

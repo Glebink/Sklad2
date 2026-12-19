@@ -304,6 +304,17 @@ module.exports = {
     eq(s.db.parts_orders.length, 2, "«Отмена» ничего не добавляет");
     eq(r.errors, [], "ошибки страницы"); await r.close();
   },
+  async "ремонтник: в профиле видна должность (не задана — «Ремонтник»)"() {
+    const s = seededServer();
+    s.db.profiles.push({ login: "vadim", name: "Вадим", role: "repair", title: "Электронщик" });
+    for (const [login, want] of [["ivan", "Ремонтник"], ["vadim", "Электронщик"]]) {
+      const d = await device(s, { login, role: "repair" }), p = await d.open("/zakaz/"); await quiet(p, 300);
+      await p.click("#profileBtn"); await quiet(p, 150);
+      eq(await p.textContent("#zkMeTitle"), want, "должность в профиле: " + login);
+      eq(d.errors, [], "ошибки страницы"); await d.close();
+    }
+  },
+
   async "бригадир: учёт, «Заказы» и «Номера», доступ как у hleb к заказам"() {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });

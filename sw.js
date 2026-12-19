@@ -4,10 +4,11 @@ const CACHE_NAME = "sklad2-cache-v2.0";
 const SHELL = [
   "./", "index.html", "manifest.json", "auth.js", "auth.css", "icon-192.png", "icon-512.png",
   "uchet/", "uchet/index.html", "uchet/style.css",
-  "uchet/js/core.js", "uchet/js/search.js", "uchet/js/consumption.js", "uchet/js/tickets.js", "uchet/js/warehouse.js", "uchet/js/tabs.js", "uchet/js/stock-import.js", "uchet/js/onec.js", "uchet/js/ui.js", "uchet/js/sync.js", "uchet/js/inventory.js", "uchet/js/orders.js", "uchet/js/map.js", "uchet/js/accounts.js", "uchet/js/start.js",
+  "uchet/js/core.js", "uchet/js/search.js", "uchet/js/consumption.js", "uchet/js/tickets.js", "uchet/js/warehouse.js", "uchet/js/tabs.js", "uchet/js/stock-import.js", "uchet/js/onec.js", "uchet/js/ui.js", "uchet/js/sync.js", "uchet/js/inventory.js", "uchet/js/orders.js", "uchet/js/map.js", "uchet/js/map3d.js", "uchet/js/accounts.js", "uchet/js/start.js",
   "zakaz/", "zakaz/index.html", "zakaz/style.css", "zakaz/app.js",
   "nomera/", "nomera/index.html", "nomera/style.css", "nomera/app.js", "lib/jsQR-1.4.0.js",
   "baza/", "baza/index.html", "baza/style.css", "baza/common.js", "baza/app.js", "baza/view.html", "baza/view.css", "baza/view.js",   // библиотеки просмотра (lib/kb) кэшируются при первом открытии файла
+  "lib/three/three.module.min.js", "lib/three/OrbitControls.js",   // 3D-карта (hleb) работает без связи
   "lib/supabase-2.45.4.js",  // библиотека и шрифты лежат в репозитории: CDN из РФ бывает недоступен
   "lib/fonts/fonts.css",
   "lib/fonts/ibm-plex-mono-cyrillic-500-normal.woff2",

@@ -636,7 +636,7 @@ function startRealtime() {   // статус от hleb приходит сраз
 
 /* ---------- аккаунт: логин, имя (задаёт hleb в profiles.name), фото (user_avatars) ---------- */
 const ME_KEY = "sklad2_zakaz_me_v1";   // имя и фото — на устройстве, чтобы показывались сразу
-let me = loadLocal(ME_KEY + "_" + LOGIN, { name: "", avatar: "" });
+let me = loadLocal(ME_KEY + "_" + LOGIN, { name: "", avatar: "", title: "" });
 function renderMe() {
   const a = me.avatar || "";
   $("profileAvatar").hidden = !a; $("profileIcon").style.display = a ? "none" : "";
@@ -646,15 +646,16 @@ function renderMe() {
   $("zkAvatarDel").hidden = !a;
   $("zkMeLogin").textContent = LOGIN || "—";
   $("zkMeName").textContent = me.name || "—";
+  $("zkMeTitle").textContent = me.title || "Ремонтник";   // должность задаёт hleb в «Аккаунтах»; не задана — Ремонтник
 }
 async function loadMe() {
   const [p, a] = await Promise.all([
-    Auth.withTimeout(sb().from("profiles").select("name, photos").eq("login", LOGIN).maybeSingle(), 15000),
+    Auth.withTimeout(sb().from("profiles").select("name, photos, title").eq("login", LOGIN).maybeSingle(), 15000),
     Auth.withTimeout(sb().from("user_avatars").select("data").eq("login", LOGIN).maybeSingle(), 15000)
   ]);
   if (p.error || a.error) return;
   const photosWas = me.photos !== false;
-  me = { name: (p.data && p.data.name) || "", avatar: (a.data && a.data.data) || "", photos: !(p.data && p.data.photos === false) };
+  me = { name: (p.data && p.data.name) || "", title: (p.data && p.data.title) || "", avatar: (a.data && a.data.data) || "", photos: !(p.data && p.data.photos === false) };
   saveLocal(ME_KEY + "_" + LOGIN, me);
   renderMe();
   if (photosWas !== me.photos) render();   // hleb разрешил / запретил фото — кнопка камеры появляется / пропадает
