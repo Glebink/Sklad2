@@ -185,10 +185,28 @@ async function device(server, { login = "hleb", role = "requester", width = 1280
     pg.on("pageerror", (e) => errors.push(e.message));
     pg.on("dialog", (d) => d.accept());
   });
-  const open = async (url) => { const p = await ctx.newPage(); await p.goto(base + url); await p.waitForTimeout(350); return p; };
+  const open = async (url) => { const p = await ctx.newPage(); await p.goto(base + url); await quiet(p, 350); return p; };
   return { ctx, open, errors, close: () => ctx.close() };
 }
 const sync = (p) => p.evaluate(() => syncNow("safe"));
+// Вместо «подожди N мс»: ждём, пока страница перестанет меняться (60 мс без изменений и два кадра).
+// Запасной вариант: если страница не успокаивается 3 с — идём дальше, и проверка покажет настоящую ошибку.
+// Страница перезагрузилась во время ожидания — обычная пауза на N мс.
+// Ещё ждём конец «защиты» вкладок: приложение игнорирует второе нажатие на вкладку раньше чем через 400 мс (lastTabSwitch).
+async function quiet(page, ms = 100) {
+  try {
+    await page.waitForFunction(() => typeof lastTabSwitch === "undefined" || Date.now() - lastTabSwitch >= 400, null, { timeout: 3000 });
+    await page.evaluate(([calm, cap]) => new Promise((resolve) => {
+      let t, capT, done = false;
+      const fin = () => { if (done) return; done = true; mo.disconnect(); clearTimeout(t); clearTimeout(capT); resolve(); };
+      const arm = () => { clearTimeout(t); t = setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(fin)), calm); };
+      const mo = new MutationObserver(arm);
+      mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+      capT = setTimeout(fin, cap);
+      arm();
+    }), [Math.min(ms, 60), 3000]);
+  } catch (e) { await page.waitForTimeout(ms); }
+}
 // дождаться отрисовки (два кадра) — вместо фиксированных пауз
 const tick = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 // карта: поставить ящик/коробку — кнопка видна сразу (панель ящика) или под «+ Ящик» / «+ Коробка» у стеллажа
@@ -215,7 +233,7 @@ async function addItem(p, name, qty) {
   await p.click("#addSuggestBox .suggest-item");
   await p.fill("#newItemQty", String(qty));
   await p.click("#addItemBtn");
-  await p.waitForTimeout(150);
+  await quiet(p, 150);
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 // сравнение по значению; порядок ключей объекта не важен, порядок массива — важен
@@ -260,16 +278,16 @@ const tests = {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/");
     await sync(p);
     eq(await p.evaluate(() => warehouse.parts.length), 4, "склад пришёл с сервера");
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
     const key = await p.evaluate(() => currentDate);
     eq(key, TODAY(), "заявка на сегодня по Москве");
     await addItem(p, "Болт М6", 3);
     await addItem(p, "Болт М6", 2);
     await addItem(p, "Мотор-колесо", 1);
     eq(await p.evaluate((k) => dataByDate[k].counts, key), { "code::111": 5, "code::333": 1 }, "повторный ввод прибавляет количество");
-    await p.click("#undoBtn"); await p.waitForTimeout(100);
+    await p.click("#undoBtn"); await quiet(p, 100);
     eq(await names(p, key), ["Болт М6"], "отмена убирает последнюю позицию");
-    await p.click("#redoBtn"); await p.waitForTimeout(100);
+    await p.click("#redoBtn"); await quiet(p, 100);
     await sync(p);
     eq(s.kv("potreblenie_data_by_date_v3")[key].sections.parts.length, 2, "заявка ушла на сервер");
     eq(await p.$$eval("#ticketCards .t-card", (a) => a.length), 1, "карточка в списке");
@@ -278,17 +296,17 @@ const tests = {
 
   async "заявки: копировать / вырезать / вставить неотмеченные позиции"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
     const a = await p.evaluate(() => currentDate);
     await addItem(p, "Болт М6", 3); await addItem(p, "Мотор-колесо", 2); await addItem(p, "Куртка рабочая", 1);
-    await p.click('#body-parts tr[data-key="code::111"] .chk-toggle'); await p.waitForTimeout(100);   // болт уже учтён
+    await p.click('#body-parts tr[data-key="code::111"] .chk-toggle'); await quiet(p, 100);   // болт уже учтён
     await p.evaluate(() => selectTicket(null));
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
     const b = await p.evaluate(() => currentDate);
     await addItem(p, "Мотор-колесо", 1);
     const menu = async (key, act) => {
       await p.click(`#ticketCards .t-card[data-key="${key}"] .t-menu-btn`);
-      await p.click(`#ticketCards .t-card[data-key="${key}"] .t-act[data-act="${act}"]`); await p.waitForTimeout(150);
+      await p.click(`#ticketCards .t-card[data-key="${key}"] .t-act[data-act="${act}"]`); await quiet(p, 150);
     };
     await menu(a, "copy");
     assert((await p.textContent("#ticketToast")).includes("2 позиции"), "скопированы 2 неотмеченные");
@@ -304,25 +322,25 @@ const tests = {
     // скопированный код подсвечен до нажатия вне его ячейки или до другого кода
     await p.evaluate(() => selectTicket(currentDate));
     const mark = () => p.$$eval("#body-parts .code-text.code-copied", (a) => a.map((x) => x.dataset.code));
-    await p.click('#body-parts .code-text[data-code="333"]'); await p.waitForTimeout(100);
+    await p.click('#body-parts .code-text[data-code="333"]'); await quiet(p, 100);
     eq(await mark(), ["333"], "подсветка после копирования");
     await p.waitForTimeout(700); eq(await mark(), ["333"], "подсветка не гаснет сама");
-    await p.click('#body-parts .code-text[data-code="222"]'); await p.waitForTimeout(100);
+    await p.click('#body-parts .code-text[data-code="222"]'); await quiet(p, 100);
     eq(await mark(), ["222"], "другой код — подсветка переходит");
-    await p.click("#ticketList", { position: { x: 5, y: 5 } }).catch(() => p.mouse.click(5, 300)); await p.waitForTimeout(100);
+    await p.click("#ticketList", { position: { x: 5, y: 5 } }).catch(() => p.mouse.click(5, 300)); await quiet(p, 100);
     eq(await mark(), [], "нажатие в другом месте — подсветка снята");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
   async "заявки: номер и порядок — по дате (задним числом встаёт на своё место)"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
     const today = await p.evaluate(() => currentDate);
     const y = await p.evaluate(() => { const t = new Date(todayStr() + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); });
     await p.evaluate(() => selectTicket(null));
-    await p.click("#ticketNewBtn"); await p.fill("#newTicketDate", y); await p.waitForTimeout(100);
+    await p.click("#ticketNewBtn"); await p.fill("#newTicketDate", y); await quiet(p, 100);
     assert((await p.textContent("#newTicketText")).includes("№ 1 "), "задним числом — № 1: " + await p.textContent("#newTicketText"));
-    await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.click("#newTicketYes"); await quiet(p, 200);
     eq(await p.evaluate(() => ticketNumberMap()), { [y]: 1, [today]: 2 }, "номера по дате");
     eq(await p.$$eval("#ticketCards .t-card", (a) => a.map((c) => c.dataset.key)), [today, y], "сверху — сегодняшняя");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -332,11 +350,11 @@ const tests = {
     const s = seededServer();
     const d1 = await device(s), d2 = await device(s);
     const a = await d1.open("/uchet/"); await sync(a);
-    await a.click("#ticketNewBtn"); await a.click("#newTicketYes"); await a.waitForTimeout(200);
+    await a.click("#ticketNewBtn"); await a.click("#newTicketYes"); await quiet(a, 200);
     const key = await a.evaluate(() => currentDate);
     await addItem(a, "Болт М6", 1); await sync(a);
     const b = await d2.open("/uchet/"); await sync(b);
-    await b.click("#ticketCards .t-card"); await b.waitForTimeout(200);
+    await b.click("#ticketCards .t-card"); await quiet(b, 200);
     // оба правят одну заявку, не видя друг друга
     await addItem(a, "Куртка рабочая", 2); await addItem(a, "Болт М6", 4);
     await addItem(b, "Отвертка крестовая", 1); await addItem(b, "Болт М6", 10);
@@ -366,11 +384,11 @@ const tests = {
   async "две вкладки одного устройства видят правки друг друга"() {
     const s = seededServer(), d = await device(s);
     const a = await d.open("/uchet/"); await sync(a);
-    await a.click("#ticketNewBtn"); await a.click("#newTicketYes"); await a.waitForTimeout(200);
+    await a.click("#ticketNewBtn"); await a.click("#newTicketYes"); await quiet(a, 200);
     const key = await a.evaluate(() => currentDate);
-    const b = await d.open("/uchet/"); await b.click("#ticketCards .t-card"); await b.waitForTimeout(200);
+    const b = await d.open("/uchet/"); await b.click("#ticketCards .t-card"); await quiet(b, 200);
     await addItem(b, "Болт М6", 1); await addItem(a, "Куртка рабочая", 1); await addItem(b, "Мотор-колесо", 1);
-    await a.waitForTimeout(200);
+    await quiet(a, 200);
     eq(await names(a, key), ["Болт М6", "Куртка рабочая", "Мотор-колесо"], "вкладка А");
     eq(await a.$$eval("#body-parts tr[data-index]", (t) => t.length), 3, "строки на экране вкладки А");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -379,14 +397,14 @@ const tests = {
   async "вкладки и фильтры «Склада» и «1С»"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     const rows = (id) => p.$$eval(`#${id} tr[data-index]`, (t) => t.length);
-    const pick = async (panel, title, cat) => { await p.click("#" + title); await p.click(`#${panel} [data-cat="${cat}"][data-model="all"]`); await p.waitForTimeout(100); };
-    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
+    const pick = async (panel, title, cat) => { await p.click("#" + title); await p.click(`#${panel} [data-cat="${cat}"][data-model="all"]`); await quiet(p, 100); };
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
     await pick("whFilterPanel", "whTitle", "all"); eq(await rows("wh-body-parts"), 4, "склад: все");
     await pick("whFilterPanel", "whTitle", "cloth"); eq(await rows("wh-body-parts"), 1, "склад: одежда");
     await pick("whFilterPanel", "whTitle", "tool"); eq(await rows("wh-body-parts"), 1, "склад: инструменты");
-    await p.click("#tabOneCBtn"); await p.waitForTimeout(150);
+    await p.click("#tabOneCBtn"); await quiet(p, 150);
     await pick("ocFilterPanel", "ocTitle", "all"); eq(await rows("oc-body-parts"), 4, "1С: все");
-    await p.click("#ocTitle"); await p.click("#ocStockToggle"); await p.fill("#ocFilterQty", "10"); await p.waitForTimeout(150);
+    await p.click("#ocTitle"); await p.click("#ocStockToggle"); await p.fill("#ocFilterQty", "10"); await quiet(p, 150);
     eq(await rows("oc-body-parts"), 2, "1С: остаток < 10");
     eq(await p.evaluate(() => location.hash), "#onec", "вкладка в адресе");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -394,21 +412,21 @@ const tests = {
 
   async "инвентаризация: создание, факт, сортировка, заявка на списание"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabInvBtn"); await p.waitForTimeout(150);
-    await p.click("#invNewBtn"); await p.click("#invNewYes"); await p.waitForTimeout(200);
+    await p.click("#tabInvBtn"); await quiet(p, 150);
+    await p.click("#invNewBtn"); await p.click("#invNewYes"); await quiet(p, 200);
     const shown = () => p.$$eval("#inv-body-parts tr .main-name", (a) => a.map((x) => x.textContent));
     eq((await shown()).length, 4, "снимок 1С");
     const fact = async (i, v) => { const el = await p.$(`#inv-body-parts tr[data-index="${i}"] .inv-input`); await el.fill(String(v)); await el.press("Tab"); };
     await fact(0, 2); await fact(1, 40);   // болтов меньше, курток больше
-    await p.click('th.inv-sort[data-col="fact"]'); await p.waitForTimeout(100);
+    await p.click('th.inv-sort[data-col="fact"]'); await quiet(p, 100);
     eq((await shown())[0], "Куртка рабочая", "сортировка по «Склад» по убыванию");
     await fact(2, 12);
     eq(await p.evaluate(() => invSelected().fact), { 0: 2, 1: 40, 2: 12 }, "ввод при сортировке попал в свою позицию");
-    await p.fill("#invAddName", "Болт М6"); await p.waitForTimeout(100);
+    await p.fill("#invAddName", "Болт М6"); await quiet(p, 100);
     eq(await p.$eval("#invAddSuggestBox .suggest-oc-qty", (e) => e.textContent), "5", "в подсказке — остаток 1С");
-    await p.fill("#invAddQty", "1"); await p.click("#invAddBtn"); await p.waitForTimeout(150);
+    await p.fill("#invAddQty", "1"); await p.click("#invAddBtn"); await quiet(p, 150);
     eq(await p.evaluate(() => invSelected().fact[0]), 3, "найденное прибавляется");
-    await p.click("#invTotalBtn"); await p.click("#invToTicketBtn"); await p.waitForTimeout(200);
+    await p.click("#invTotalBtn"); await p.click("#invToTicketBtn"); await quiet(p, 200);
     const t = await p.evaluate(() => { const k = ticketKeys().pop(), e = dataByDate[k]; return { note: e.note, counts: e.counts }; });
     eq(t, { note: "Списание инвента", counts: { "code::111": 2 } }, "заявка на списание");
     await sync(p);
@@ -422,9 +440,9 @@ const tests = {
     const d = await device(s, { login: "sklad", role: "shift" }), p = await d.open("/uchet/#onec"); await sync(p);
     eq(await p.isVisible("#tabsStrip"), false, "строки вкладок нет");
     eq(await p.isVisible("#viewOneC"), false, "«1С» не открывается по адресу");
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
     await addItem(p, "Болт М6", 2);
-    await p.evaluate(() => selectTicket(null)); await p.click("#ticketNewBtn"); await p.waitForTimeout(200);
+    await p.evaluate(() => selectTicket(null)); await p.click("#ticketNewBtn"); await quiet(p, 200);
     eq(await p.evaluate(() => ticketKeys().length), 1, "вторая заявка за день не создаётся");
     eq(await p.$$eval(".t-menu-btn", (a) => a.length), 0, "меню «⋮» нет");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -437,52 +455,52 @@ const tests = {
       { code: "164ZD50-01-0", name: "Внешняя водонепроницаемая станция", model: "YGW 5.0", qty: 0, cat: "scooter", groups: { "YGW 5.0": "Контроллер" } },
       { code: "817YX12-01-0", name: "Гайка M12", model: "YGW 5.0", model2: "YGW 4.0", qty: 0, cat: "scooter", groups: { "YGW 5.0": "Ступица", "YGW 4.0": "Мотор" } });
     const d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 5.0"]'); await p.waitForTimeout(150);
+    await p.click("#tabWarehouseBtn"); await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 5.0"]'); await quiet(p, 150);
     eq(await p.isVisible("#whGroupBtn"), true, "у 5.0 — кнопка узлов");
     const names = () => p.$$eval("#wh-body-parts tr[data-index] .main-name", (a) => a.map((x) => x.textContent));
-    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Контроллер"]'); await p.waitForTimeout(100);
+    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Контроллер"]'); await quiet(p, 100);
     eq(await names(), ["Внешняя водонепроницаемая станция"], "узел «Контроллер»");
     eq(await p.textContent("#whGroupBtn"), "Контроллер", "название узла на кнопке");
     eq(await p.$$eval("#whKindSwitch", (a) => a.length), 0, "«Детали | Расходники» в варианте Б нет");
-    await p.click("#whGroupBtn"); await p.waitForTimeout(100);
+    await p.click("#whGroupBtn"); await quiet(p, 100);
     eq(await p.$$eval('#whGroupPanel [data-group="Прочее"]', (a) => a.length), 1, "есть узел «Прочее»");
-    await p.click('#whGroupPanel [data-group="none"]'); await p.waitForTimeout(100);
+    await p.click('#whGroupPanel [data-group="none"]'); await quiet(p, 100);
     eq(await names(), ["Мотор-колесо", "Винт M4x11"], "без узла (пока такие есть)");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
     eq(await p.$$eval("#whEditGroups select", (a) => a.length), 1, "у позиции одной модели — один выбор узла");
-    await p.selectOption('#whEditGroups select[data-model="YGW 5.0"]', "Мотор"); await p.click("#whEditSave"); await p.waitForTimeout(150);
+    await p.selectOption('#whEditGroups select[data-model="YGW 5.0"]', "Мотор"); await p.click("#whEditSave"); await quiet(p, 150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").groups), { "YGW 5.0": "Мотор" }, "узел в окне правки");
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "817YX12-01-0")));
     eq(await p.$$eval("#whEditGroups select", (a) => a.map((x) => x.dataset.model + ":" + x.value)), ["YGW 4.0:Мотор", "YGW 5.0:Ступица"], "у общей позиции — узел для каждой модели");
-    await p.selectOption('#whEditGroups select[data-model="YGW 4.0"]', "Метизы"); await p.click("#whEditSave"); await p.waitForTimeout(150);
+    await p.selectOption('#whEditGroups select[data-model="YGW 4.0"]', "Метизы"); await p.click("#whEditSave"); await quiet(p, 150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "817YX12-01-0").groups), { "YGW 5.0": "Ступица", "YGW 4.0": "Метизы" }, "узлы двух моделей сохранены");
-    await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 4.0"]'); await p.waitForTimeout(100);
+    await p.click("#whTitle"); await p.click('#whFilterPanel [data-cat="scooter"][data-model="YGW 4.0"]'); await quiet(p, 100);
     eq(await p.isVisible("#whGroupBtn"), true, "у 4.0 — свои узлы");
-    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Метизы"]'); await p.waitForTimeout(100);
+    await p.click("#whGroupBtn"); await p.click('#whGroupPanel [data-group="Метизы"]'); await quiet(p, 100);
     eq(await names(), ["Гайка M12"], "в 4.0 позиция — в своём узле");
     // правка списка узлов (hleb): переименовать, порядок, добавить, удалить пустой
-    await p.click("#whGroupEditBtn"); await p.waitForTimeout(100);
+    await p.click("#whGroupEditBtn"); await quiet(p, 100);
     const ge = () => p.$$eval("#whGroupEditPanel .wge-row[data-i] .wge-name", (a) => a.map((x) => x.value));
     eq((await ge()).slice(0, 3), ["АКБ", "Биты", "Задняя вилка"], "список узлов 4.0 в окне правки");
     eq(await p.$eval('#whGroupEditPanel .wge-row[data-i="3"] .wge-del', (b) => b.disabled), true, "узел с позициями удалить нельзя");
-    await p.fill('#whGroupEditPanel .wge-row[data-i="3"] .wge-name', "Крепёж"); await p.press('#whGroupEditPanel .wge-row[data-i="3"] .wge-name', "Enter"); await p.waitForTimeout(150);
+    await p.fill('#whGroupEditPanel .wge-row[data-i="3"] .wge-name', "Крепёж"); await p.press('#whGroupEditPanel .wge-row[data-i="3"] .wge-name', "Enter"); await quiet(p, 150);
     eq(await p.evaluate(() => [warehouse.parts.find((x) => x.code === "817YX12-01-0").groups["YGW 4.0"], whFilter.group, warehouse.groupLists["YGW 4.0"][3]]), ["Крепёж", "Крепёж", "Крепёж"], "переименование — у позиций и в фильтре");
     eq(await p.textContent("#whGroupBtn"), "Крепёж", "на кнопке — новое название");
-    await p.click('#whGroupEditPanel .wge-move[data-i="3"][data-d="-1"]'); await p.waitForTimeout(100);
+    await p.click('#whGroupEditPanel .wge-move[data-i="3"][data-d="-1"]'); await quiet(p, 100);
     eq((await ge()).slice(2, 4), ["Крепёж", "Задняя вилка"], "узел поднят выше");
-    await p.fill("#wgeNew", "Колёса"); await p.click("#wgeAdd"); await p.waitForTimeout(100);
+    await p.fill("#wgeNew", "Колёса"); await p.click("#wgeAdd"); await quiet(p, 100);
     eq((await ge()).slice(-2), ["Колёса", "Прочее"], "новый узел — перед «Прочее»");
-    await p.fill("#wgeNew", "колёса"); await p.click("#wgeAdd"); await p.waitForTimeout(100);
+    await p.fill("#wgeNew", "колёса"); await p.click("#wgeAdd"); await quiet(p, 100);
     eq((await ge()).filter((x) => x === "Колёса").length, 1, "повтор не добавляется");
     const last = (await ge()).length - 2;
     eq(await p.$eval(`#whGroupEditPanel .wge-row[data-i="${last}"] .wge-del`, (b) => b.disabled), false, "пустой узел можно удалить");
-    await p.click(`#whGroupEditPanel .wge-row[data-i="${last}"] .wge-del`); await p.waitForTimeout(100);
+    await p.click(`#whGroupEditPanel .wge-row[data-i="${last}"] .wge-del`); await quiet(p, 100);
     eq((await ge()).includes("Колёса"), false, "узел удалён");
-    await p.click("#whUndoBtn"); await p.waitForTimeout(150);
+    await p.click("#whUndoBtn"); await quiet(p, 150);
     eq(await p.evaluate(() => warehouse.groupLists["YGW 4.0"].includes("Колёса")), true, "удаление узла отменяется");
-    await p.click("#whGroupBtn"); await p.click("#whTitle"); await p.waitForTimeout(100);
+    await p.click("#whGroupBtn"); await p.click("#whTitle"); await quiet(p, 100);
     eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [false, true], "открыли категории — список узлов закрылся");
-    await p.click("#whGroupBtn"); await p.waitForTimeout(100);
+    await p.click("#whGroupBtn"); await quiet(p, 100);
     eq([await p.isVisible("#whGroupPanel"), await p.isVisible("#whFilterPanel")], [true, false], "открыли узлы — список категорий закрылся");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
@@ -502,14 +520,14 @@ const tests = {
     await p.setInputFiles("#ocImportFileBest", file([["B1", "Болт", 5], ["B2", "Гайка", 0]]));
     await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileBestInfo").textContent));
     eq(await p.evaluate(() => bestStock), null, "при выборе файла ещё не сохранено");
-    await p.click("#ocImportRun"); await p.waitForTimeout(150);
+    await p.click("#ocImportRun"); await quiet(p, 150);
     eq(await p.evaluate(() => bestStock.rows.map((r) => r.code + ":" + r.qty)), ["B1:5", "B2:0"], "Бестужевская сохранена отдельно");
     // только ЦС
     await p.click("#ocImportBtn");
     eq(await p.textContent("#ocImportFileBestInfo").then((t) => /Загружено 2 позиций/.test(t)), true, "видно, что Бестужевская загружена");
     await p.setInputFiles("#ocImportFileCs", file([["C1", "Шайба", 7]]));
     await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileCsInfo").textContent));
-    await p.click("#ocImportRun"); await p.waitForTimeout(150);
+    await p.click("#ocImportRun"); await quiet(p, 150);
     eq(await p.evaluate(() => csStock.rows.map((r) => r.code + ":" + r.qty)), ["C1:7"], "ЦС сохранён");
     await sync(p);
     eq(kv("potreblenie_best_stock_v1").rows.length, 2, "Бестужевская на сервере");
@@ -526,7 +544,7 @@ const tests = {
     s.seed("potreblenie_best_stock_v1", { savedAt: Date.now(), rows: [{ code: "763KG50-01-0", name: "x", qty: 50 }, { code: "S9", name: "Ролик 9", qty: 12 }] });
     s.seed("potreblenie_cs_stock_v1", { savedAt: Date.now(), rows: [{ code: "763KG50-01-0", name: "x", qty: 5000 }] });
     const d = await device(s), p = await d.open("/uchet/#onec"); await sync(p);
-    await p.click("#ocImportBtn"); await p.click("#ocCompareBtn"); await p.waitForTimeout(150);
+    await p.click("#ocImportBtn"); await p.click("#ocCompareBtn"); await quiet(p, 150);
     eq(await p.$$eval("#ocCompareOverlay .cmp-table th", (a) => a.map((e) => e.textContent)), ["Код", "Наименование", "Ферма ↑", "Бестуж", "ЦС", ""], "столбцы как в наброске");
     const row = (code) => p.$$eval("#ocCompareList tr", (a, c) => { const tr = a.find((t) => t.cells[0].textContent === c); return tr ? Array.from(tr.cells).slice(0, 5).map((td) => (td.firstChild ? td.firstChild.textContent : "").trim()) : null; }, code);
     eq(await row("763KG50-01-0"), ["763KG50-01-0", "Боковой светоотр. (оранжевый)", "907", "50", "5000"], "три склада в строке");
@@ -534,28 +552,28 @@ const tests = {
     const firstCodes = () => p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent));
     const asc = await firstCodes();
     eq(asc[asc.length - 1], "763KG50-01-0", "по умолчанию — от меньшего к большему, 907 внизу");
-    await p.click("#ocCompareSortMine"); await p.waitForTimeout(100);
+    await p.click("#ocCompareSortMine"); await quiet(p, 100);
     eq((await firstCodes())[0], "763KG50-01-0", "нажатие на «Ферма» — от большего к меньшему");
     eq(await p.textContent("#ocCompareSortArrow"), "↓", "стрелка");
-    await p.click("#ocCompareSortMine"); await p.waitForTimeout(100);
+    await p.click("#ocCompareSortMine"); await quiet(p, 100);
     eq(await firstCodes(), asc, "ещё раз — снова от меньшего");
-    await p.fill("#ocCompareLimit", "10"); await p.waitForTimeout(100);
+    await p.fill("#ocCompareLimit", "10"); await quiet(p, 100);
     eq(await row("763KG50-01-0"), null, "Остаток < 10 — 907 скрыта");
     eq(await row("S9") !== null && await row("T1") !== null, true, "3 и 5 — видны");
-    await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model=""]'); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model="9Bot"]'); await p.waitForTimeout(100);
+    await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model=""]'); await p.click('#ocCompareCatPanel [data-cat="scooter"][data-model="9Bot"]'); await quiet(p, 100);
     eq(await p.textContent("#ocCompareCatTitle"), "Самокаты · 9Bot", "кнопка показывает категорию");
     eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["S9"], "только 9Bot с остатком < 10");
     eq(await p.$$eval("#ocCompareClose, #ocCompareCopy, #ocComparePrint", (a) => a.length), 0, "нет кнопок Закрыть/Копировать/Печать");
-    p.removeAllListeners("dialog"); p.once("dialog", (dl) => dl.dismiss()); await p.mouse.click(3, 3); await p.waitForTimeout(100);
+    p.removeAllListeners("dialog"); p.once("dialog", (dl) => dl.dismiss()); await p.mouse.click(3, 3); await quiet(p, 100);
     eq(await p.isVisible("#ocCompareList"), true, "мимо окна + «Отмена» — окно остаётся");
-    await p.click("#ocCompareList .cmp-add"); await p.waitForTimeout(100);
+    await p.click("#ocCompareList .cmp-add"); await quiet(p, 100);
     eq(await p.evaluate(() => transferList.map((t) => t.code + ":" + t.other)), ["S9:12"], "«+» — в перемещение с остатком Бестужевской");
     eq(await p.evaluate(() => { renderTransferList(); return Array.from(document.querySelectorAll("#ocTransferList .cmp-cell")).map((c) => c.textContent.replace(/\s+/g, " ").trim()); }),
       await p.evaluate(() => ["Ферма " + transferList[0].mine, "Бестуж. 12", "ЦС —"]), "в перемещении — Ферма / Бестуж / ЦС (на ЦС нет — «—»)");
     eq(await p.evaluate(() => { transferList.push({ code: "763KG50-01-0", name: "x", model: "", mine: 0, other: 0 }); renderTransferList(); const t = transferList.pop(); renderTransferList(); return [t.other, t.cs]; }), [50, 5000], "остаток ЦС подставляется");
-    await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="all"]'); await p.fill("#ocCompareLimit", ""); await p.fill("#ocCompareSearch", "светоотр"); await p.waitForTimeout(100);
+    await p.click("#ocCompareCatBtn"); await p.click('#ocCompareCatPanel [data-cat="all"]'); await p.fill("#ocCompareLimit", ""); await p.fill("#ocCompareSearch", "светоотр"); await quiet(p, 100);
     eq(await p.$$eval("#ocCompareList tr", (a) => a.map((t) => t.cells[0].textContent)), ["763KG50-01-0"], "поиск");
-    p.on("dialog", (dl) => dl.accept()); await p.mouse.click(3, 3); await p.waitForTimeout(100);
+    p.on("dialog", (dl) => dl.accept()); await p.mouse.click(3, 3); await quiet(p, 100);
     eq(await p.isVisible("#ocCompareList"), false, "мимо окна + «ОК» — окно закрыто");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
@@ -567,8 +585,8 @@ const tests = {
     for (let i = 1; i <= 15; i++) wh.push({ code: "AB.16.02.00.39" + String(i).padStart(2, "0"), name: `Деталь ${i} 21-25`, model: "9Bot", qty: 0 });
     wh.push({ code: "AB.50.0025.21", name: "Втулка-коннектор тормоза(22)", model: "9Bot", qty: 0 });
     const d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
-    const first = async (q) => { await p.fill("#newItemName", q); await p.waitForTimeout(100); return p.$eval("#addSuggestBox .suggest-item .code", (e) => e.textContent); };
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
+    const first = async (q) => { await p.fill("#newItemName", q); await quiet(p, 100); return p.$eval("#addSuggestBox .suggest-item .code", (e) => e.textContent); };
     eq(await first("25.21"), "AB.50.0025.21", "часть кода");
     eq(await first("AB.50.0025.21"), "AB.50.0025.21", "код целиком");
     eq(await first("втулка"), "AB.50.0025.21", "по названию по-прежнему находится");
@@ -583,8 +601,8 @@ const tests = {
       if (q !== null) kv("potreblenie_onec_v1").push({ code, name: "Ролик " + code, qty: q });
     });
     const d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
-    await p.fill("#newItemName", "ролик"); await p.waitForTimeout(100);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
+    await p.fill("#newItemName", "ролик"); await quiet(p, 100);
     eq(await p.$$eval("#addSuggestBox .suggest-item .code", (a) => a.map((e) => e.textContent)), ["R2", "R4", "R1", "R3"], "сначала с остатком и без пары в 1С, нулевые — в конце");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
@@ -595,12 +613,12 @@ const tests = {
     wh.push({ code: "M4", name: "Ролик А", model: "YGW 4.0", qty: 0 }, { code: "M9", name: "Ролик Б", model: "9Bot", qty: 0 },
       { code: "M49", name: "Ролик В", model: "YGW 4.0", model2: "9Bot", qty: 0 }, { code: "M0", name: "Ролик Г", model: "", qty: 0 });
     const d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
     eq(await p.isVisible("#modelsBtn"), true, "у hleb кнопка есть");
-    const codes = async () => { await p.fill("#newItemName", "ролик"); await p.waitForTimeout(100);
+    const codes = async () => { await p.fill("#newItemName", "ролик"); await quiet(p, 100);
       return p.$$eval("#addSuggestBox .suggest-item .code", (a) => a.map((e) => e.textContent).sort()); };
     eq(await codes(), ["M0", "M4", "M49", "M9"], "все модели включены");
-    await p.fill("#newItemName", ""); await p.waitForTimeout(100);
+    await p.fill("#newItemName", ""); await quiet(p, 100);
     await p.click("#modelsBtn");
     eq(await p.$$eval("#modelsPop .sw", (a) => a.map((e) => e.dataset.model + ":" + e.checked)), ["YGW 4.0:true", "YGW 5.0:true", "9Bot:true"], "три переключателя");
     await p.click('#modelsPop .sw[data-model="9Bot"]');
@@ -617,15 +635,15 @@ const tests = {
       { code: "M49", name: "Ролик В", model: "YGW 4.0", model2: "9Bot" }], consumables: [] });
     const d3 = await device(s3, { login: "sklad", role: "shift" });
     let p3 = await d3.open("/uchet/"); await sync(p3);
-    await p3.click("#ticketNewBtn"); await p3.click("#newTicketYes"); await p3.waitForTimeout(200);
-    const codes3 = async () => { await p3.fill("#newItemName", "ролик"); await p3.waitForTimeout(100);
+    await p3.click("#ticketNewBtn"); await p3.click("#newTicketYes"); await quiet(p3, 200);
+    const codes3 = async () => { await p3.fill("#newItemName", "ролик"); await quiet(p3, 100);
       const r = await p3.$$eval("#addSuggestBox .suggest-item .code", (a) => a.map((e) => e.textContent).sort());
-      await p3.fill("#newItemName", ""); await p3.waitForTimeout(100); return r; };
+      await p3.fill("#newItemName", ""); await quiet(p3, 100); return r; };
     eq(await codes3(), ["M4", "M49", "M9"], "у сменщика всё включено");
     eq(await p3.isVisible("#modelsBtn"), true, "у сменщика кнопка есть");
     await p3.click("#modelsBtn"); await p3.click('#modelsPop .sw[data-model="9Bot"]'); await p3.keyboard.press("Escape");
     eq(await codes3(), ["M4", "M49"], "сменщик выключил 9Bot");
-    await p3.reload(); await p3.waitForTimeout(400);
+    await p3.reload(); await quiet(p3, 400);
     eq(await codes3(), ["M4", "M49"], "после перезагрузки настройка осталась");
     eq(d3.errors, [], "ошибки страницы у сменщика"); await d3.close();
   },
@@ -636,7 +654,7 @@ const tests = {
     s.db.files["cat5/333.jpg"] = png; s.db.files["cat5/333b.jpg"] = png;
     Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg", photo2: "cat5/333b.jpg" });
     const d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p);
-    await p.tap("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(300);
+    await p.tap("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 300);
     eq(await p.$$eval("#viewWarehouse thead th", (a) => a.map((x) => x.textContent.trim())), ["", "1С ↕"], "шапка — только «1С»");
     eq(await p.$$eval("#wh-body-parts tr.has-photo", (a) => a.length), 1, "строка с фото одна");
     eq(await p.$$eval("#wh-body-parts tr:not(.wh-ph-row)", (a) => a.length), 0, "без фото — тоже карточки");
@@ -645,57 +663,57 @@ const tests = {
     eq(await p.$$eval("tr.has-photo .wh-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "обе картинки загрузились");
     const h = await p.$eval("tr.has-photo", (e) => e.getBoundingClientRect().height), h0 = await p.$eval("#wh-body-parts tr:not(.has-photo)", (e) => e.getBoundingClientRect().height);
     assert(h > h0 * 1.3, `карточка с фото выше карточки без фото (${h} / ${h0})`);
-    await p.tap("tr.has-photo .wh-ph-img"); await p.waitForTimeout(300);
+    await p.tap("tr.has-photo .wh-ph-img"); await quiet(p, 300);
     eq(await p.isVisible("#photoView img"), true, "фото на весь экран"); await p.tap("#photoView");
     eq(await p.evaluate(() => selectedWH.parts.size), 0, "нажатие на фото строку не отмечает");
     // окно правки: убрать фото, загрузить своё
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(200);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 200);
     eq(await p.isVisible('.wh-edit-photo[data-slot="0"] .wh-edit-photo-prev'), true, "в окне правки — фото 1");
     eq(await p.isVisible('.wh-edit-photo[data-slot="1"] .wh-edit-photo-prev'), true, "и фото 2");
-    await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await p.waitForTimeout(150);
+    await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await quiet(p, 150);
     eq(await p.evaluate(() => { const it = warehouse.parts.find((x) => x.code === "333"); return [it.photo, it.photo2]; }), ["cat5/333b.jpg", undefined], "убрали первое — второе стало первым");
     eq(await p.$$eval("tr.has-photo .wh-ph-img", (a) => a.length), 1, "в строке одно фото");
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
-    await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await p.waitForTimeout(150);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 150);
+    await p.tap('.wh-edit-photo[data-slot="0"] .wep-del'); await p.tap("#whEditSave"); await quiet(p, 150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").photo), undefined, "фото убрано");
     eq(await p.$$eval("#wh-body-parts tr.has-photo", (a) => a.length), 0, "фото в карточке больше нет");
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await p.waitForTimeout(150);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await quiet(p, 150);
     await p.setInputFiles('.wh-edit-photo[data-slot="1"] input[type=file]', { name: "болт.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-192.png")) });
     await p.waitForTimeout(600);
     eq(await p.textContent('.wh-edit-photo[data-slot="1"] .wep-add'), "Заменить", "загружено — «Заменить»");
-    await p.tap("#whEditSave"); await p.waitForTimeout(150);
+    await p.tap("#whEditSave"); await quiet(p, 150);
     const ph = await p.evaluate(() => warehouse.parts.find((x) => x.code === "111").photo);
     assert(/^wh\/.+\.jpg$/.test(ph || ""), "путь своего фото: " + ph);
     assert(/^data:image\/jpeg/.test(s.db.files[ph] || ""), "своё фото — JPEG в хранилище");
     // ремонтник: фото из каталога
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true, ...(x.code === "333" ? { photo: "cat5/333.jpg", photo2: "cat5/333b.jpg" } : {}) })), consumables: [] });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true }), z = await r.open("/zakaz/");
-    await z.waitForTimeout(300); await z.tap("#zkTabStock"); await z.waitForTimeout(400);
+    await quiet(z, 300); await z.tap("#zkTabStock"); await quiet(z, 400);
     eq(await z.$$eval("#zkStockBody tr.has-photo", (a) => a.length), 1, "у ремонтника строка с фото");
     eq(await z.$$eval("#zkStockBody tr:not(.zk-ph-row)", (a) => a.length), 0, "у ремонтника без фото — тоже карточки");
     eq(await z.$$eval("tr.has-photo .zk-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "у ремонтника обе картинки загрузились");
-    await z.tap("tr.has-photo .zk-ph-img"); await z.waitForTimeout(300);
+    await z.tap("tr.has-photo .zk-ph-img"); await quiet(z, 300);
     eq(await z.isVisible("#photoView img"), true, "у ремонтника фото на весь экран");
     eq(d.errors.concat(r.errors), [], "ошибки страницы"); await d.close(); await r.close();
   },
 
   async "ключевые слова позиции склада: правка hleb, поиск везде"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
-    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")));
     eq(await p.isVisible("#whEditKeys"), true, "поле видно hleb");
-    await p.fill("#whEditKeys", " шина,покрышка ,, резина  передняя, Шина"); await p.click("#whEditSave"); await p.waitForTimeout(150);
+    await p.fill("#whEditKeys", " шина,покрышка ,, резина  передняя, Шина"); await p.click("#whEditSave"); await quiet(p, 150);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").keys), "шина, покрышка, резина передняя", "слова сохранены без повторов");
-    const first = async (input, box, q) => { await p.fill(input, q); await p.waitForTimeout(100); return p.$$eval(box + " .suggest-item .code", (a) => a.map((e) => e.textContent)); };
-    await sync(p); await p.waitForTimeout(300);
+    const first = async (input, box, q) => { await p.fill(input, q); await quiet(p, 100); return p.$$eval(box + " .suggest-item .code", (a) => a.map((e) => e.textContent)); };
+    await sync(p); await quiet(p, 300);
     await p.click("#tabConsumptionBtn"); await p.waitForSelector("#newItemName", { state: "visible", timeout: 3000 });
     eq(await first("#newItemName", "#addSuggestBox", "покрыш"), ["333"], "подсказка «Учёта» по слову");
     eq(await first("#newItemName", "#addSuggestBox", "резина пер"), ["333"], "по фразе");
     eq(await first("#newItemName", "#addSuggestBox", "шина колесо"), ["333"], "слово + название");
     eq(await first("#newItemName", "#addSuggestBox", "резина болт"), [], "слова из разных позиций не смешиваются");
     await p.fill("#newItemName", "");
-    await p.click("#tabOneCBtn"); await p.waitForTimeout(150);
+    await p.click("#tabOneCBtn"); await quiet(p, 150);
     const ocHits = await p.evaluate(() => { const i = document.getElementById("ocSearchInput"); i.value = "шина"; i.dispatchEvent(new Event("input"));
       return Array.from(document.querySelectorAll("#oc-body-parts tr.row-match")).map((t) => onec.parts[+t.dataset.index].code); });
     eq(ocHits, ["333"], "поиск по «1С» — через позицию склада");
@@ -703,55 +721,55 @@ const tests = {
     eq(s.kv("potreblenie_warehouse_v1").parts.find((x) => x.code === "333").keys, "шина, покрышка, резина передняя", "на сервере");
     // каталог для сменщика и ремонтников собирает сервер — здесь подкладываем как он
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, ocqty: x.qty, ...(x.code === "333" ? { keys: "шина, покрышка" } : {}) })), consumables: [] });
-    const r = await device(s, { login: "ivan", role: "repair" }), z = await r.open("/zakaz/"); await z.waitForTimeout(200);
-    await z.click("#zkNewBtn"); await z.waitForTimeout(200);
-    await z.fill("#newItemName", "шина"); await z.waitForTimeout(100);
+    const r = await device(s, { login: "ivan", role: "repair" }), z = await r.open("/zakaz/"); await quiet(z, 200);
+    await z.click("#zkNewBtn"); await quiet(z, 200);
+    await z.fill("#newItemName", "шина"); await quiet(z, 100);
     eq(await z.$$eval("#addSuggestBox .suggest-item .code", (a) => a.map((e) => e.textContent)), ["333"], "подсказка ремонтника");
     const sh = await device(s, { login: "sklad", role: "shift" }), q = await sh.open("/uchet/"); await sync(q);
-    await q.click("#ticketNewBtn"); await q.click("#newTicketYes"); await q.waitForTimeout(200);
-    await q.fill("#newItemName", "покрышка"); await q.waitForTimeout(100);
+    await q.click("#ticketNewBtn"); await q.click("#newTicketYes"); await quiet(q, 200);
+    await q.fill("#newItemName", "покрышка"); await quiet(q, 100);
     eq(await q.$$eval("#addSuggestBox .suggest-item .code", (a) => a.map((e) => e.textContent)), ["333"], "подсказка сменщика");
     eq(d.errors.concat(r.errors, sh.errors), [], "ошибки страницы"); await d.close(); await r.close(); await sh.close();
   },
 
   async "аккаунты: hleb создаёт ремонтника, меняет имя и пароль, отключает"() {
     const s = seededServer(), d = await device(s, { width: 390, touch: true }), p = await d.open("/uchet/"); await sync(p);
-    await p.tap("#profileBtn"); await p.waitForTimeout(100);
-    await p.tap("#accountsOpenBtn"); await p.waitForTimeout(200);
+    await p.tap("#profileBtn"); await quiet(p, 100);
+    await p.tap("#accountsOpenBtn"); await quiet(p, 200);
     const creds = () => p.$$eval("#accList .acc-cred", (a) => a.map((x) => x.textContent));
     eq((await creds()).includes("ivan / ivan123"), true, "логин / пароль в списке");
     eq(await p.isVisible("#accNewForm"), false, "форма нового аккаунта свёрнута");
-    await p.tap("#accNewToggle"); await p.waitForTimeout(100);
+    await p.tap("#accNewToggle"); await quiet(p, 100);
     await p.fill('#accNewForm [name="login"]', "Lev"); await p.fill('#accNewForm [name="password"]', "Lev123"); await p.fill('#accNewForm [name="name"]', "Лев");
     await p.tap('#accNewTitle [data-model="Электронщик"]');
-    await p.tap('#accNewForm [type="submit"]'); await p.waitForTimeout(200);
+    await p.tap('#accNewForm [type="submit"]'); await quiet(p, 200);
     eq(s.db.profiles.find((x) => x.login === "lev").title, "Электронщик", "должность при создании");
-    await p.selectOption('#accList .acc-row[data-login="lev"] [data-title]', "Мувер"); await p.waitForTimeout(200);
+    await p.selectOption('#accList .acc-row[data-login="lev"] [data-title]', "Мувер"); await quiet(p, 200);
     eq(s.db.profiles.find((x) => x.login === "lev").title, "Мувер", "смена должности");
     eq((await creds()).includes("lev / lev123"), true, "создан, пароль строчными");
     eq(await p.isVisible("#accNewForm"), false, "после создания форма свёрнута");
     p.removeAllListeners("dialog");
     const row = '#accList .acc-row[data-login="lev"]';
-    p.once("dialog", (dl) => dl.accept("Лев Толстой")); await p.tap(row + ' [data-act="name"]'); await p.waitForTimeout(200);
-    p.once("dialog", (dl) => dl.accept("Новый1")); await p.tap(row + ' [data-act="pass"]'); await p.waitForTimeout(200);
-    p.once("dialog", (dl) => dl.accept()); await p.tap(row + ' .acc-switch:has([data-enabled])'); await p.waitForTimeout(200);
+    p.once("dialog", (dl) => dl.accept("Лев Толстой")); await p.tap(row + ' [data-act="name"]'); await quiet(p, 200);
+    p.once("dialog", (dl) => dl.accept("Новый1")); await p.tap(row + ' [data-act="pass"]'); await quiet(p, 200);
+    p.once("dialog", (dl) => dl.accept()); await p.tap(row + ' .acc-switch:has([data-enabled])'); await quiet(p, 200);
     eq([await p.textContent(row + " b"), await p.textContent(row + " .acc-cred"), await p.textContent(row + " .acc-role")], ["Лев Толстой", "lev / новый1", "отключён"], "имя, пароль, отключение");
     eq(await p.$eval("#accList .acc-row:last-child", (r) => r.dataset.login), "lev", "выключенный — внизу списка");
     eq(await p.$$eval('#accList .acc-row[data-login="hleb"] [data-act]', (a) => a.length), 0, "свой и не ремонтников аккаунт не меняется");
     // «Фото»: запрет — у ремонтника пропадает камера
-    await p.tap('#accList .acc-row[data-login="ivan"] .acc-switch'); await p.waitForTimeout(200);
+    await p.tap('#accList .acc-row[data-login="ivan"] .acc-switch'); await quiet(p, 200);
     eq(s.db.profiles.find((x) => x.login === "ivan").photos, false, "фото запрещены");
     eq(await p.$eval('#accList .acc-row[data-login="ivan"] [data-photos]', (c) => c.checked), false, "переключатель выключен");
-    const rv = await device(s, { login: "ivan", role: "repair" }), z = await rv.open("/zakaz/"); await z.waitForTimeout(300);
-    await z.click("#zkNewBtn"); await z.waitForTimeout(300);
+    const rv = await device(s, { login: "ivan", role: "repair" }), z = await rv.open("/zakaz/"); await quiet(z, 300);
+    await z.click("#zkNewBtn"); await quiet(z, 300);
     eq(await z.$$eval("#zkCamBtn", (a) => a.length), 0, "у ремонтника нет кнопки фото");
     eq(await z.isVisible("#zkSendBtn"), true, "«отправить» на месте");
     await rv.close();
     eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), true, "фон под окном не прокручивается");
     eq(await p.$$eval("#accLinks .acc-link-u", (a) => a.map((x) => x.textContent.replace(/^https?:\/\/[^/]+/, ""))), ["/zakaz/", "/nomera/", "/"], "ссылки на приложения");
-    await p.tap("#accLinks [data-copy]"); await p.waitForTimeout(200);
+    await p.tap("#accLinks [data-copy]"); await quiet(p, 200);
     eq(await p.textContent("#accLinks [data-copy]"), "✓ Скопировано", "копирование ссылки");
-    await p.tap("#accCloseTop"); await p.waitForTimeout(100);
+    await p.tap("#accCloseTop"); await quiet(p, 100);
     eq(await p.isVisible("#accountsOverlay .modal-box"), false, "✕ вверху закрывает");
     const b = await device(s, { login: "boss", role: "boss" }), q = await b.open("/uchet/"); await q.click("#profileBtn");
     eq(await q.isVisible("#accountsOpenBtn"), false, "у других нет «Аккаунтов»");
@@ -780,23 +798,23 @@ const tests = {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true });
-    const u = await r.open("/uchet/"); await u.waitForTimeout(300);
+    const u = await r.open("/uchet/"); await quiet(u, 300);
     assert(u.url().includes("/zakaz/"), "ремонтника из учёта уводит в его заявки");
-    const p = await r.open("/zakaz/"); await p.waitForTimeout(200);
-    await p.tap("#zkNewBtn"); await p.waitForTimeout(200);
-    await p.fill("#newItemName", "болт"); await p.waitForTimeout(100);
+    const p = await r.open("/zakaz/"); await quiet(p, 200);
+    await p.tap("#zkNewBtn"); await quiet(p, 200);
+    await p.fill("#newItemName", "болт"); await quiet(p, 100);
     eq(await p.$eval("#addSuggestBox .suggest-item .suggest-oc-qty", (e) => e.textContent), "5", "в подсказке остаток 1С");
     await p.tap("#addSuggestBox .suggest-item"); await p.fill("#newItemQty", "3"); await p.tap("#addItemBtn");
-    await p.tap('#zkModel [data-model="YGW 4.0"]'); await p.fill("#newItemName", "колесо"); await p.waitForTimeout(100);
+    await p.tap('#zkModel [data-model="YGW 4.0"]'); await p.fill("#newItemName", "колесо"); await quiet(p, 100);
     eq(await p.$$eval("#addSuggestBox .suggest-item", (a) => a.length), 0, "фильтр 4.0: мотор-колеса 5.0 нет");
-    await p.tap('#zkModel [data-model="YGW 5.0"]'); await p.waitForTimeout(100);
+    await p.tap('#zkModel [data-model="YGW 5.0"]'); await quiet(p, 100);
     await p.tap("#addSuggestBox .suggest-item"); await p.tap("#addItemBtn");
     await p.tap('#zkModel [data-model=""]');
     await p.fill("#newItemName", "Шайба 8"); await p.fill("#newItemQty", "2"); await p.tap("#addItemBtn");
     await p.waitForTimeout(800);
     eq(s.db.parts_orders[0].items, [{ code: "111", name: "Болт М6", qty: 3 }, { code: "333", name: "Мотор-колесо", qty: 1 }, { code: "", name: "Шайба 8", qty: 2 }], "черновик на сервере");
     eq(s.db.parts_orders[0].sent_at, null, "до «Отправить» hleb заявку не видит");
-    await p.tap("#zkSendBtn"); await p.waitForTimeout(200);
+    await p.tap("#zkSendBtn"); await quiet(p, 200);
     assert(s.db.parts_orders[0].sent_at, "отправлена");
     // после отправки, пока нет статуса, ещё можно поправить
     await p.fill("#zkBody tr[data-i=\"2\"] .zk-qty", "4"); await p.press("#zkBody tr[data-i=\"2\"] .zk-qty", "Tab"); await p.waitForTimeout(800);
@@ -805,92 +823,92 @@ const tests = {
     await p.tap("#profileBtn");
     eq([await p.textContent("#zkMeLogin"), await p.textContent("#zkMeName")], ["ivan", "Иван"], "логин и имя в профиле");
     await p.setInputFiles("#zkAvatarFile", { name: "я.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-512.png")) });
-    await p.waitForTimeout(400);
+    await quiet(p, 400);
     assert(/^data:image\/jpeg/.test((s.db.user_avatars[0] || {}).data || ""), "фото сохранено на сервере");
     eq(await p.isVisible("#profileAvatar"), true, "фото на кнопке профиля");
     await p.tap("#zkAccountClose");
 
-    const h = await device(s), q = await h.open("/uchet/"); await sync(q); await q.waitForTimeout(200);
+    const h = await device(s), q = await h.open("/uchet/"); await sync(q); await quiet(q, 200);
     eq(await q.textContent("#ordBadge"), "1", "у hleb — 1 новый заказ");
-    await q.click("#tabOrdersBtn"); await q.waitForTimeout(150);
+    await q.click("#tabOrdersBtn"); await quiet(q, 150);
     eq(await q.textContent("#ordCards .ord-author"), "Иван", "автор — имя ремонтника");
     eq(await q.$$eval("#ordCards img.ord-ava", (a) => a.length), 1, "фото ремонтника на карточке");
-    await q.click("#ordCards .t-card"); await q.waitForTimeout(150);
+    await q.click("#ordCards .t-card"); await quiet(q, 150);
     eq(await q.isDisabled("#ordToTicketBtn"), true, "без статуса в учёт не переносится");
     const iss = q.locator('#ordBody tr[data-i="0"] .ord-iss-input');
-    await iss.fill("2"); await iss.press("Tab"); await q.waitForTimeout(150);
+    await iss.fill("2"); await iss.press("Tab"); await quiet(q, 150);
     eq(await q.textContent('#ordBody tr[data-i="0"] .ord-ask'), "из 3", "в «Шт» — сколько выдаём, в углу — сколько просили");
-    await q.click('#ordBody tr[data-i="1"] .chk-toggle'); await q.waitForTimeout(150);
+    await q.click('#ordBody tr[data-i="1"] .chk-toggle'); await quiet(q, 150);
     eq(s.db.parts_orders[0].hleb_items[1].done, true, "галочка «собрано»");
     eq(s.db.parts_orders[0].status, "picking", "«выдано» у нового заказа — началась сборка");
     // ремонтник правит во время сборки: у hleb список не меняется сам, у ⟳ — «!»
-    await p.evaluate(() => loadOrders()); await p.waitForTimeout(100);   // на устройстве статус приходит через Realtime
+    await p.evaluate(() => loadOrders()); await quiet(p, 100);   // на устройстве статус приходит через Realtime
     eq((await p.textContent("#zkStatus")).trim(), "Собирается", "ремонтник видит сборку");
     const zq = '#zkBody tr[data-i="2"] .zk-qty';
     await p.fill(zq, "5"); await p.press(zq, "Tab"); await p.waitForTimeout(800);
     eq(s.db.parts_orders[0].items[2].qty, 5, "правка во время сборки ушла");
     assert((await p.textContent("#zkFoot")).includes("ждут подтверждения"), "ремонтник видит, что правка ждёт");
-    await q.evaluate(() => loadOrders()); await q.waitForTimeout(100);
+    await q.evaluate(() => loadOrders()); await quiet(q, 100);
     eq(await q.inputValue('#ordBody tr[data-i="2"] .ord-iss-input'), "4", "список сборки сам не обновился");
     eq(await q.$eval("#ordRefreshBtn", (b) => b.classList.contains("pending")), true, "«!» у кнопки обновления");
-    await q.click("#ordRefreshBtn"); await q.waitForTimeout(100);
+    await q.click("#ordRefreshBtn"); await quiet(q, 100);
     eq(await q.$$eval("#ordChList li", (a) => a.map((x) => x.textContent)), ["~ Шайба 8 — было 4, стало 5"], "окно с изменениями");
-    await q.click("#ordChAccept"); await q.waitForTimeout(150);
+    await q.click("#ordChAccept"); await quiet(q, 150);
     eq(s.db.parts_orders[0].hleb_items.map((it) => [it.qty, it.issued]), [[3, 2], [1, undefined], [5, undefined]], "принято, «выдано» сохранилось");
     // убрал деталь — hleb отказывает: список ремонтника возвращается
-    await p.tap('#zkBody tr[data-i="1"] .zk-del'); await p.waitForTimeout(150);
+    await p.tap('#zkBody tr[data-i="1"] .zk-del'); await quiet(p, 150);
     eq(await p.textContent("#zkDelName"), "333 — Мотор-колесо · 1 шт.", "подтверждение удаления: что удаляем");
-    await p.mouse.click(5, 5); await p.tap("#zkDelNo"); await p.waitForTimeout(100);
+    await p.mouse.click(5, 5); await p.tap("#zkDelNo"); await quiet(p, 100);
     eq(await p.$$eval("#zkBody tr[data-i]", (a) => a.length), 3, "«Нет» — позиция на месте");
-    await p.tap('#zkBody tr[data-i="1"] .zk-del'); await p.waitForTimeout(150); await p.tap("#zkDelYes"); await p.waitForTimeout(800);
-    await q.evaluate(() => loadOrders()); await q.click("#ordRefreshBtn"); await q.waitForTimeout(100);
+    await p.tap('#zkBody tr[data-i="1"] .zk-del'); await quiet(p, 150); await p.tap("#zkDelYes"); await p.waitForTimeout(800);
+    await q.evaluate(() => loadOrders()); await q.click("#ordRefreshBtn"); await quiet(q, 100);
     eq(await q.$$eval("#ordChList li", (a) => a.map((x) => x.textContent)), ["− Мотор-колесо 333 — убрал"], "удаление в окне");
-    await q.click("#ordChReject"); await q.waitForTimeout(150);
+    await q.click("#ordChReject"); await quiet(q, 150);
     eq(s.db.parts_orders[0].items.length, 3, "отказ — список ремонтника вернулся");
-    await p.evaluate(() => loadOrders()); await p.waitForTimeout(100);
+    await p.evaluate(() => loadOrders()); await quiet(p, 100);
     eq(await p.$$eval("#zkBody tr[data-i]", (a) => a.length), 3, "ремонтник видит вернувшийся список");
     eq(await q.$$eval('#ordStatusBtns [data-st="partial"]', (a) => a.length), 0, "кнопки «Частично» нет");
-    await q.click('#ordStatusBtns [data-st="ready"]'); await q.waitForTimeout(150);
+    await q.click('#ordStatusBtns [data-st="ready"]'); await quiet(q, 150);
     eq(s.db.parts_orders[0].status, "partial", "«Готово» при недовыдаче — «собрано частично»");
     eq(await q.$eval('#ordStatusBtns [data-st="ready"]', (b) => b.classList.contains("on")), true, "у hleb горит «Готово»");
-    await q.fill("#ordCellInput", "7"); await q.press("#ordCellInput", "Enter"); await q.waitForTimeout(150);
+    await q.fill("#ordCellInput", "7"); await q.press("#ordCellInput", "Enter"); await quiet(q, 150);
     eq(s.db.parts_orders[0].cell, "7", "ячейка на сервере");
     eq(await q.textContent("#ordCards .ord-cell-tag"), "яч. 7", "ячейка на карточке");
     eq(await q.textContent("#ordAccState"), "Не учтено", "ещё не учтено");
     // ремонтник больше не может править
     await p.evaluate(() => { const o = orders[0]; o.status = "new"; o.items[0].qty = 9; saveItems(o); });
-    await p.waitForTimeout(300);
+    await quiet(p, 300);
     eq(s.db.parts_orders[0].items[0].qty, 3, "сервер не принял правку после статуса");
-    await p.waitForTimeout(200);
+    await quiet(p, 200);
     eq(await p.textContent("#zkStatus"), "~ Собрано частичноЯчейка 7", "ремонтник видит статус и ячейку");
     eq(await p.isVisible("#zkAddPanel"), false, "строки добавления нет");
     eq(await p.$$eval("#zkBody tr.zk-part", (a) => a.length), 1, "частично выданная деталь — жёлтая");
 
     // переносятся только отмеченные галочкой
     await q.evaluate(() => { const o = ordSelected(); o.items.forEach((it) => delete it.done); ordRender(); });
-    await q.click("#ordCards .t-card"); await q.waitForTimeout(100);
+    await q.click("#ordCards .t-card"); await quiet(q, 100);
     eq(await q.isDisabled("#ordToTicketBtn"), true, "без галочек перенести нельзя");
     eq(await q.textContent("#ordAccState"), "Отметьте галочкой ✓, что перенести в учёт.", "подсказка про галочки");
-    await q.click('#ordBody tr[data-i="0"] .ord-chk'); await q.waitForTimeout(150);
-    await q.click('#ordBody tr[data-i="2"] .ord-chk'); await q.waitForTimeout(150);
-    await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);
+    await q.click('#ordBody tr[data-i="0"] .ord-chk'); await quiet(q, 150);
+    await q.click('#ordBody tr[data-i="2"] .ord-chk'); await quiet(q, 150);
+    await q.click("#ordToTicketBtn"); await quiet(q, 300);
     const key = await q.evaluate(() => ticketKeys().pop());
     eq(key, TODAY(), "заявка на сегодня создана");
     eq(await q.evaluate((k) => dataByDate[k].counts, key), { "code::111": 2, "parts::Шайба 8": 5 }, "в учёте — только отмеченное");
     assert(s.db.parts_orders[0].accounted_at, "отметка «Учтено» на сервере");
     assert((await q.textContent("#ordAccState")).startsWith("✓ Учтено"), "рядом — «Учтено»");
     eq(await q.textContent("#ordToTicketBtn"), "Перенести ещё раз", "можно перенести повторно");
-    await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);   // диалог принимается сам
+    await q.click("#ordToTicketBtn"); await quiet(q, 300);   // диалог принимается сам
     eq(await q.evaluate((k) => dataByDate[k].counts, key), { "code::111": 4, "parts::Шайба 8": 10 }, "повторный перенос прибавил");
     eq(await q.isDisabled('#ordStatusBtns [data-st="ready"]'), true, "учтённый заказ не правится");
     // второй заказ за день идёт в ту же (последнюю сегодняшнюю) заявку
     s.db.parts_orders.push({ id: "ord2", author: "petr", author_name: "Пётр", items: [{ code: "111", name: "Болт М6", qty: 1, done: true }], status: "ready", created_at: "2026-01-01T00:00:00Z", sent_at: "2026-01-01T00:00:01Z", accounted_at: null, updated_at: "2026-01-01T00:00:01Z" });
-    await q.evaluate(() => loadOrders()); await q.click('#ordCards .t-card[data-id="ord2"]'); await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);
+    await q.evaluate(() => loadOrders()); await q.click('#ordCards .t-card[data-id="ord2"]'); await q.click("#ordToTicketBtn"); await quiet(q, 300);
     eq(await q.evaluate(() => ticketKeys().length), 1, "новая заявка не создаётся");
     eq(await q.evaluate((k) => dataByDate[k].counts["code::111"], key), 5, "прибавилось в сегодняшнюю");
     await sync(q);
     eq(s.kv("potreblenie_data_by_date_v3")[key].counts["code::111"], 5, "учёт ушёл на сервер");
-    await q.click('#ordCards .t-card[data-id="ord2"] .ord-del'); await q.waitForTimeout(150);
+    await q.click('#ordCards .t-card[data-id="ord2"] .ord-del'); await quiet(q, 150);
     eq(s.db.parts_orders.map((o) => o.id).includes("ord2"), false, "корзина удаляет заказ");
     eq(await q.$$eval("#ordCards .t-card", (a) => a.length), 1, "и из списка");
     eq(r.errors.concat(h.errors), [], "ошибки страницы"); await r.close(); await h.close();
@@ -900,42 +918,42 @@ const tests = {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, ocqty: x.qty })), consumables: [] });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true }), p = await r.open("/zakaz/");
-    await p.tap("#zkNewBtn"); await p.waitForTimeout(200);
+    await p.tap("#zkNewBtn"); await quiet(p, 200);
     await addItem(p, "Болт М6", 2);
     eq(await p.isVisible("#zkCamBtn"), true, "кнопка фото у черновика");
-    await p.tap("#zkCamBtn"); await p.waitForTimeout(100);
+    await p.tap("#zkCamBtn"); await quiet(p, 100);
     eq(await p.isVisible("#zkCamAsk .modal-box"), true, "перед камерой — вопрос Да / Нет");
-    await p.tap("#zkCamNo"); await p.waitForTimeout(100);
+    await p.tap("#zkCamNo"); await quiet(p, 100);
     eq(await p.isVisible("#zkCamAsk .modal-box"), false, "«Нет» — закрыть");
     await p.setInputFiles("#zkPhotoFile", { name: "деталь.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "icon-512.png")) });
     await p.waitForTimeout(500);
     const ph = await p.evaluate(() => orders[0].items.find((it) => it.photo));
     assert(ph && /^ivan\/.+\.jpg$/.test(ph.photo) && ph.name === "Фото" && ph.qty === 1, "строка «Фото»: " + JSON.stringify(ph));
     assert(/^data:image\/jpeg/.test(s.db.files[ph.photo] || ""), "фото (JPEG) в хранилище");
-    await p.waitForTimeout(300);
+    await quiet(p, 300);
     eq(await p.$eval("#zkBody .zk-photo img", (i) => !!i.src), true, "миниатюра");
-    await p.tap("#zkBody .zk-photo"); await p.waitForTimeout(200);
+    await p.tap("#zkBody .zk-photo"); await quiet(p, 200);
     eq(await p.isVisible("#photoView img"), true, "фото на весь экран"); await p.tap("#photoView");
-    await p.waitForTimeout(700); await p.tap("#zkSendBtn"); await p.waitForTimeout(200);
+    await p.waitForTimeout(700); await p.tap("#zkSendBtn"); await quiet(p, 200);
     eq(s.db.parts_orders[0].items.length, 2, "заказ с фото отправлен");
     const h = await device(s), q = await h.open("/uchet/"); await sync(q);
-    await q.click("#tabOrdersBtn"); await q.click("#ordCards .t-card"); await q.waitForTimeout(200);
+    await q.click("#tabOrdersBtn"); await q.click("#ordCards .t-card"); await quiet(q, 200);
     eq(await q.textContent("#ordBody .ord-photo-btn"), "Изображение", "у hleb — кнопка «Изображение»");
-    await q.click("#ordBody .ord-photo-btn"); await q.waitForTimeout(300);
+    await q.click("#ordBody .ord-photo-btn"); await quiet(q, 300);
     eq(await q.isVisible("#photoView img"), true, "у hleb фото раскрывается"); await q.click("#photoView");
-    await q.click('#ordStatusBtns [data-st="ready"]'); await q.waitForTimeout(150);
-    await q.click('#ordBody tr[data-i="0"] .ord-chk'); await q.waitForTimeout(150);
-    await q.click('#ordBody tr[data-i="1"] .ord-chk'); await q.waitForTimeout(150);
-    await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);
+    await q.click('#ordStatusBtns [data-st="ready"]'); await quiet(q, 150);
+    await q.click('#ordBody tr[data-i="0"] .ord-chk'); await quiet(q, 150);
+    await q.click('#ordBody tr[data-i="1"] .ord-chk'); await quiet(q, 150);
+    await q.click("#ordToTicketBtn"); await quiet(q, 300);
     eq(await q.evaluate(() => dataByDate[ticketKeys().pop()].counts), { "code::111": 2 }, "фото без уточнения в учёт не переносится");
     // «?» — указать деталь: код и название со «Склада», теперь уходит в учёт
-    await q.click("#ordBody .ord-ident"); await q.waitForTimeout(100);
-    await q.fill("#ordIdentName", "куртка"); await q.waitForTimeout(150);
-    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await q.waitForTimeout(200);
+    await q.click("#ordBody .ord-ident"); await quiet(q, 100);
+    await q.fill("#ordIdentName", "куртка"); await quiet(q, 150);
+    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await quiet(q, 200);
     const idt = s.db.parts_orders[0].items.find((it) => it.photo);
     eq([idt.code, idt.name], ["222", "Куртка рабочая"], "фото уточнено");
     eq(await q.textContent("#ordBody .ord-photo-stack span"), "Куртка рабочая", "название над «Изображением»");
-    await q.click("#ordToTicketBtn"); await q.waitForTimeout(300);   // повторный перенос (диалог принимается сам)
+    await q.click("#ordToTicketBtn"); await quiet(q, 300);   // повторный перенос (диалог принимается сам)
     eq(await q.evaluate(() => dataByDate[ticketKeys().pop()].counts), { "code::111": 4, "code::222": 1 }, "уточнённое фото ушло в учёт");
     eq(r.errors.concat(h.errors), [], "ошибки страницы"); await r.close(); await h.close();
   },
@@ -947,76 +965,76 @@ const tests = {
         { code: "804YX04-06-0", name: "Винт M4x11", model: "YGW 5.0", cat: "scooter", kind: "cons", ocqty: 1650, wh: true }]).map((x) => x.code === "333" ? { ...x, groups: { "YGW 5.0": "Мотор" } } : x), consumables: [],
       groupLists: { "YGW 5.0": ["Мотор", "Колёса"] } });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
-    await p.waitForTimeout(300);
-    await p.tap("#zkTabStock"); await p.waitForTimeout(200);
+    await quiet(p, 300);
+    await p.tap("#zkTabStock"); await quiet(p, 200);
     const rows = () => p.$$eval("#zkStockBody tr", (a) => a.map((t) => t.querySelector(".zk-ph-code") ? t.querySelector(".zk-ph-code").textContent + "|" + t.querySelector(".zk-ph-qty").textContent : t.textContent));
-    await p.tap("#zkStockSort"); await p.waitForTimeout(100);
+    await p.tap("#zkStockSort"); await quiet(p, 100);
     eq((await rows()).map((r) => r.split("|")[1]), ["1650", "466", "12", "5", "2"], "сортировка по остатку ↓");
-    await p.tap("#zkStockSort"); await p.waitForTimeout(100);
+    await p.tap("#zkStockSort"); await quiet(p, 100);
     eq((await rows()).map((r) => r.split("|")[1]), ["2", "5", "12", "466", "1650"], "по остатку ↑");
-    await p.tap("#zkStockSort"); await p.waitForTimeout(100);
-    await p.tap('#zkStockBody .code-text[data-code="333"]'); await p.waitForTimeout(100);
+    await p.tap("#zkStockSort"); await quiet(p, 100);
+    await p.tap('#zkStockBody .code-text[data-code="333"]'); await quiet(p, 100);
     eq(await p.$$eval("#zkStockBody .code-copied", (a) => a.map((x) => x.dataset.code)), ["333"], "код скопирован и подсвечен");
     eq((await rows()).length, 5, "все позиции «Склада», кроме 1С-only и одежды");
     eq(await p.$eval('#zkStockBody .code-text[data-code="234JY35-01-0-02"]', (el) => el.getBoundingClientRect().right <= el.closest(".zk-ph-code").getBoundingClientRect().right - 8), true, "длинный код помещается в ячейку");
     eq((await rows()).length, 5, "одежды нет (куртка скрыта)");
     eq(await p.$$eval('#zkStockPanel [data-cat="cloth"], #zkStockPanel [data-cat="other"]', (a) => a.length), 0, "в списке нет «Одежды» и «Остального»");
-    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="tool"]'); await p.waitForTimeout(100);
+    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="tool"]'); await quiet(p, 100);
     eq(await rows(), ["444|2"], "фильтр «Инструменты» с остатком");
-    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="scooter"][data-model=""]'); await p.tap('#zkStockPanel [data-model="YGW 5.0"]'); await p.waitForTimeout(100);
+    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="scooter"][data-model=""]'); await p.tap('#zkStockPanel [data-model="YGW 5.0"]'); await quiet(p, 100);
     eq(await p.textContent("#zkStockTitle"), "Самокаты · YGW 5.0", "заголовок списка");
     eq(await rows(), ["804YX04-06-0|1650", "333|12", "234JY35-01-0-02|466"], "самокаты 5.0");
     eq(await p.isVisible("#zkGroupBtn"), true, "у 5.0 — узлы");
-    await p.tap("#zkGroupBtn"); await p.tap('#zkGroupPanel [data-group="Мотор"]'); await p.waitForTimeout(100);
+    await p.tap("#zkGroupBtn"); await p.tap('#zkGroupPanel [data-group="Мотор"]'); await quiet(p, 100);
     eq(await rows(), ["333|12"], "узел «Мотор»");
-    await p.tap("#zkGroupBtn"); await p.waitForTimeout(100);
+    await p.tap("#zkGroupBtn"); await quiet(p, 100);
     eq(await p.$$eval("#zkGroupPanel [data-group]", (a) => a.map((x) => x.dataset.group)), ["", "Мотор", "Колёса", "none"], "узлы — из списка hleb в каталоге");
-    await p.tap("#zkGroupBtn"); await p.waitForTimeout(100);
-    await p.tap("#zkGroupBtn"); await p.tap('#zkGroupPanel [data-group=""]'); await p.waitForTimeout(100);
-    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="all"]'); await p.fill("#zkStockSearch", "болт"); await p.waitForTimeout(100);
+    await p.tap("#zkGroupBtn"); await quiet(p, 100);
+    await p.tap("#zkGroupBtn"); await p.tap('#zkGroupPanel [data-group=""]'); await quiet(p, 100);
+    await p.tap("#zkStockTitle"); await p.tap('#zkStockPanel [data-cat="all"]'); await p.fill("#zkStockSearch", "болт"); await quiet(p, 100);
     eq(await rows(), ["111|5"], "поиск");
     eq(await p.$$eval("#zkStock input.zk-qty, #zkStock button.zk-del", (a) => a.length), 0, "без правки");
-    await p.tap("#zkTabOrders"); await p.waitForTimeout(100);
+    await p.tap("#zkTabOrders"); await quiet(p, 100);
     eq([await p.isVisible("#zkList"), await p.isVisible("#zkStock")], [true, false], "назад к заявкам");
     eq(r.errors, [], "ошибки страницы"); await r.close();
   },
 
   async "1С: «+ Позиция» — новая позиция вручную"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabOneCBtn"); await p.waitForTimeout(150);
+    await p.click("#tabOneCBtn"); await quiet(p, 150);
     const n0 = await p.evaluate(() => onec.parts.length);
-    await p.click("#ocAddBtn"); await p.waitForTimeout(100);
+    await p.click("#ocAddBtn"); await quiet(p, 100);
     eq(await p.textContent("#ocEditTitle"), "Новая позиция 1C:", "окно новой позиции");
     eq(await p.isVisible("#ocEditQty"), true, "поле остатка");
     await p.fill("#ocEditCode", "111"); await p.fill("#ocEditName", "Дубль");
-    await p.click("#ocEditSave"); await p.waitForTimeout(100);   // alert «код уже есть» принимается сам
+    await p.click("#ocEditSave"); await quiet(p, 100);   // alert «код уже есть» принимается сам
     eq(await p.evaluate(() => onec.parts.length), n0, "дубль кода не добавлен");
     await p.fill("#ocEditCode", "555"); await p.fill("#ocEditName", "Гайка М8"); await p.fill("#ocEditQty", "40");
     await p.click('#ocEditModel [data-model="YGW 5.0"]'); await p.click('#ocEditCat [data-model="scooter"]');
-    await p.click("#ocEditSave"); await p.waitForTimeout(300);
+    await p.click("#ocEditSave"); await quiet(p, 300);
     eq(await p.evaluate(() => onec.parts[onec.parts.length - 1]), { code: "555", name: "Гайка М8", qty: 40, model: "YGW 5.0", cat: "scooter" }, "позиция добавлена");
     eq(await p.isVisible("#ocEditOverlay"), false, "окно закрыто");
     eq(await p.$$eval("#oc-body-parts tr.row-flash", (a) => a.length), 1, "новая строка подсвечена");
     await sync(p);
     assert(s.kv("potreblenie_onec_v1").parts.some((x) => x.code === "555"), "сохранено на сервере");
-    await p.click("#ocUndoBtn"); await p.waitForTimeout(150);
+    await p.click("#ocUndoBtn"); await quiet(p, 150);
     eq(await p.evaluate(() => onec.parts.length), n0, "↶ убирает добавленную");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
   async "склад: окно правки — компактно, мимо не закрывается, фон стоит"() {
     const s = seededServer(), d = await device(s, { width: 390, height: 500, touch: true }), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
     await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
-    await p.waitForTimeout(100);
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(200);
+    await quiet(p, 100);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 200);
     eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Модель", "Узел 5.0", "В коробке", "Размер Д/Ш/В"], "категория, модель и узел — подпись слева");
     const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
     assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
-    await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await p.waitForTimeout(200);
-    await p.mouse.click(5, 5); await p.waitForTimeout(100);
+    await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await quiet(p, 200);
+    await p.mouse.click(5, 5); await quiet(p, 100);
     eq(await p.isVisible("#whEditOverlay .modal-box"), true, "нажатие мимо окна его не закрывает");
-    await p.click("#whEditCancel"); await p.waitForTimeout(150);
+    await p.click("#whEditCancel"); await quiet(p, 150);
     eq(await p.isVisible("#whEditOverlay .modal-box"), false, "«Отмена» закрывает");
     eq(await p.evaluate(() => pageYOffset), 400, "страница под окном не прокрутилась");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -1027,16 +1045,16 @@ const tests = {
     s.seed("potreblenie_warehouse_v1", { parts: [{ code: "531XX40-01-0 / 531SQ40-01-0", name: "Левый защитный кожух тормоза", model: "YGW 5.0", cat: "scooter", qty: 0 }], consumables: [] });
     s.seed("potreblenie_onec_v1", { parts: [{ code: "531XX40-01-0", name: "Левый защитный кожух тормоза", qty: 7 }], consumables: [] });
     const d = await device(s, { width: 390, height: 700, touch: true }), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
-    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(150);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 150);
     eq(await p.textContent("#wh-body-parts .wh-ph-code"), "531XX40-01-0/531SQ40-01-0", "оба кода через «/»");
     const r = await p.$$eval("#wh-body-parts .wh-ph-code .code-text", (a) => a.map((e) => e.getBoundingClientRect()));
     const box = await p.$eval("#wh-body-parts .wh-ph-code", (e) => e.getBoundingClientRect());
     assert(Math.abs(r[0].top - r[1].top) < 2, "в одну строку");
     assert(r[1].right <= box.right, "влезают в ячейку");
-    await p.tap('#wh-body-parts .code-text[data-code="531SQ40-01-0"]'); await p.waitForTimeout(100);
+    await p.tap('#wh-body-parts .code-text[data-code="531SQ40-01-0"]'); await quiet(p, 100);
     eq(await p.$$eval("#wh-body-parts .code-copied", (a) => a.map((x) => x.dataset.code)), ["531SQ40-01-0"], "скопирован второй код");
-    await p.tap('#wh-body-parts .code-text[data-code="531XX40-01-0"]'); await p.waitForTimeout(100);
+    await p.tap('#wh-body-parts .code-text[data-code="531XX40-01-0"]'); await quiet(p, 100);
     eq(await p.$$eval("#wh-body-parts .code-copied", (a) => a.map((x) => x.dataset.code)), ["531XX40-01-0"], "скопирован первый код");
     eq(await p.evaluate(() => selectedWH.parts.size), 0, "нажатие на код карточку не отмечает");
     eq(await p.$$eval("#wh-body-parts .alt-code", (a) => a.length), 0, "код 1С (один из двух) повторно не пишется");
@@ -1046,26 +1064,26 @@ const tests = {
 
   async "склад: модель — раскрывающимся списком, можно все три"() {
     const s = seededServer(), d = await device(s, { width: 390, height: 700, touch: true }), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 150);
     eq(await p.textContent("#whEditModelLabel"), "5.0", "на кнопке — модель позиции");
     eq(await p.isVisible("#whEditModel"), false, "список закрыт");
-    await p.tap("#whEditModelBtn"); await p.waitForTimeout(100);
-    await p.tap('#whEditModel [data-model="YGW 4.0"]'); await p.tap('#whEditModel [data-model="9Bot"]'); await p.waitForTimeout(100);
+    await p.tap("#whEditModelBtn"); await quiet(p, 100);
+    await p.tap('#whEditModel [data-model="YGW 4.0"]'); await p.tap('#whEditModel [data-model="9Bot"]'); await quiet(p, 100);
     eq(await p.isVisible("#whEditModel"), true, "список не закрывается при выборе");
     eq(await p.textContent("#whEditModelLabel"), "4.0 · 5.0 · 9Bot", "отмечены все три");
     eq(await p.$$eval("#whEditGroups select", (a) => a.map((x) => x.dataset.model)), ["YGW 4.0", "YGW 5.0"], "узлы — у 4.0 и 5.0");
-    await p.tap("#whEditName"); await p.waitForTimeout(100);
+    await p.tap("#whEditName"); await quiet(p, 100);
     eq(await p.isVisible("#whEditModel"), false, "нажатие мимо списка закрывает его");
-    await p.tap("#whEditSave"); await p.waitForTimeout(200);
+    await p.tap("#whEditSave"); await quiet(p, 200);
     const it = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333"));
     eq([it.model, it.model2, it.model3], ["YGW 4.0", "YGW 5.0", "9Bot"], "сохранены три модели");
     eq(await p.evaluate(() => modelsOf(onec.parts.find((x) => x.code === "333"))), ["YGW 4.0", "YGW 5.0", "9Bot"], "и у позиции 1С");
     eq(await p.$$eval('#wh-body-parts tr[data-index] .wh-ph-model span', (a) => a.map((x) => x.textContent).filter((t) => t === "9Bot").length), 1, "в карточке — 9Bot");
     // снять две — останется одна
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 150);
     await p.tap("#whEditModelBtn"); await p.tap('#whEditModel [data-model="YGW 4.0"]'); await p.tap('#whEditModel [data-model="9Bot"]');
-    await p.tap("#whEditSave"); await p.waitForTimeout(200);
+    await p.tap("#whEditSave"); await quiet(p, 200);
     const it2 = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333"));
     eq([it2.model, it2.model2, it2.model3], ["YGW 5.0", undefined, undefined], "лишние поля убраны");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -1078,21 +1096,21 @@ const tests = {
     Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg" });
     const d = await device(s, { width: 1000, height: 700 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.paddingBottom = "3000px"; });
-    await p.waitForTimeout(300);
+    await quiet(p, 300);
     await p.evaluate(() => window.scrollTo(0, 400)); const y0 = await p.evaluate(() => window.scrollY);
-    await p.evaluate(() => document.querySelector("tr.has-photo .wh-ph-img").click()); await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector("tr.has-photo .wh-ph-img").click()); await quiet(p, 300);
     eq(await p.isVisible("#photoView img"), true, "фото открылось");
     eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), true, "фон заперт");
     const sc = () => p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).a);
-    await p.mouse.move(500, 350); await p.mouse.wheel(0, -1200); await p.waitForTimeout(100);
+    await p.mouse.move(500, 350); await p.mouse.wheel(0, -1200); await quiet(p, 100);
     assert(await sc() > 1.5, "колесо вверх — фото крупнее");
     const tx0 = await p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).e);
-    await p.mouse.down(); await p.mouse.move(560, 350, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(100);
+    await p.mouse.down(); await p.mouse.move(560, 350, { steps: 5 }); await p.mouse.up(); await quiet(p, 100);
     eq(await p.isVisible("#photoView img"), true, "после перетаскивания фото не закрылось");
     assert(await p.$eval("#photoView img", (i) => new DOMMatrix(getComputedStyle(i).transform).e) !== tx0, "фото сдвинулось");
-    await p.mouse.wheel(0, 3000); await p.waitForTimeout(100);
+    await p.mouse.wheel(0, 3000); await quiet(p, 100);
     eq(await sc(), 1, "колесо вниз — обратно до 1");
-    await p.mouse.click(500, 350); await p.waitForTimeout(100);
+    await p.mouse.click(500, 350); await quiet(p, 100);
     eq(await p.isVisible("#photoView"), false, "нажатие закрывает");
     eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), false, "замок снят");
     eq(await p.evaluate(() => window.scrollY), y0, "прокрутка страницы на месте");
@@ -1103,15 +1121,15 @@ const tests = {
     for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 760, touch: true }]) {
       const s = seededServer(), d = await device(s, size), p = await d.open("/uchet/"); await sync(p);
       await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.querySelector("#viewWarehouse .table-scroll").style.minHeight = "4000px"; });
-      await p.waitForTimeout(200);
-      await p.evaluate(() => window.scrollTo(0, 1200)); await p.waitForTimeout(200);
+      await quiet(p, 200);
+      await p.evaluate(() => window.scrollTo(0, 1200)); await quiet(p, 200);
       const r = await p.evaluate(() => ({ head: Math.round(document.querySelector("#viewWarehouse .section-head").getBoundingClientRect().top),
         search: Math.round(document.getElementById("stickyTop").getBoundingClientRect().bottom), y: window.scrollY }));
       assert(r.y > 1000, "страница прокрутилась");
 
       assert(Math.abs(r.head - r.search) <= 1, `${size.width}: фильтры сразу под поиском (${r.head} / ${r.search})`);
       eq(await p.evaluate(() => { const b = document.getElementById("whUndoBtn").getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === document.getElementById("whUndoBtn"); }), true, "↶ видна и нажимается");
-      await p.click("#whTitle"); await p.waitForTimeout(150);
+      await p.click("#whTitle"); await quiet(p, 150);
       eq(await p.isVisible("#whFilterPanel"), true, "список категорий открывается");
       eq(d.errors, [], "ошибки страницы"); await d.close();
     }
@@ -1122,10 +1140,10 @@ const tests = {
     s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333").code = "531XX40-01-0 / 531SQ40-01-0";
     const d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await d.ctx.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
-    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await p.waitForTimeout(200);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
     await addItem(p, "Мотор-колесо", 1);
     eq(await p.$$eval("#body-parts .code-split .code-text", (a) => a.map((x) => x.dataset.code)), ["531XX40-01-0", "531SQ40-01-0"], "два отдельных кода");
-    await p.click('#body-parts .code-text[data-code="531SQ40-01-0"]'); await p.waitForTimeout(150);
+    await p.click('#body-parts .code-text[data-code="531SQ40-01-0"]'); await quiet(p, 150);
     eq(await p.$$eval("#body-parts .code-text.code-copied", (a) => a.map((x) => x.dataset.code)), ["531SQ40-01-0"], "подсвечен только нажатый");
     const clip = await p.evaluate(() => navigator.clipboard.readText().catch(() => null));
     if (clip !== null) eq(clip, "531SQ40-01-0", "в буфере — один код");
@@ -1135,7 +1153,7 @@ const tests = {
   async "заказы: всплывающее «Новый заказ» у hleb"() {
     const s = seededServer(), t = new Date().toISOString();
     s.db.parts_orders.push({ id: "old1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, items: [{ code: "111", name: "Болт М6", qty: 1 }] });
-    const d = await device(s), p = await d.open("/uchet/"); await sync(p); await p.waitForTimeout(300);
+    const d = await device(s), p = await d.open("/uchet/"); await sync(p); await quiet(p, 300);
     eq(await p.$$eval("#ordNotes .ord-note", (a) => a.length), 0, "первый запуск: старые заказы не всплывают");
     s.db.parts_orders.push({ id: "new1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, cell: "7",
       items: [{ code: "111", name: "Болт М6", qty: 3 }, { code: "333", name: "Мотор-колесо", qty: 1 }] });
@@ -1145,12 +1163,12 @@ const tests = {
     const r = await p.$eval("#ordNotes .ord-note", (e) => { const b = e.getBoundingClientRect(); return { right: innerWidth - b.right, bottom: innerHeight - b.bottom }; });
     assert(r.right < 40 && r.bottom < 40, "в правом нижнем углу " + JSON.stringify(r));
     assert(/2 позиции/.test(await p.$eval("#ordNotes .ord-note", (e) => e.textContent)), "число позиций");
-    await p.evaluate(() => loadOrders()); await p.waitForTimeout(200);
+    await p.evaluate(() => loadOrders()); await quiet(p, 200);
     eq(await p.$$eval("#ordNotes .ord-note", (a) => a.length), 1, "повторная загрузка не дублирует");
     await p.click("#ordNotes .ord-note-open"); await p.waitForTimeout(500);
     eq(await p.evaluate(() => [currentTab, ordCurrent]), ["orders", "new1"], "«Открыть» — сразу этот заказ");
     eq(await p.$$eval("#ordNotes .ord-note", (a) => a.length), 0, "окно ушло");
-    await p.reload(); await sync(p); await p.waitForTimeout(400);
+    await p.reload(); await sync(p); await quiet(p, 400);
     eq(await p.$$eval("#ordNotes .ord-note", (a) => a.length), 0, "после перезагрузки не повторяется");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
@@ -1161,13 +1179,13 @@ const tests = {
     s.db.files["cat5/333.jpg"] = png;
     Object.assign(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.find((x) => x.code === "333"), { photo: "cat5/333.jpg" });
     const d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(200);
+    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 200);
     for (const code of ["333", "111"]) {
-      await p.evaluate((c) => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === c)), code); await p.waitForTimeout(150);
+      await p.evaluate((c) => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === c)), code); await quiet(p, 150);
       eq(await p.isVisible("#whEditBox"), true, "поле «В коробке» есть");
       const lab = await p.$$eval("#whEditOverlay .field-label", (a) => a.filter((e) => e.offsetParent).map((e) => e.textContent.trim()));
       assert(lab.indexOf("В коробке") === lab.findIndex((x) => /^Ключевые/.test(x)) + 1, "сразу после ключевых слов: " + lab.join(" | "));
-      await p.fill("#whEditBox", code === "333" ? "50" : "12"); await p.click("#whEditSave"); await p.waitForTimeout(200);
+      await p.fill("#whEditBox", code === "333" ? "50" : "12"); await p.click("#whEditSave"); await quiet(p, 200);
     }
     eq(await p.evaluate(() => ["333", "111"].map((c) => warehouse.parts.find((x) => x.code === c).box)), [50, 12], "сохранено числом");
     await sync(p); eq(s.kv("potreblenie_warehouse_v1").parts.find((x) => x.code === "333").box, 50, "ушло на сервер");
@@ -1180,13 +1198,13 @@ const tests = {
     const w = await p.$$eval('#wh-body-parts .wh-ph-photo', (a) => a.map((e) => Math.round(e.getBoundingClientRect().width)));
     eq(new Set(w).size, 1, "ширина фото у всех карточек одна");
     // пустое — поле убирается
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await p.waitForTimeout(150);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "111"))); await quiet(p, 150);
     eq(await p.inputValue("#whEditBox"), "12", "в окне — сохранённое");
-    await p.fill("#whEditBox", ""); await p.click("#whEditSave"); await p.waitForTimeout(200);
+    await p.fill("#whEditBox", ""); await p.click("#whEditSave"); await quiet(p, 200);
     eq(await p.evaluate(() => "box" in warehouse.parts.find((x) => x.code === "111")), false, "пусто — поля нет");
     await d.close();
     const m = await device(s, { width: 390, height: 760, touch: true }), q = await m.open("/uchet/"); await sync(q);
-    await q.tap("#tabWarehouseBtn"); await q.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await q.waitForTimeout(200);
+    await q.tap("#tabWarehouseBtn"); await q.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(q, 200);
     eq(await q.$eval('#wh-body-parts tr:has(.code-text[data-code="333"]) .wh-ph-box', (b) => !!b.offsetParent), false, "на телефоне не показывается");
     eq(d.errors.concat(m.errors), [], "ошибки страницы"); await m.close();
   },
@@ -1280,36 +1298,36 @@ const tests = {
     const m = await device(s, { width: 390, height: 760, touch: true }), r = await m.open("/uchet/"); await sync(r);
     eq(await r.isVisible("#tabMapBtn"), true, "на телефоне есть (значком)");
     eq(await r.evaluate(() => { const b = document.getElementById("profileBtn").getBoundingClientRect(); return b.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; }), true, "вкладки помещаются в шапку");
-    await r.tap("#tabMapBtn"); await r.waitForTimeout(400);
+    await r.tap("#tabMapBtn"); await quiet(r, 400);
     eq(await r.evaluate(() => [currentTab, mapLayout().racks.length]), ["map", 1], "карта открылась на телефоне");
     eq(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "без прокрутки вбок");
     eq([await r.$eval("#mapPlan", (g) => getComputedStyle(g).touchAction), await r.$eval("#mapPlan .mp-item", (g) => getComputedStyle(g).touchAction)], ["pan-y", "auto"], "пальцем стеллаж не тащится — листается страница");
     eq(await r.isVisible("#mapAddRackBtn"), false, "кнопки — в «Действия»");
     eq(await r.isVisible("#mapPlan"), false, "план — по кнопке");
-    await r.tap("#mapPlanBtn"); await r.waitForTimeout(100);
+    await r.tap("#mapPlanBtn"); await quiet(r, 100);
     eq(await r.isVisible("#mapPlan"), true, "«План сверху» открывает план");
-    await r.tap("#mapMenuBtn"); await r.waitForTimeout(100);
-    await r.tap("#mapAddRackBtn"); await r.waitForTimeout(100);
+    await r.tap("#mapMenuBtn"); await quiet(r, 100);
+    await r.tap("#mapAddRackBtn"); await quiet(r, 100);
     eq(await r.evaluate(() => mapLayout().racks.length), 2, "добавление с телефона");
     eq(await r.isVisible("#mapAddRackBtn"), false, "меню закрылось после действия");
     // стрелки для выбранного стеллажа
     eq(await r.isVisible("#mapPad"), true, "стрелки появились");
     const x0 = await r.evaluate(() => mapFind(mapSel).o.x);
-    await r.tap('#mapPad [data-mv="r"]'); await r.waitForTimeout(80);
-    await r.tap('#mapPad [data-mv="step"]'); await r.tap('#mapPad [data-mv="r"]'); await r.waitForTimeout(80);
+    await r.tap('#mapPad [data-mv="r"]'); await quiet(r, 80);
+    await r.tap('#mapPad [data-mv="step"]'); await r.tap('#mapPad [data-mv="r"]'); await quiet(r, 80);
     eq(await r.evaluate(() => mapFind(mapSel).o.x) - x0, 550, "▶ на 5 см, потом на 50 см");
-    await r.tap('#mapPad [data-mv="rot"]'); await r.waitForTimeout(80);
+    await r.tap('#mapPad [data-mv="rot"]'); await quiet(r, 80);
     eq(await r.evaluate(() => mapFind(mapSel).o.rot), 90, "↻ поворот");
-    await r.tap('#mapPad [data-mv="done"]'); await r.waitForTimeout(80);
+    await r.tap('#mapPad [data-mv="done"]'); await quiet(r, 80);
     // пальцем в 3D стеллаж не тащится (двигают стрелками)
     await r.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 });
     const pl = await r.evaluate(() => { const o = mapLayout().racks[0]; return [o.id, o.x, o.y]; });
-    await r.evaluate(() => document.getElementById("map3d").scrollIntoView({ block: "center" })); await r.waitForTimeout(150);
+    await r.evaluate(() => document.getElementById("map3d").scrollIntoView({ block: "center" })); await quiet(r, 150);
     const at = await r.evaluate((id) => map3d.screenOf(id), pl[0]);
     eq(await r.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return !!e && e.tagName === "CANVAS"; }, at), true, "стеллаж виден в 3D");
     const cdp = await r.context().newCDPSession(r);
     const touch = (type, dx) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at.x + dx, y: at.y + dx }] });
-    await touch("touchStart", 0); for (let i = 1; i <= 6; i++) await touch("touchMove", i * 10); await touch("touchEnd", 60); await r.waitForTimeout(150);
+    await touch("touchStart", 0); for (let i = 1; i <= 6; i++) await touch("touchMove", i * 10); await touch("touchEnd", 60); await quiet(r, 150);
     eq(await r.evaluate((id) => { const o = mapLayout().racks.find((x) => x.id === id); return [o.id, o.x, o.y]; }, pl[0]), pl, "палец по стеллажу в 3D его не двигает");
     eq(await r.isVisible("#mapPad"), false, "✓ — стрелки убрались");
     eq(d.errors.concat(d2.errors, m.errors), [], "ошибки страницы"); await d.close(); await d2.close(); await m.close();
@@ -1818,18 +1836,18 @@ const tests = {
 
   async "склад и карта: «Размер Д/Ш/В» и коробка с деталью — размер и количество со «Склада»"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await p.waitForTimeout(200);
-    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await p.waitForTimeout(150);
+    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 200);
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 150);
     const lab = await p.$$eval("#whEditOverlay .field-label", (a) => a.filter((e) => e.offsetParent).map((e) => e.textContent.trim()));
     eq(lab.indexOf("Размер Д/Ш/В"), lab.indexOf("В коробке") + 1, "сразу после «В коробке»");
-    await p.fill("#whEditDims", "400/300"); await p.click("#whEditSave"); await p.waitForTimeout(150);
+    await p.fill("#whEditDims", "400/300"); await p.click("#whEditSave"); await quiet(p, 150);
     eq(await p.evaluate(() => "dims" in warehouse.parts.find((x) => x.code === "333")), false, "два числа — не сохранилось");
-    await p.fill("#whEditBox", "20"); await p.fill("#whEditDims", "400 / 300 / 250"); await p.click("#whEditSave"); await p.waitForTimeout(200);
+    await p.fill("#whEditBox", "20"); await p.fill("#whEditDims", "400 / 300 / 250"); await p.click("#whEditSave"); await quiet(p, 200);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").dims), [400, 300, 250], "размер сохранён");
     await sync(p); eq(s.kv("potreblenie_warehouse_v1").parts.find((x) => x.code === "333").dims, [400, 300, 250], "ушло на сервер");
     // карта: коробка с деталью — размер Ш×Д×В и количество «В коробке»
-    await p.click("#tabMapBtn"); await p.waitForTimeout(300);
-    await p.click("#mapAddRackBtn"); await p.waitForTimeout(100);
+    await p.click("#tabMapBtn"); await quiet(p, 300);
+    await p.click("#mapAddRackBtn"); await quiet(p, 100);
     await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 450; r.shelves = [100, 730, 1370, 2000]; mapRender(); });
     const lbl = await p.evaluate(() => mapPartLabel(warehouse.parts.find((x) => x.code === "333")));
     // сначала полка, потом «+ Коробка»: деталь подставляет количество и размер, «Поставить» — на выбранную полку
@@ -1844,13 +1862,13 @@ const tests = {
     eq(b.bad, false, "встала без ошибок");
     // ящик 500 вглубь на полке 450 — свисает вперёд на 50, без подсветки
     await addBox(p, "green").catch(async () => { await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); }); await addBox(p, "green"); });
-    await p.waitForTimeout(100);
+    await quiet(p, 100);
     eq(await p.evaluate(() => { const b = mapLayout().boxes[1]; return [b.y, mapBoxProblems(mapLayout()).has(b.id)]; }), [-50, false], "ящик глубже полки свисает вперёд");
     // обычная коробка + деталь в «Содержимое» — тоже подхватывает размер и количество
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
     await p.fill('#mapSide [data-k="add.part"]', ""); await p.press('#mapSide [data-k="add.part"]', "Enter"); await tick(p);
-    await addBox(p, "carton"); await p.waitForTimeout(100);
-    await p.fill('#mapSide [data-k="item.part"][data-i="0"]', lbl); await p.press('#mapSide [data-k="item.part"][data-i="0"]', "Enter"); await p.waitForTimeout(100);
+    await addBox(p, "carton"); await quiet(p, 100);
+    await p.fill('#mapSide [data-k="item.part"][data-i="0"]', lbl); await p.press('#mapSide [data-k="item.part"][data-i="0"]', "Enter"); await quiet(p, 100);
     eq(await p.evaluate(() => { const b = mapLayout().boxes[2]; return [b.size, b.items[0].qty]; }), [{ w: 300, d: 400, h: 250 }, 20], "деталь в коробке — размер и количество со «Склада»");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
@@ -1944,11 +1962,11 @@ const tests = {
 
   async "склад: поиск подсвечивает карточку"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.waitForTimeout(150);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
     await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); });
     const bg = (sel) => p.$eval(sel, (e) => getComputedStyle(e).backgroundColor);
     const plain = await bg('#wh-body-parts tr[data-index] td');
-    await p.fill("#whSearchInput", "отвертка"); await p.waitForTimeout(200); await p.evaluate(() => goToMatch("wh", 1)); await p.waitForTimeout(200);
+    await p.fill("#whSearchInput", "отвертка"); await quiet(p, 200); await p.evaluate(() => goToMatch("wh", 1)); await quiet(p, 200);
     eq(await p.$$eval("#wh-body-parts tr.row-current", (a) => a.length), 1, "найдена одна");
     assert(await bg("#wh-body-parts tr.row-current td") !== plain, "найденная карточка подсвечена");
     eq(d.errors, [], "ошибки страницы"); await d.close();
@@ -1958,37 +1976,37 @@ const tests = {
     const s = seededServer(), t = new Date().toISOString();
     s.db.parts_orders.push({ id: "ord1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, accounted_at: null,
       items: [{ code: "111", name: "Болт М6", qty: 3 }, { code: "", name: "Шайба 8", qty: 2 }] });
-    const h = await device(s), q = await h.open("/uchet/"); await sync(q); await q.waitForTimeout(200);
-    await q.click("#tabOrdersBtn"); await q.waitForTimeout(150); await q.click("#ordCards .t-card"); await q.waitForTimeout(150);
-    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await q.waitForTimeout(100);
+    const h = await device(s), q = await h.open("/uchet/"); await sync(q); await quiet(q, 200);
+    await q.click("#tabOrdersBtn"); await quiet(q, 150); await q.click("#ordCards .t-card"); await quiet(q, 150);
+    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await quiet(q, 100);
     eq(await q.textContent("#ordIdentTitle"), "Заменить деталь", "окно замены");
     eq(await q.inputValue("#ordIdentName"), "Болт М6", "в поле — текущая деталь");
     await q.click("#ordIdentCancel");
     eq(s.db.parts_orders[0].items[0].code, "111", "«Отмена» — без изменений");
-    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await q.waitForTimeout(100);
-    await q.fill("#ordIdentName", "отвертка"); await q.waitForTimeout(150);
-    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await q.waitForTimeout(200);
+    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await quiet(q, 100);
+    await q.fill("#ordIdentName", "отвертка"); await quiet(q, 150);
+    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await quiet(q, 200);
     eq(s.db.parts_orders[0].items[0], { code: "444", name: "Отвертка крестовая", qty: 3, was: { code: "111", name: "Болт М6" } }, "строка заменена, прежняя — в was");
     eq(s.db.parts_orders[0].status, "new", "замена сборку не начинает");
     eq(await q.textContent('#ordBody tr[data-i="0"] .ord-was'), "было: 111 — Болт М6", "у hleb — «было»");
     // ремонтник видит замену
     const r = await device(s, { login: "ivan", role: "repair", width: 390, touch: true }), p = await r.open("/zakaz/");
-    await p.waitForTimeout(300); await p.evaluate(() => selectOrder("ord1")); await p.waitForTimeout(150);
+    await quiet(p, 300); await p.evaluate(() => selectOrder("ord1")); await quiet(p, 150);
     eq(await p.textContent('#zkBody tr[data-i="0"] td.name'), "Отвертка крестовая" + "вместо: 111 — Болт М6", "у ремонтника — новая и «вместо»");
     // сборка: правка ремонтника принимается — замена не теряется
-    await q.click('#ordBody tr[data-i="1"] .chk-toggle'); await q.waitForTimeout(150);
+    await q.click('#ordBody tr[data-i="1"] .chk-toggle'); await quiet(q, 150);
     eq(s.db.parts_orders[0].status, "picking", "сборка");
-    await p.evaluate(() => loadOrders()); await p.waitForTimeout(100);
+    await p.evaluate(() => loadOrders()); await quiet(p, 100);
     const zq = '#zkBody tr[data-i="1"] .zk-qty';
     await p.fill(zq, "4"); await p.press(zq, "Tab"); await p.waitForTimeout(800);
-    await q.evaluate(() => loadOrders()); await q.click("#ordRefreshBtn"); await q.waitForTimeout(100);
-    await q.click("#ordChAccept"); await q.waitForTimeout(150);
+    await q.evaluate(() => loadOrders()); await q.click("#ordRefreshBtn"); await quiet(q, 100);
+    await q.click("#ordChAccept"); await quiet(q, 150);
     eq(s.db.parts_orders[0].hleb_items.map((it) => [it.code, it.name, it.qty]), [["444", "Отвертка крестовая", 3], ["", "Шайба 8", 4]], "после «Принять» замена на месте");
     // во время сборки — снова заменить и вернуть как было
-    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await q.waitForTimeout(100);
+    await q.click('#ordBody tr[data-i="0"] .ord-name-edit'); await quiet(q, 100);
     eq(await q.textContent("#ordIdentHelp"), "Ремонтник просил: 111 — Болт М6.", "в окне — что просил ремонтник");
-    await q.fill("#ordIdentName", "болт"); await q.waitForTimeout(150);
-    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await q.waitForTimeout(200);
+    await q.fill("#ordIdentName", "болт"); await quiet(q, 150);
+    await q.click("#ordIdentSuggest .suggest-item"); await q.click("#ordIdentSave"); await quiet(q, 200);
     eq(s.db.parts_orders[0].hleb_items[0], { code: "111", name: "Болт М6", qty: 3 }, "вернули как было — «было» убрано");
     eq(h.errors.concat(r.errors), [], "ошибки страницы"); await h.close(); await r.close();
   },
@@ -1997,10 +2015,10 @@ const tests = {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty, wh: true })), consumables: [] });
     const r = await device(s, { login: "ivan", role: "repair", width: 390, height: 700, touch: true }), p = await r.open("/zakaz/");
-    await p.waitForTimeout(300); await p.tap("#zkTabStock"); await p.waitForTimeout(200);
+    await quiet(p, 300); await p.tap("#zkTabStock"); await quiet(p, 200);
     const now = () => { const t = new Date().toISOString(); s.db.parts_orders.forEach((o) => { o.created_at = t; }); return p.evaluate((t) => orders.forEach((o) => { o.created_at = t; }), t); };
     const add = async (code, qty) => {
-      await p.tap(`#zkStockBody tr:has(.code-text[data-code="${code}"]) .zk-add`); await p.waitForTimeout(150);
+      await p.tap(`#zkStockBody tr:has(.code-text[data-code="${code}"]) .zk-add`); await quiet(p, 150);
       const where = await p.textContent("#zkAddWhere");
       if (qty) { await p.fill("#zkAddQty", String(qty)); } else await p.tap("#zkAddPlus");
       await p.tap("#zkAddYes"); await p.waitForTimeout(900);
@@ -2019,8 +2037,8 @@ const tests = {
     eq(await add("111", 1), "В новую заявку", "сегодняшнюю отменили — новая");
     eq(s.db.parts_orders.length, 2, "вторая заявка");
     eq(s.db.parts_orders[1].items, [{ code: "111", name: "Болт М6", qty: 1 }], "во второй — деталь");
-    await p.tap("#zkStockBody .zk-add"); await p.waitForTimeout(150);
-    await p.mouse.click(5, 5); await p.waitForTimeout(100);
+    await p.tap("#zkStockBody .zk-add"); await quiet(p, 150);
+    await p.mouse.click(5, 5); await quiet(p, 100);
     eq(await p.isVisible("#zkAddAsk .modal-box"), true, "нажатие мимо окна его не закрывает");
     await p.tap("#zkAddNo");
     eq(await p.isVisible("#zkAddAsk .modal-box"), false, "«Отмена» закрывает");
@@ -2030,7 +2048,7 @@ const tests = {
 
   async "база знаний: ячейки, файлы, просмотр Excel с картинками, роли"() {
     const s = makeServer(), d = await device(s), p = await d.open("/baza/");
-    await p.click("#kbNewBtn"); await p.fill("#kbNameInput", "Каталог"); await p.click("#kbNameYes"); await p.waitForTimeout(300);
+    await p.click("#kbNewBtn"); await p.fill("#kbNameInput", "Каталог"); await p.click("#kbNameYes"); await quiet(p, 300);
     await p.setInputFiles("#kbFileInput", [
       { name: "Каталог.xlsx", mimeType: XLSX_MIME, buffer: fs.readFileSync(path.join(__dirname, "fixtures", "pictures.xlsx")) },
       { name: "старый.doc", mimeType: "application/msword", buffer: Buffer.from("x") }]);
@@ -2040,17 +2058,17 @@ const tests = {
     await v.waitForSelector(".vw-grid"); await v.waitForTimeout(600);
     eq(await v.$$eval(".vw-sheet-tab", (a) => a.map((t) => t.textContent)), ["Каталог", "Схема"], "листы вкладками");
     eq(await v.$$eval(".vw-floatpic", (a) => a.filter((i) => i.naturalWidth > 0).length), 4, "картинки на листе");
-    await v.click('.vw-sheet-tab[data-i="1"]'); await v.waitForTimeout(400);
+    await v.click('.vw-sheet-tab[data-i="1"]'); await quiet(v, 400);
     eq(await v.$$eval(".vw-floatpic", (a) => a.filter((i) => i.naturalWidth > 0).length), 1, "картинка на втором листе");
-    await v.mouse.move(300, 300); await v.keyboard.down("Control"); await v.mouse.wheel(0, -200); await v.keyboard.up("Control"); await v.waitForTimeout(100);
+    await v.mouse.move(300, 300); await v.keyboard.down("Control"); await v.mouse.wheel(0, -200); await v.keyboard.up("Control"); await quiet(v, 100);
     assert(parseInt(await v.textContent("#vwZoomReset"), 10) > 100, "Ctrl + колесо увеличивает");
     // сменщик на телефоне (приложение на главном экране): только просмотр, файл — в том же окне
     const d2 = await device(s, { login: "sklad", role: "shift", width: 390, touch: true, standalone: true }), q = await d2.open("/baza/");
     eq(await q.isVisible("#kbNewBtn"), false, "сменщик: нет «+»");
-    await q.tap(".t-card"); await q.waitForTimeout(200);
+    await q.tap(".t-card"); await quiet(q, 200);
     eq(await q.$$eval("[data-fact], .t-menu-btn", (a) => a.length), 0, "сменщик: нет кнопок правки");
     await q.tap(".kb-row"); await q.waitForSelector(".vw-grid");
-    await q.tap("#vwBack"); await q.waitForTimeout(400);
+    await q.tap("#vwBack"); await quiet(q, 400);
     eq(await q.isVisible(".kb-row"), true, "«назад» возвращает в ячейку");
     eq(d.errors.concat(d2.errors), [], "ошибки страницы"); await d.close(); await d2.close();
   },
@@ -2062,43 +2080,43 @@ const tests = {
     eq(await p.evaluate(() => [parseCode("https://go.yandex/scooters?number=HC188A"), parseCode("hc188a"), parseCode("https://example.com/")]), ["HC188A", "HC188A", ""], "номер из QR");
     eq(await p.isVisible("#nmCaret"), false, "у мувера нет меню разделов");
     // ручной ввод → выбор номеров: передний и задний
-    await p.fill("#nmManualInput", "hc188a"); await p.tap("#nmManualBtn"); await p.waitForTimeout(100);
+    await p.fill("#nmManualInput", "hc188a"); await p.tap("#nmManualBtn"); await quiet(p, 100);
     eq(await p.textContent("#nmPickCode"), "HC188A", "номер в окне");
-    await p.tap("#nmPickYes"); await p.waitForTimeout(100);
+    await p.tap("#nmPickYes"); await quiet(p, 100);
     eq(await p.$$eval("#nmList .nm-card", (c) => c.length), 0, "без выбора номеров не отправляется");
-    await p.tap('#nmOpts [data-p="front"]'); await p.tap('#nmOpts [data-p="rear"]'); await p.tap("#nmPickYes"); await p.waitForTimeout(200);
+    await p.tap('#nmOpts [data-p="front"]'); await p.tap('#nmOpts [data-p="rear"]'); await p.tap("#nmPickYes"); await quiet(p, 200);
     eq(await p.$$eval("#nmList .nm-card .nm-plates .nm-pl.need", (c) => c.map((x) => x.textContent)), ["Пер", "Зад"], "в очереди: передний и задний");
     // второй мувер сидит за столом: видит самокат и берёт его
     const b = await device(s, { login: "ilya", role: "mover" }), q = await b.open("/nomera/");
     eq(await q.$$eval("#nmList .nm-num", (c) => c.map((x) => x.textContent)), ["HC188A"], "второй мувер видит самокат");
     eq(await q.textContent("#nmCntQueue"), "1", "счётчик очереди");
-    await q.click('#nmList [data-act="take"]'); await q.waitForTimeout(150);
+    await q.click('#nmList [data-act="take"]'); await quiet(q, 150);
     eq(await q.$$eval("#nmList .nm-card", (c) => c.length), 0, "взятый уходит из очереди");
     await q.click('#nmFilter [data-f="work"]');
     eq(await q.textContent("#nmList .nm-st"), "В работе", "статус «В работе»");
     eq(s.db.plate_jobs.find((r) => r.code === "HC188A").taken_by, "ilya", "кто делает");
-    await q.click('#nmList .nm-pl[data-p="front"]'); await q.waitForTimeout(150);
+    await q.click('#nmList .nm-pl[data-p="front"]'); await quiet(q, 150);
     eq(await q.$$eval("#nmList .nm-pl.done", (c) => c.length), 1, "передний отмечен");
-    await q.click('#nmList [data-act="finish"]'); await q.waitForTimeout(150);
+    await q.click('#nmList [data-act="finish"]'); await quiet(q, 150);
     eq(s.db.plate_jobs.find((r) => r.code === "HC188A").status, "done", "все отмечены — «Готово»");
     // повторный скан: «Уже в очереди», потом «Редактировать»
-    await p.evaluate(() => refresh()); await p.waitForTimeout(150);
-    await p.fill("#nmManualInput", "HC188A"); await p.tap("#nmManualBtn"); await p.waitForTimeout(100);
+    await p.evaluate(() => refresh()); await quiet(p, 150);
+    await p.fill("#nmManualInput", "HC188A"); await p.tap("#nmManualBtn"); await quiet(p, 100);
     eq(await p.textContent("#nmPickTitle"), "Уже в очереди", "дубль: сообщение");
     assert((await p.textContent("#nmPickExists")).includes("передний, задний"), "дубль: какие номера");
-    await p.tap("#nmPickYes"); await p.waitForTimeout(80);
+    await p.tap("#nmPickYes"); await quiet(p, 80);
     eq(await p.textContent("#nmPickTitle"), "Изменить номера", "«Редактировать»");
-    await p.tap('#nmOpts [data-p="left"]'); await p.tap("#nmPickYes"); await p.waitForTimeout(200);
+    await p.tap('#nmOpts [data-p="left"]'); await p.tap("#nmPickYes"); await quiet(p, 200);
     const job = s.db.plate_jobs.find((r) => r.code === "HC188A");
     eq([job.need, job.status], [["front", "rear", "left"], "work"], "добавили левый — снова в работе");
     // убрать из очереди может любой мувер
-    await q.evaluate(() => refresh()); await q.waitForTimeout(150);
-    await q.click('#nmFilter [data-f="all"]'); await q.click('#nmList [data-act="del"]'); await q.click("#nmDelYes"); await q.waitForTimeout(150);
+    await q.evaluate(() => refresh()); await quiet(q, 150);
+    await q.click('#nmFilter [data-f="all"]'); await q.click('#nmList [data-act="del"]'); await q.click("#nmDelYes"); await quiet(q, 150);
     eq(s.db.plate_jobs.filter((r) => r.day === TODAY()).length, 0, "убрано из очереди");
     // история: прошлый день отдельным списком, только чтение
-    await q.click("#nmTabHist"); await q.waitForTimeout(150);
+    await q.click("#nmTabHist"); await quiet(q, 150);
     eq(await q.$$eval("#nmHistList .nm-day", (c) => c.length), 1, "в истории один день");
-    await q.click("#nmHistList .nm-day"); await q.waitForTimeout(80);
+    await q.click("#nmHistList .nm-day"); await quiet(q, 80);
     eq([await q.textContent("#nmHistList .nm-num"), await q.$$eval("#nmHistList [data-act]", (c) => c.length)], ["HC001A", 0], "день в истории без кнопок");
     eq([a.errors, b.errors], [[], []], "ошибки страницы"); await a.close(); await b.close();
   },
@@ -2110,8 +2128,8 @@ const tests = {
     eq(await p.textContent("#nmPickCode"), "HC188A", "номер прочитан со снимка QR");
     await p.tap("#nmPickNo");
     // роли: мувер — только «Номера», ремонтник — только заявки, hleb — меню с «Номера»
-    for (const url of ["/uchet/", "/baza/", "/zakaz/"]) { const x = await a.open(url); await x.waitForTimeout(300); assert(x.url().includes("/nomera/"), "мувера из " + url + " уводит в «Номера»"); }
-    const r = await device(s, { login: "ivan", role: "repair" }), z = await r.open("/nomera/"); await z.waitForTimeout(300);
+    for (const url of ["/uchet/", "/baza/", "/zakaz/"]) { const x = await a.open(url); await quiet(x, 300); assert(x.url().includes("/nomera/"), "мувера из " + url + " уводит в «Номера»"); }
+    const r = await device(s, { login: "ivan", role: "repair" }), z = await r.open("/nomera/"); await quiet(z, 300);
     assert(z.url().includes("/zakaz/"), "ремонтника из «Номеров» уводит в заявки");
     const h = await device(s, { login: "hleb", role: "requester" }), u = await h.open("/uchet/");
     eq(await u.isVisible("#modNomeraLink") || await u.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "у hleb в меню есть «Номера»");
@@ -2125,22 +2143,22 @@ const tests = {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });
     s.db.parts_orders.push({ id: "o1", author: "ivan", items: [{ code: "111", name: "Болт М6", qty: 2 }], status: "new", created_at: "2026-01-01T10:00:00Z", sent_at: "2026-01-01T10:01:00Z", accounted_at: null, updated_at: "2026-01-01T10:01:00Z" });
-    const f = await device(s, { login: "brig", role: "foreman" }), u = await f.open("/uchet/"); await u.waitForTimeout(300);
+    const f = await device(s, { login: "brig", role: "foreman" }), u = await f.open("/uchet/"); await quiet(u, 300);
     assert(u.url().includes("/uchet/"), "бригадира не переадресует");
     eq(await u.evaluate(() => ["tabOrdersBtn", "tabWarehouseBtn", "tabOneCBtn", "tabInvBtn", "tabMapBtn"].map((id) => { const e = document.getElementById(id); return !e.hidden && getComputedStyle(e).display !== "none"; })), [true, true, false, false, false], "вкладки: «Заказы» и «Склад» есть, «1С», инвентаризации и карты нет");
     eq(await u.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "в меню есть «Номера»");
     // учёт как у сменщика: склад — каталог с сервера, правок нет
-    await u.evaluate(() => document.getElementById("tabWarehouseBtn").click()); await u.waitForTimeout(300);
+    await u.evaluate(() => document.getElementById("tabWarehouseBtn").click()); await quiet(u, 300);
     eq(await u.$$eval("#wh-body-parts .wh-card, #wh-body-parts tr", (c) => c.length) > 0, true, "склад показан из каталога");
     eq(await u.$$eval(".wh-menu-btn", (b) => b.filter((x) => getComputedStyle(x).display !== "none").length), 0, "на «Складе» нет кнопок правки");
     eq(await u.evaluate(() => isShift() && warehouse.parts.length), 4, "данные склада — из каталога");
-    await u.waitForTimeout(450); await u.evaluate(() => document.getElementById("tabOrdersBtn").click()); await u.waitForTimeout(400);
+    await u.waitForTimeout(450); await u.evaluate(() => document.getElementById("tabOrdersBtn").click()); await quiet(u, 400);
     eq(await u.$$eval("#ordCards .t-card", (c) => c.length), 1, "бригадир видит заказ ремонтника");
     const k = await f.open("/baza/"); eq(await k.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "в «Базе знаний» есть пункт «Номера»");
     const n = await f.open("/nomera/"); eq(await n.isVisible("#nmCaret"), true, "в «Номерах» есть меню разделов");
-    await n.fill("#nmManualInput", "HC777B"); await n.click("#nmManualBtn"); await n.click('#nmOpts [data-p="front"]'); await n.click("#nmPickYes"); await n.waitForTimeout(150);
+    await n.fill("#nmManualInput", "HC777B"); await n.click("#nmManualBtn"); await n.click('#nmOpts [data-p="front"]'); await n.click("#nmPickYes"); await quiet(n, 150);
     eq(s.db.plate_jobs.length, 1, "бригадир добавляет самокат");
-    const r = await device(s, { login: "ivan", role: "repair" }); const z = await r.open("/nomera/"); await z.waitForTimeout(300);
+    const r = await device(s, { login: "ivan", role: "repair" }); const z = await r.open("/nomera/"); await quiet(z, 300);
     assert(z.url().includes("/zakaz/"), "ремонтник по-прежнему в заявках");
     eq(f.errors, [], "ошибки страницы"); await f.close(); await r.close();
   },
@@ -2161,22 +2179,22 @@ const tests = {
       Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: gum }, configurable: true });
     });
     const p = await a.open("/nomera/");
-    await p.tap("#nmScanBtn"); await p.waitForTimeout(400);
+    await p.tap("#nmScanBtn"); await quiet(p, 400);
     eq(await p.isVisible("#nmTorchBtn"), true, "кнопка фонарика есть, если камера умеет");
-    await p.tap("#nmTorchBtn"); await p.waitForTimeout(100);
+    await p.tap("#nmTorchBtn"); await quiet(p, 100);
     eq([await p.textContent("#nmTorchBtn"), await p.evaluate(() => window.__torch)], ["Фонарик: вкл", [true]], "фонарик включён");
-    await p.tap("#nmTorchBtn"); await p.waitForTimeout(100);
+    await p.tap("#nmTorchBtn"); await quiet(p, 100);
     eq(await p.textContent("#nmTorchBtn"), "Фонарик: выкл", "фонарик выключен");
-    await p.tap("#nmTorchBtn"); await p.tap("#nmScanClose"); await p.waitForTimeout(150);
+    await p.tap("#nmTorchBtn"); await p.tap("#nmScanClose"); await quiet(p, 150);
     eq((await p.evaluate(() => window.__torch)).slice(-1), [false], "при закрытии сканера фонарик гасится");
-    await p.tap("#nmScanBtn"); await p.waitForTimeout(300); await p.tap("#nmScanClose"); await p.tap("#nmScanBtn"); await p.waitForTimeout(300);
+    await p.tap("#nmScanBtn"); await quiet(p, 300); await p.tap("#nmScanClose"); await p.tap("#nmScanBtn"); await quiet(p, 300);
     eq(await p.evaluate(() => window.__gum), 1, "камера запрошена один раз — разрешение не спрашивается заново");
     await p.tap("#nmScanClose");
     // «Уже в очереди» — крупная плашка
-    await p.fill("#nmManualInput", "HC188A"); await p.tap("#nmManualBtn"); await p.waitForTimeout(150);
+    await p.fill("#nmManualInput", "HC188A"); await p.tap("#nmManualBtn"); await quiet(p, 150);
     eq(await p.$eval("#nmPick", (e) => e.classList.contains("nm-dupmode")), true, "режим «Уже в очереди»");
     eq(await p.$eval("#nmPickTitle", (e) => parseFloat(getComputedStyle(e).fontSize) >= 20), true, "заголовок крупный");
-    await p.tap("#nmPickYes"); await p.waitForTimeout(80);
+    await p.tap("#nmPickYes"); await quiet(p, 80);
     eq(await p.$eval("#nmPick", (e) => e.classList.contains("nm-dupmode")), false, "в режиме правки плашки нет");
     eq(a.errors, [], "ошибки страницы"); await a.close();
   }
