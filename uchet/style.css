@@ -2471,12 +2471,13 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 .t-cnt { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t-who { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--seg-track); color: var(--muted); font-size: 11px; font-weight: 600; }
 #ticketCards .t-note { display: block; margin: 1px 0 0; font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t-ring { position: relative; flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: var(--muted); }
+.t-ring { position: relative; flex: none; width: 50px; height: 50px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; letter-spacing: -.02em; color: var(--fg); }
+.t-ring.long { font-size: 11px; }
 .t-ring svg { position: absolute; inset: 0; }
-.t-ring circle { fill: none; stroke-width: 3; }
+.t-ring circle { fill: none; stroke-width: 3.2; }
 .t-ring-bg { stroke: var(--line-strong); }
 .t-ring-fg { stroke: var(--ok); stroke-linecap: round; }
-.t-ok { flex: none; width: 26px; height: 26px; margin: 0 3px; border-radius: 50%; background: var(--ok); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.t-ok { flex: none; width: 36px; height: 36px; margin: 0 7px; border-radius: 50%; background: var(--ok); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
 /* «⋯» — при наведении (ПК); на телефоне его нет: действия — долгим нажатием */
 #ticketCards .t-menu-wrap { flex: none; }
 #ticketCards .t-menu-btn { width: 28px; height: 28px; border-radius: 8px; opacity: 0; font-size: 16px; }
