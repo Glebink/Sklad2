@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612192233">
-<link rel="stylesheet" href="../auth.css?v=2612192233">
+<link rel="stylesheet" href="style.css?v=2612192238">
+<link rel="stylesheet" href="../auth.css?v=2612192238">
 </head>
 <body class="app-uchet">
 
@@ -145,24 +145,32 @@
 <div class="view active" id="viewConsumption">
 
   <div class="section-head">
-    <h2 class="section-title">Позиции</h2>
+    <h2 class="section-title" id="caTitle">Позиции</h2>
+    <span class="ca-sum" id="caSum"></span>
     <button class="iconbtn" id="undoBtn" disabled title="Отменить последнее действие">↶</button>
     <button class="iconbtn" id="redoBtn" disabled title="Повторить действие">↷</button>
     <div class="models-wrap" id="modelsWrap" hidden>
-      <button class="iconbtn" id="modelsBtn" type="button" title="Модели в подсказках" aria-haspopup="true" aria-expanded="false">🔧</button>
+      <button class="iconbtn" id="modelsBtn" type="button" title="Модели в подсказках" aria-haspopup="true" aria-expanded="false">⋯</button>
       <div class="models-pop" id="modelsPop" hidden></div>
     </div>
+    <!-- телефон: «Отметить все» — та же главная галочка, с подписью -->
+    <button type="button" class="ca-all-chip"><span class="chk-toggle ca-check-all" aria-hidden="true"></span>Отметить все</button>
   </div>
   <div class="table-scroll">
   <table>
     <thead>
+      <!-- Столбцы на телефоне: № · Код · Наименование · ✓ · Шт; на ПК (ca-pc): ✓ · Код · Наименование · 1С · Шт · 🗑.
+           Ячейки только одного вида — ph-only / pc-only; строки рисует renderSection под текущий вид. -->
       <tr>
-        <th>№</th>
+        <th class="ph-only">№</th>
+        <th class="check check-all pc-only"><button class="chk-toggle ca-check-all" title="Отметить все / снять все" aria-label="Отметить все"></button></th>
         <th class="sortable" data-table="ca" data-section="parts" data-col="code">Код <span class="sort-arrow">↕</span></th>
         <th class="sortable" data-table="ca" data-section="parts" data-col="name">Наименование <span class="sort-arrow">↕</span></th>
         <!-- главная галочка: отметить все позиции заявки / снять со всех -->
-        <th class="check check-all"><button class="chk-toggle" id="caCheckAll" title="Отметить все / снять все" aria-label="Отметить все"></button></th>
+        <th class="check check-all ph-only"><button class="chk-toggle ca-check-all" title="Отметить все / снять все" aria-label="Отметить все"></button></th>
+        <th class="oc pc-only">1С</th>
         <th class="sortable" data-table="ca" data-section="parts" data-col="count">Шт <span class="sort-arrow">↕</span></th>
+        <th class="pc-only ca-del-col"></th>
       </tr>
     </thead>
     <tbody id="body-parts"></tbody>
@@ -455,6 +463,22 @@
 </div>
 
 <!-- Модалка: списать / добавить количество по позиции (вкладка «Учёт») -->
+<!-- Телефон: окно количества позиции (нажатие на число справа в строке) — снизу -->
+<div class="modal-overlay sheet" id="caQtySheet">
+  <div class="modal-box wide caq-box">
+    <div class="caq-name" id="caqName"></div>
+    <div class="caq-sub mono" id="caqSub"></div>
+    <div class="caq-step">
+      <button type="button" class="caq-btn" data-d="-1" aria-label="Меньше">−</button>
+      <input type="number" min="0" inputmode="numeric" id="caqVal" aria-label="Количество">
+      <button type="button" class="caq-btn" data-d="1" aria-label="Больше">+</button>
+    </div>
+    <div class="caq-chips"><button type="button" data-d="5">+5</button><button type="button" data-d="10">+10</button><button type="button" data-d="25">+25</button></div>
+    <button type="button" class="caq-done" id="caqDone">Готово</button>
+    <button type="button" class="caq-del" id="caqDel">Убрать из заявки</button>
+  </div>
+</div>
+
 <div class="modal-overlay" id="qtyAdjustOverlay">
   <div class="modal-box">
     <p id="qtyAdjustTitle" class="modal-title">Списать</p>
@@ -841,23 +865,23 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612192233"></script>
+<script src="../auth.js?v=2612192238"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612192233"></script>
-<script src="js/search.js?v=2612192233"></script>
-<script src="js/consumption.js?v=2612192233"></script>
-<script src="js/tickets.js?v=2612192233"></script>
-<script src="js/warehouse.js?v=2612192233"></script>
-<script src="js/tabs.js?v=2612192233"></script>
-<script src="js/stock-import.js?v=2612192233"></script>
-<script src="js/onec.js?v=2612192233"></script>
-<script src="js/ui.js?v=2612192233"></script>
-<script src="js/sync.js?v=2612192233"></script>
-<script src="js/inventory.js?v=2612192233"></script>
-<script src="js/orders.js?v=2612192233"></script>
-<script src="js/map.js?v=2612192233"></script>
-<script src="js/accounts.js?v=2612192233"></script>
-<script src="js/start.js?v=2612192233"></script>
+<script src="js/core.js?v=2612192238"></script>
+<script src="js/search.js?v=2612192238"></script>
+<script src="js/consumption.js?v=2612192238"></script>
+<script src="js/tickets.js?v=2612192238"></script>
+<script src="js/warehouse.js?v=2612192238"></script>
+<script src="js/tabs.js?v=2612192238"></script>
+<script src="js/stock-import.js?v=2612192238"></script>
+<script src="js/onec.js?v=2612192238"></script>
+<script src="js/ui.js?v=2612192238"></script>
+<script src="js/sync.js?v=2612192238"></script>
+<script src="js/inventory.js?v=2612192238"></script>
+<script src="js/orders.js?v=2612192238"></script>
+<script src="js/map.js?v=2612192238"></script>
+<script src="js/accounts.js?v=2612192238"></script>
+<script src="js/start.js?v=2612192238"></script>
 
 </body>
 </html>

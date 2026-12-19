@@ -58,7 +58,7 @@ function renderSection(section) {
     if (showHeaders) {
       const head = document.createElement("tr");
       head.className = "group-row";
-      head.innerHTML = `<td colspan="5">${escapeHtml(model || "Без модели")} · ${pairs.length}</td>`;
+      head.innerHTML = `<td colspan="${caPcView() ? 6 : 3}">${escapeHtml(model || "Без модели")} · ${pairs.length}</td>`;
       tbody.appendChild(head);
     }
     pairs.forEach(({ item, i }) => {
@@ -70,28 +70,25 @@ function renderSection(section) {
     const tr = document.createElement("tr");
     tr.dataset.key = key;
     tr.dataset.index = i;          // индекс в массиве: строки идут не по нему
-    tr.innerHTML = `
-      <td class="num">${rowNo}</td>
-      <td class="code">${item.code ? codeCellHtml(item.code) : "—"}</td>
-      <td class="name">
-        ${escapeHtml(item.name)}
-        <button class="ca-del-badge" data-section="${section}" data-index="${i}" title="Удалить строку">🗑</button>
-      </td>
-      <td class="check">
-        <button class="chk-toggle${isChecked ? " on" : ""}" data-section="${section}" data-index="${i}" title="Отметить как учтено">${isChecked ? "✓" : ""}</button>
-      </td>
-      <td class="count count-merged">
-        <div class="count-tier count-tier-num${stock !== undefined ? " has-stock" : ""}">
-          <input type="number" min="0" value="${counts[key]}" class="countInput"
-            data-section="${section}" data-index="${i}"${!canEditCurrent() ? " readonly" : ""}>
-          ${stock !== undefined ? `<span class="count-stock" title="Остаток в 1С">${stock}</span>` : ""}
-        </div>
-        <div class="count-tier count-tier-pm">
-          <button class="btn minus" data-section="${section}" data-index="${i}" title="Указать количество">–</button>
-          <button class="btn plus" data-section="${section}" data-index="${i}" title="Указать количество">+</button>
-        </div>
-      </td>
-    `;
+    tr.classList.toggle("ca-done", isChecked);
+    const chk = `<td class="check"><button class="chk-toggle${isChecked ? " on" : ""}" data-section="${section}" data-index="${i}" title="Отметить как учтено">${isChecked ? "✓" : ""}</button></td>`;
+    const qty = `<input type="number" min="0" value="${counts[key]}" class="countInput" data-section="${section}" data-index="${i}"${!canEditCurrent() ? " readonly" : ""}>`;
+    const pm = (t) => `<button class="btn ${t}" data-section="${section}" data-index="${i}" title="Указать количество">${t === "minus" ? "–" : "+"}</button>`;
+    const del = `<button class="ca-del-badge" data-section="${section}" data-index="${i}" title="Удалить строку">🗑</button>`;
+    // ПК: ✓ · Код (клик — копия) · Наименование · 1С · − Шт + · 🗑 (видна при наведении)
+    if (caPcView()) tr.innerHTML = chk
+      + `<td class="code">${item.code ? codeCellHtml(item.code) : "—"}</td>`
+      + `<td class="name">${escapeHtml(item.name)}</td>`
+      + `<td class="oc">${stock !== undefined ? stock : ""}</td>`
+      + `<td class="count ca-step">${pm("minus")}${qty}${pm("plus")}</td>`
+      + `<td class="ca-del-col">${del}</td>`;
+    // Телефон: ✓ · название и код под ним (касание кода — копия) · справа число и «1С N»;
+    // долгое нажатие на число — окно количества снизу (короткое и прокрутка его не открывают)
+    else tr.innerHTML = chk
+      + `<td class="ca-main"><div class="ca-nm">${escapeHtml(item.name)}</div>`
+      + `<div class="code">${item.code ? codeCellHtml(item.code) : "—"}</div></td>`
+      + `<td class="ca-qty${canEditCurrent() ? " editable" : ""}" data-section="${section}" data-index="${i}"><b>${counts[key]}</b>`
+      + `${stock !== undefined ? `<small>1С ${stock}</small>` : ""}</td>`;
     tbody.appendChild(tr);
     });
   });
@@ -99,15 +96,22 @@ function renderSection(section) {
   applyPickHighlight(selectedCA, section, tbody, sections[section], (it) => countKey(section, it));
   if (typeof applyCaSearch === "function") applyCaSearch();
 }
-// Главная галочка в шапке столбца: все отмечены — ✓; нажатие — отметить все или снять со всех
+// Главная галочка в шапке столбца: все отмечены — ✓; нажатие — отметить все или снять со всех.
+// Её две (ячейка для ПК и для телефона) — обе обновляются; обработчик — один на документ.
 function updateCheckAll() {
-  const b = document.getElementById("caCheckAll"), items = sections.parts || [];
-  const all = items.length > 0 && items.every((it) => checked[countKey("parts", it)]);
-  b.classList.toggle("on", all); b.textContent = all ? "✓" : "";
-  b.classList.toggle("some", !all && items.some((it) => checked[countKey("parts", it)]));
-  b.disabled = !items.length;
+  const items = sections.parts || [], n = items.filter((it) => checked[countKey("parts", it)]).length;
+  const all = items.length > 0 && n === items.length;
+  document.querySelectorAll(".ca-check-all").forEach((b) => {
+    b.classList.toggle("on", all); b.textContent = all ? "✓" : "";
+    b.classList.toggle("some", n > 0 && !all); if (b.tagName === "BUTTON") b.disabled = !items.length;
+  });
+  document.querySelector(".ca-all-chip").disabled = !items.length;
+  // заголовок: «Заявка 20.12» и «13 позиций · учтено 9»
+  document.getElementById("caTitle").textContent = currentDate ? "Заявка " + formatShort(currentDate) : "Позиции";
+  document.getElementById("caSum").textContent = items.length ? pluralRu(items.length, "позиция", "позиции", "позиций") + " · учтено " + n : "";
 }
-document.getElementById("caCheckAll").addEventListener("click", (e) => {
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".ca-check-all, .ca-all-chip")) return;
   e.stopPropagation();
   const items = sections.parts || [];
   if (!currentDate || !items.length) return;
@@ -116,6 +120,11 @@ document.getElementById("caCheckAll").addEventListener("click", (e) => {
   persistCurrentLocalOnly();
   renderSection("parts");
 });
+// Вид таблицы «Учёта»: ПК (≥ 900 px) или телефон; при смене ширины — перерисовка строк
+const caPcMq = window.matchMedia ? matchMedia("(min-width: 900px)") : null;
+function caPcView() { return !!(caPcMq && caPcMq.matches); }
+document.body.classList.toggle("ca-pc", caPcView());
+if (caPcMq) caPcMq.addEventListener("change", () => { document.body.classList.toggle("ca-pc", caPcView()); renderSection("parts"); });
 function renderAll() {
   // Модели групп «Учёта» берутся со склада (у сменщика — из каталога): индекс должен быть свежим,
   // иначе у сменщика, который не открывает «Склад»/«1С», он оставался пустым и группы не показывались.
@@ -647,3 +656,65 @@ function printLabelsV2(entries) {
 function printWarehouseLabels(item) {
   printLabelsV2([{ name: item.name, code: item.code || "", model: item.model || "", copies: LABELS_V2_PER_PAGE }]);
 }
+
+/* ==================== Телефон: окно количества (долгое нажатие на число в строке) ====================
+   Долгое нажатие (~0,45 с) без сдвига пальца — открыть; сдвиг больше 10 px (прокрутка) — отмена.
+   В окне: − число +, быстрые +5 / +10 / +25, «Готово» (0 — убрать позицию), «Убрать из заявки». */
+let caqItem = null;   // { section, key }
+const CA_HOLD_MS = 450;
+(function () {
+  const body = document.getElementById("body-parts");
+  let t = 0, cell = null, x0 = 0, y0 = 0;
+  const stop = () => { clearTimeout(t); t = 0; if (cell) cell.classList.remove("holding"); cell = null; };
+  body.addEventListener("pointerdown", (e) => {
+    const c = e.target.closest(".ca-qty.editable"); if (!c) return;
+    stop(); cell = c; x0 = e.clientX; y0 = e.clientY; c.classList.add("holding");
+    t = setTimeout(() => { const c2 = cell; stop(); if (!c2) return; try { if (navigator.vibrate) navigator.vibrate(15); } catch (er) {} openCaQty(c2.dataset.section, +c2.dataset.index); }, CA_HOLD_MS);
+  });
+  body.addEventListener("pointermove", (e) => { if (cell && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => body.addEventListener(ev, stop));
+  body.addEventListener("contextmenu", (e) => { if (e.target.closest(".ca-qty")) e.preventDefault(); });   // без системного меню при удержании
+  window.addEventListener("scroll", stop, { passive: true });
+})();
+function openCaQty(section, index) {
+  const item = itemAt(section, index);
+  if (!item || !canEditCurrent()) return;
+  const key = countKey(section, item), stock = caStockOf(item);
+  caqItem = { section, key };
+  document.getElementById("caqName").textContent = item.name;
+  document.getElementById("caqSub").textContent = (item.code || "—") + (stock !== undefined ? " · 1С " + stock : "");
+  document.getElementById("caqVal").value = counts[key] || 0;
+  openModal("caQtySheet");
+}
+function caqIndex() {
+  if (!caqItem) return -1;
+  return sections[caqItem.section].findIndex((it) => countKey(caqItem.section, it) === caqItem.key);
+}
+function caqVal() { return Math.max(0, parseInt(document.getElementById("caqVal").value, 10) || 0); }
+function caqRemove(i) {
+  const { section, key } = caqItem;
+  pushHistory();
+  sections[section].splice(i, 1);
+  delete counts[key]; delete checked[key];
+  selectedCA[section].delete(key);
+  persistCurrent();
+  renderSection(section);
+}
+function closeCaQty() { caqItem = null; closeModal("caQtySheet"); }
+document.querySelectorAll("#caQtySheet [data-d]").forEach((b) => b.addEventListener("click", () => {
+  document.getElementById("caqVal").value = Math.max(0, caqVal() + Number(b.dataset.d));
+}));
+document.getElementById("caqDone").addEventListener("click", () => {
+  const i = caqIndex(); if (i < 0) { closeCaQty(); return; }
+  const v = caqVal();
+  if (v <= 0) { if (confirm("Количество 0 — убрать позицию из заявки?")) caqRemove(i); else return; }
+  else if (v !== counts[caqItem.key]) { pushHistory(); counts[caqItem.key] = v; persistCurrent(); renderSection(caqItem.section); }
+  closeCaQty();
+});
+document.getElementById("caqDel").addEventListener("click", () => {
+  const i = caqIndex(); if (i < 0) { closeCaQty(); return; }
+  if (!confirm("Убрать «" + sections[caqItem.section][i].name + "» из заявки?")) return;
+  caqRemove(i); closeCaQty();
+});
+document.getElementById("caqVal").addEventListener("keydown", (e) => { if (e.key === "Enter") document.getElementById("caqDone").click(); });
+document.getElementById("caQtySheet").addEventListener("click", (e) => { if (e.target.id === "caQtySheet") closeCaQty(); });

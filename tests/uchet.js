@@ -22,17 +22,27 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
-  async "учёт: главная галочка в шапке — отметить все / снять со всех"() {
+  async "учёт на телефоне: «Отметить все», строки карточками, долгое нажатие на число — окно количества"() {
     const s = seededServer(), d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p);
     await p.tap("#ticketNewBtn"); await p.tap("#newTicketYes"); await quiet(p, 200);
     await addItem(p, "Болт М6", 3); await addItem(p, "Мотор-колесо", 2);
-    const state = () => p.evaluate(() => ({ all: document.getElementById("caCheckAll").classList.contains("on"), on: document.querySelectorAll("#body-parts .chk-toggle.on").length }));
+    const state = () => p.evaluate(() => ({ all: document.querySelector(".ca-all-chip .ca-check-all").classList.contains("on"), on: document.querySelectorAll("#body-parts .chk-toggle.on").length }));
     await p.tap('#body-parts tr[data-key="code::111"] .chk-toggle'); await quiet(p, 100);
     eq(await state(), { all: false, on: 1 }, "одна отмечена — главная не отмечена");
-    await p.tap("#caCheckAll"); await quiet(p, 100);
+    await p.tap(".ca-all-chip"); await quiet(p, 100);
     eq(await state(), { all: true, on: 2 }, "главная — отметить все");
-    await p.tap("#caCheckAll"); await quiet(p, 100);
+    await p.tap(".ca-all-chip"); await quiet(p, 100);
     eq(await state(), { all: false, on: 0 }, "ещё раз — снять со всех");
+    // долгое нажатие на число — окно количества; короткое — нет
+    const qty = '#body-parts tr[data-key="code::111"] .ca-qty';
+    const hold = async (ms) => { const r = await p.$eval(qty, (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await p.mouse.move(r[0], r[1]); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); await p.waitForTimeout(300); };
+    await hold(120);
+    eq(await p.isVisible("#caQtySheet .modal-box"), false, "короткое нажатие окно не открывает");
+    await hold(650);
+    eq([await p.isVisible("#caQtySheet .modal-box"), await p.inputValue("#caqVal")], [true, "3"], "долгое — окно с количеством");
+    await p.tap('#caQtySheet .caq-chips [data-d="10"]'); await p.tap('#caQtySheet .caq-btn[data-d="-1"]'); await p.tap("#caqDone"); await quiet(p, 150);
+    eq(await p.textContent(qty + " b"), "12", "+10 и −1 → 12");
+    eq(await p.$$eval('#body-parts tr[data-key="code::111"] td', (a) => a.length), 3, "в строке: ✓, название с кодом, число");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

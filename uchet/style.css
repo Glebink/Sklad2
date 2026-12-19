@@ -1170,16 +1170,12 @@ body:not(.ca-search-collapsed) .ca-search-toggle, body:not([data-tab="consumptio
 /* Минималистичная шапка: без карточки (рамка, тень, подложка), цвет фона страницы */
 .sticky-top { background: var(--head-bg); border: none; box-shadow: none; border-radius: 0; padding: 0 0 6px; }
 /* фон шапки — на всю ширину экрана (в тёмной теме чуть светлее страницы); подсказки поиска не обрезаются */
-.sticky-top::before { content: ""; position: absolute; top: 0; bottom: 0; left: -100vw; right: -100vw; background: var(--head-bg); z-index: -1; pointer-events: none; }
+@media (max-width: 899px) { .sticky-top::before { content: ""; position: absolute; top: 0; bottom: 0; left: -100vw; right: -100vw; background: var(--head-bg); z-index: -1; pointer-events: none; } }
 .sticky-top .add-panel { margin: 0; padding: 6px 0; }
 
 @media (min-width: 900px) {
   /* Учёт на ПК: колонка кода вдвое уже, наименование шире */
   #viewConsumption table { table-layout: fixed; width: 100%; }
-  #viewConsumption thead th:nth-child(1) { width: 56px; }
-  #viewConsumption thead th:nth-child(2) { width: 17%; }
-  #viewConsumption thead th:nth-child(4) { width: 56px; }
-  #viewConsumption thead th:nth-child(5) { width: 96px; }
   #body-parts td.code { width: auto; min-width: 0; font-size: 18px; letter-spacing: .02em; overflow-wrap: anywhere; white-space: normal; }
   /* Строка ввода: вдвое уже и по центру правой части (над таблицей) */
   .sticky-top .add-panel.one-row, .sticky-top .add-panel.search-bar { width: min(100%, calc(0.5 * (100vw - var(--list-w-old) - 48px))); margin-left: auto; margin-right: auto; }
@@ -1372,7 +1368,6 @@ body.shift-ro .count-tier-pm { display: none !important; }
   /* в узком окне таблица шире 72% зоны (не меньше 680px), чтобы кегль не мельчал */
   #viewConsumption, #viewWarehouse, #viewOneC { width: min(100%, max(calc(0.72 * (100vw - var(--list-w-old) - 48px)), 680px)); }
   #viewConsumption table, #viewWarehouse table, #viewOneC table, #viewInv table { --code-fs: clamp(11px, 2cqi, 18px); }
-  #viewConsumption thead th:nth-child(2) { width: calc(10 * var(--code-fs) + 22px); }
   #viewWarehouse thead th:nth-child(1), #viewOneC thead th:nth-child(1), #viewInv thead th:nth-child(1) { width: calc(10 * var(--code-fs) + 22px); }
   #body-parts td.code, #viewWarehouse td.code, #viewOneC td.code, #viewInv td.code { font-size: var(--code-fs); overflow-wrap: normal; word-break: normal; }
 }
@@ -2340,8 +2335,8 @@ body.has-tabbar .page { padding-bottom: calc(var(--tabbar) + 16px); }
 body.has-tabbar .nm-toast, body.has-tabbar .ticket-toast { bottom: calc(var(--tabbar) + 12px); }
 /* Окна у «парней» (Заказ, Номера) на телефоне — выезжают снизу, как в iPhone */
 @media (max-width: 899px) {
-  body.sheets .modal-overlay { align-items: flex-end; }
-  body.sheets .modal-box, body.sheets .modal-box.wide { width: 100%; max-width: none; max-height: 88dvh; box-sizing: border-box; border-radius: 18px 18px 0 0;
+  body.sheets .modal-overlay, .modal-overlay.sheet { align-items: flex-end; }
+  body.sheets .modal-box, body.sheets .modal-box.wide, .modal-overlay.sheet .modal-box { width: 100%; max-width: none; max-height: 88dvh; box-sizing: border-box; border-radius: 18px 18px 0 0;
     padding-bottom: calc(20px + env(safe-area-inset-bottom)); animation: sheet-up .22s ease-out; }
   @keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 }
@@ -2358,3 +2353,99 @@ button.iconbtn.hdr-plus:active { opacity: .8; }
 th.check-all { text-align: center; }
 #caCheckAll.some { box-shadow: inset 0 0 0 2px var(--ok); }
 #caCheckAll:disabled { opacity: .4; }
+
+/* ==================== Заявка «Учёта» на ПК (20.12, рендер утверждён) ====================
+   ✓ · Код (клик — копия, подсветка) · Наименование · 1С · − Шт + · 🗑 при наведении.
+   Строки рисует renderSection по виду (body.ca-pc); ячейки шапки — pc-only / ph-only. */
+.pc-only { display: none; }
+body.ca-pc #viewConsumption .ph-only { display: none; }
+body.ca-pc #viewConsumption .pc-only { display: table-cell; }
+.ca-sum { color: var(--muted); font-size: 14px; white-space: nowrap; }
+@media (min-width: 900px) {
+  #viewConsumption .section-head { gap: 8px; }
+  #viewConsumption #caTitle { font-size: 20px; margin-right: 4px; padding: 0; background: none; border: 0; }
+  #viewConsumption .ca-sum { margin-right: auto; }
+  #viewConsumption table { border: 1px solid var(--line); border-radius: 12px; border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--surface); }
+  #viewConsumption thead th { position: static; padding: 9px 10px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; }
+  #viewConsumption thead th.check-all { width: 48px; text-align: center; }
+  #viewConsumption thead th[data-col="code"] { width: calc(10 * var(--code-fs) + 34px); }
+  #viewConsumption thead th.oc { width: 80px; text-align: right; }
+  #viewConsumption thead th[data-col="count"] { width: 150px; text-align: center; }
+  #viewConsumption thead th.ca-del-col { width: 44px; }
+  #body-parts td { padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; vertical-align: middle; }
+  #body-parts tr:last-child td { border-bottom: 0; }
+  #body-parts tr:hover td { background: var(--surface-2); }
+  #body-parts tr.group-row td { padding: 6px 12px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 700; }
+  #body-parts td.check { text-align: center; }
+  #body-parts .chk-toggle, #viewConsumption .ca-check-all { width: 22px; height: 22px; border-radius: 50%; border: 1.6px solid var(--line-strong); background: none; color: #fff; font-size: 12px; }
+  #body-parts .chk-toggle.on, #viewConsumption .ca-check-all.on { background: var(--ok); border-color: var(--ok); }
+  #viewConsumption .ca-check-all.some { border-color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); }
+  #body-parts td.code .code-text { display: inline-block; padding: 3px 8px; margin-left: -8px; border-radius: 7px; cursor: pointer; font-family: var(--mono); }
+  #body-parts td.code .code-text:hover { background: var(--accent-soft); }
+  #body-parts td.name { font-size: 15px; }
+  #body-parts tr.ca-done td.name { color: var(--muted); }
+  #body-parts td.oc { text-align: right; color: var(--muted); font-size: 13px; }
+  #body-parts td.ca-step { text-align: center; white-space: nowrap; font-size: 0; }
+  #body-parts td.ca-step .btn { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: 32px; height: 34px; min-height: 0; padding: 0; margin: 0;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); font-size: 16px; font-weight: 600; box-shadow: none; }
+  #body-parts td.ca-step .btn.minus { border-radius: 10px 0 0 10px; }
+  #body-parts td.ca-step .btn.plus { border-radius: 0 10px 10px 0; }
+  #body-parts td.ca-step .btn:hover { background: var(--surface-2); color: var(--fg); }
+  #body-parts td.ca-step .countInput { display: inline-block; vertical-align: middle; width: 48px; height: 34px; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--line-strong); border-left: 0; border-right: 0; border-radius: 0;
+    background: var(--surface); color: var(--fg); text-align: center; font-size: 16px; font-weight: 700; -moz-appearance: textfield; }
+  #body-parts td.ca-step .countInput::-webkit-inner-spin-button, #body-parts td.ca-step .countInput::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #body-parts td.ca-del-col { text-align: center; }
+  #body-parts td.ca-del-col .ca-del-badge { position: static; transform: none; width: 28px; height: 28px; opacity: 0; transition: opacity .12s; }
+  #body-parts tr:hover td.ca-del-col .ca-del-badge, #body-parts td.ca-del-col .ca-del-badge:focus-visible { opacity: .75; }
+}
+
+/* ==================== Заявка «Учёта» на телефоне (20.12) ====================
+   Строки — карточками по моделям: ✓ · название, код под ним (касание — копия) · число и «1С N».
+   Долгое нажатие на число — окно количества снизу (#caQtySheet). */
+.ca-all-chip { display: none; }
+@media (max-width: 899px) {
+  #viewConsumption .section-head { flex-wrap: wrap; gap: 6px; }
+  #viewConsumption #caTitle { padding: 0; background: none; border: 0; font-size: 17px; }
+  #viewConsumption .ca-sum { flex: 1 1 auto; font-size: 13px; }
+  .ca-all-chip { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; height: 34px; padding: 0 12px 0 6px; border: 0; border-radius: 17px;
+    background: var(--seg-track); color: var(--fg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .ca-all-chip .chk-toggle { pointer-events: none; }
+  #viewConsumption thead { display: none; }
+  #viewConsumption table, #body-parts { display: block; border: 0; background: none; }
+  #body-parts tr.group-row { display: block; }
+  #body-parts tr.group-row td { display: block; padding: 12px 4px 5px; border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 700; }
+  #body-parts tr:not(.group-row) { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; column-gap: 6px;
+    padding: 8px 10px 8px 4px; background: var(--surface); border: 1px solid var(--line); border-top: 0; }
+  #body-parts tr.group-row + tr, #body-parts > tr:first-child:not(.group-row) { border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; }
+  #body-parts tr:not(.group-row):has(+ tr.group-row), #body-parts tr:not(.group-row):last-child { border-radius: 0 0 12px 12px; }
+  #body-parts tr.group-row + tr:has(+ tr.group-row), #body-parts tr.group-row + tr:last-child { border-radius: 12px; }
+  #body-parts tr:not(.group-row) > td { display: block; border: 0; padding: 0; background: none; height: auto; }
+  #body-parts td.check { text-align: center; }
+  #body-parts .chk-toggle, .ca-all-chip .chk-toggle { width: 24px; height: 24px; border-radius: 50%; border: 1.6px solid var(--line-strong); background: none; color: #fff; font-size: 13px; }
+  #body-parts .chk-toggle.on, .ca-all-chip .chk-toggle.on { background: var(--ok); border-color: var(--ok); }
+  .ca-all-chip .chk-toggle.some { border-color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); }
+  #body-parts .ca-main { min-width: 0; }
+  #body-parts .ca-nm { font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  #body-parts tr.ca-done .ca-nm { color: var(--muted); }
+  #body-parts .ca-main .code { margin-top: 2px; }
+  #body-parts .ca-main .code .code-text { display: inline-block; padding: 2px 6px; margin-left: -6px; border-radius: 6px; font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--muted); }
+  #body-parts .ca-main .code .code-text.code-copied { color: #0b3d18; }
+  #body-parts td.ca-qty { min-width: 64px; padding: 6px 4px 6px 10px; border-radius: 10px; text-align: right; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    transition: background .2s, transform .2s; touch-action: pan-y; }
+  #body-parts td.ca-qty b { display: block; font-size: 20px; font-weight: 700; line-height: 1.1; }
+  #body-parts td.ca-qty small { display: block; margin-top: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  #body-parts td.ca-qty.holding { background: var(--accent-soft); transform: scale(.96); transition: background .45s, transform .45s; }
+}
+/* окно количества */
+.caq-box { text-align: center; }
+.caq-name { font-size: 17px; font-weight: 700; }
+.caq-sub { margin-top: 3px; font-size: 13px; color: var(--muted); }
+.caq-step { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 16px 0 12px; }
+.caq-btn { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--seg-track); color: var(--fg); font: inherit; font-size: 26px; cursor: pointer; }
+.caq-btn:active { background: var(--line-strong); }
+#caQtySheet .modal-box input#caqVal { width: 96px; height: 52px; margin: 0; border: 0; background: none; color: var(--fg); text-align: center; font-size: 36px !important; font-weight: 700; -moz-appearance: textfield; }
+#caqVal::-webkit-inner-spin-button, #caqVal::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.caq-chips { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
+.caq-chips button { min-width: 56px; height: 36px; border: 0; border-radius: 18px; background: var(--seg-track); color: var(--fg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.caq-done { width: 100%; height: 48px; border: 0; border-radius: 12px; background: var(--accent); color: var(--solid-fg); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.caq-del { width: 100%; margin-top: 10px; padding: 8px; border: 0; background: none; color: var(--danger); font: inherit; font-size: 15px; cursor: pointer; }
