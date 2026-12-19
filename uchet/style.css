@@ -2457,11 +2457,10 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 #ticketCards { gap: 0; }
 #ticketCards .t-group { padding: 12px 4px 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
 #ticketCards .t-group:first-child { padding-top: 2px; }
-#ticketCards .t-glist { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
-#ticketCards .t-glist:has(.t-menu-wrap.open) { overflow: visible; }
-#ticketCards .t-card.t-line { margin: 0; padding: 10px 12px; border: 0; border-radius: 0; background: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-#ticketCards .t-card.t-line + .t-card.t-line { border-top: 1px solid var(--line); }
-#ticketCards .t-card.t-line.sel { padding: 10px 12px; border: 0; background: var(--accent-soft); }
+/* каждая заявка — своя карточка, между ними отступ */
+#ticketCards .t-glist { display: flex; flex-direction: column; gap: 8px; }
+#ticketCards .t-card.t-line { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+#ticketCards .t-card.t-line.sel { padding: 9px 11px; border: 2px solid var(--accent); background: var(--accent-soft); }
 #ticketCards .t-card.t-line.holding { background: var(--line); transition: background .45s; }
 .t-line-main { display: flex; align-items: center; gap: 10px; }
 .t-id { flex: none; width: 44px; text-align: center; }
