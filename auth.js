@@ -12,7 +12,7 @@
   // Публичный (anon) ключ: его безопасно хранить в коде, доступ ограничивают правила RLS на сервере.
   var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rZ3phZ2V6emVlZ2xreXJ3Ynp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE3MzkyNjksImV4cCI6MjEwNzMxNTI2OX0.aVPwcJI4dtXEDhfy9pLXKH_nVVcsNgg69vC9mRqrPGU';
   var LOGIN_DOMAIN = 'zayavki.app';   // домен почты аккаунтов (исторический, от убранных «Заявок на закупку») — не менять
-  var ROLE_KEY = 'sklad2_role_v1';   // кэш роли для работы без связи: { uid, login, role }
+  var ROLE_KEY = 'sklad2_role_v1';   // кэш роли для работы без связи: { uid, login, role, nomera, zakaz, sklad }
 
   // Хранилище сессии: «только это окно» (sessionStorage) или «запомнить на устройстве» (localStorage).
   var authStore = {
@@ -110,15 +110,46 @@
     if (!u) return null;
     var login = String(u.email || '').split('@')[0].toLowerCase();
     try {
-      var r = await sb.from('profiles').select('role').eq('user_id', u.id).maybeSingle();
+      var r = await sb.from('profiles').select('role, nomera, zakaz, sklad').eq('user_id', u.id).maybeSingle();
       if (r.error) throw r.error;
-      var role = (r.data && r.data.role) || null;
-      try { localStorage.setItem(ROLE_KEY, JSON.stringify({ uid: u.id, login: login, role: role })); } catch (e) {}
-      return { role: role, login: login };
+      var d = r.data || {};
+      var c = { uid: u.id, login: login, role: d.role || null, nomera: !!d.nomera, zakaz: !!d.zakaz, sklad: !!d.sklad };
+      try { localStorage.setItem(ROLE_KEY, JSON.stringify(c)); } catch (e) {}
+      return c;
     } catch (e) { return null; }
   }
   function cachedRole() {
     try { var c = JSON.parse(localStorage.getItem(ROLE_KEY) || 'null'); return c && c.role ? c : null; } catch (e) { return null; }
+  }
+  /* Доступ «парней» (ремонтник, мувер) к разделам — переключатели в «Аккаунтах» у hleb
+     (profiles.nomera / zakaz / sklad; сервер проверяет те же флаги в RLS).
+     Старый кэш без флагов — по роли: ремонтник — «Заказ» и «Склад», мувер — «Номера».
+     hleb и бригадир «Номера» видят всегда. */
+  function access(c) {
+    if (!c) return { crew: false, nomera: false, zakaz: false, sklad: false };
+    var crew = c.role === 'repair' || c.role === 'mover';
+    var def = c.role === 'repair' ? { zakaz: true, sklad: true } : c.role === 'mover' ? { nomera: true } : {};
+    var f = function (k) { return crew && (typeof c[k] === 'boolean' ? c[k] : !!def[k]); };
+    return { crew: crew, nomera: c.role === 'requester' || c.role === 'foreman' || f('nomera'), zakaz: f('zakaz'), sklad: f('zakaz') && f('sklad') };
+  }
+  // Куда отправить «парня» из чужого раздела: «Заказ», иначе «Номера». Ничего не включено — тоже «Заказ»
+  // (там экран «Доступ не включён»).
+  function crewHome(c) { var a = access(c); return !a.zakaz && a.nomera ? '../nomera/' : '../zakaz/'; }
+  // Экран вместо приложения, когда кладовщик не включил ни одного раздела.
+  function showNoAccess() {
+    var el = document.createElement('div');
+    el.className = 'auth-gate';
+    el.id = 'noAccess';
+    el.innerHTML = '<div class="auth-wrap"><div class="auth-card">'
+      + '<div class="auth-mark">' + MARK + '</div>'
+      + '<h1>Доступ не включён</h1>'
+      + '<p class="auth-sub">Попросите кладовщика включить вам «Заказ» или «Номера», потом откройте страницу заново.</p>'
+      + '<button class="auth-btn" type="button" id="noAccessReload">Обновить</button>'
+      + '<button class="auth-btn auth-btn-ghost" type="button" id="noAccessOut">Выйти из аккаунта</button>'
+      + '</div></div>';
+    document.body.appendChild(el);
+    el.querySelector('#noAccessReload').onclick = function () { location.reload(); };
+    el.querySelector('#noAccessOut').onclick = function () { el.remove(); logout(); };
   }
 
   /* Экран-«шлюз» поверх страницы для модулей без собственного входа (Учёт).
@@ -159,6 +190,6 @@
 
   window.Auth = {
     sb: sb, authStore: authStore, emailOf: emailOf, doLogin: doLogin, renderLogin: renderLogin,
-    getUser: getUser, loadRole: loadRole, cachedRole: cachedRole, withTimeout: withTimeout, gate: gate, logout: logout, clearSession: clearSession, hasStoredSession: hasStoredSession
+    getUser: getUser, loadRole: loadRole, cachedRole: cachedRole, access: access, crewHome: crewHome, showNoAccess: showNoAccess, withTimeout: withTimeout, gate: gate, logout: logout, clearSession: clearSession, hasStoredSession: hasStoredSession
   };
 })();

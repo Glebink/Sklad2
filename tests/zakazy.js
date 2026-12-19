@@ -306,7 +306,7 @@ module.exports = {
   },
   async "ремонтник: в профиле видна должность (не задана — «Ремонтник»)"() {
     const s = seededServer();
-    s.db.profiles.push({ login: "vadim", name: "Вадим", role: "repair", title: "Электронщик" });
+    s.db.profiles.push({ login: "vadim", name: "Вадим", role: "repair", title: "Электронщик", zakaz: true, sklad: true });
     for (const [login, want] of [["ivan", "Ремонтник"], ["vadim", "Электронщик"]]) {
       const d = await device(s, { login, role: "repair" }), p = await d.open("/zakaz/"); await quiet(p, 300);
       await p.click("#profileBtn"); await quiet(p, 150);

@@ -26,8 +26,7 @@ let MY_LOGIN = "", ROLE = null;
 let query = "";
 try { localStorage.setItem("sklad2_last_module", "baza"); } catch (e) {}
 try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; MY_LOGIN = c.login || ""; } } catch (e) {}
-if (ROLE === "repair") location.replace("../zakaz/");   // ремонтнику доступны только свои заявки
-if (ROLE === "mover") location.replace("../nomera/");   // муверу — только «Номера»
+if (ROLE === "repair" || ROLE === "mover") location.replace(Auth.crewHome(Auth.cachedRole()));   // «парням» — «Заказ» или «Номера»
 try { currentId = sessionStorage.getItem("sklad2_kb_sel") || null; } catch (e) {}
 
 function isAdmin() { return MY_LOGIN === "hleb"; }
@@ -344,7 +343,7 @@ if (window.Auth) {
     onLogin: async () => {
       try {
         const r = await Auth.loadRole();
-        if (r) { ROLE = r.role; MY_LOGIN = r.login; applyRole(); }
+        if (r) { if (r.role === "repair" || r.role === "mover") { location.replace(Auth.crewHome(r)); return; } ROLE = r.role; MY_LOGIN = r.login; applyRole(); }
       } catch (e) {}
       await refresh();
       renderList();

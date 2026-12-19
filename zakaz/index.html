@@ -13,18 +13,26 @@
 <meta name="apple-mobile-web-app-title" content="Склад">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612191719">
-<link rel="stylesheet" href="style.css?v=2612191719">
-<link rel="stylesheet" href="../auth.css?v=2612191719">
+<link rel="stylesheet" href="../uchet/style.css?v=2612192151">
+<link rel="stylesheet" href="style.css?v=2612192151">
+<link rel="stylesheet" href="../auth.css?v=2612192151">
 </head>
 <body class="has-list no-ticket">
 
 <!-- Заявки ремонтника на детали: слева свои заявки, справа выбранная (на телефоне — два экрана) -->
 <header class="topbar">
   <div class="topbar-left">
-  <span class="brand-btn zk-brand" aria-hidden="true">
-    <span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
-  </span>
+  <!-- значок; если у аккаунта включены и «Заказ», и «Номера» — меню разделов со стрелкой (body.zk-menu) -->
+  <div class="menu-wrap mod-menu-wrap">
+    <button class="brand-btn zk-brand" id="modMenuBtn" aria-haspopup="true" aria-label="Разделы" title="Разделы">
+      <span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+      <svg class="brand-caret" id="zkCaret" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="mod-panel" id="modMenuPanel">
+      <button type="button" class="mod-item active" id="modZkBtn">Заявки на детали</button>
+      <a class="mod-item" href="../nomera/">Номера</a>
+    </div>
+  </div>
   <!-- «Заявка | Склад»: заявки на детали / склад с остатками (только просмотр) -->
   <nav class="tabs-strip zk-tabs" aria-label="Разделы">
     <span class="tab-pair"><a class="tab-btn active" id="zkTabOrders" href="#">Заявка</a><a class="tab-btn" id="zkTabStock" href="#sklad">Склад</a></span>
@@ -203,9 +211,9 @@
 <div class="photo-view" id="photoView" hidden><img alt=""></div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612191719"></script>
-<script src="../uchet/js/search.js?v=2612191719"></script>
-<script src="app.js?v=2612191719"></script>
+<script src="../auth.js?v=2612192151"></script>
+<script src="../uchet/js/search.js?v=2612192151"></script>
+<script src="app.js?v=2612192151"></script>
 
 </body>
 </html>

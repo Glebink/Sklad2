@@ -37,15 +37,27 @@ function fmtWhen(iso) {
   return p(d.getDate()) + "." + p(d.getMonth() + 1) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
 }
 
-/* ---------- роль: сюда только ремонтник; остальных — в учёт ---------- */
-let ROLE = null, LOGIN = "";
-try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; LOGIN = c.login || ""; } } catch (e) {}
-function leaveIfNotRepair() {
-  if (!ROLE || ROLE === "repair") return false;
-  location.replace(ROLE === "mover" ? "../nomera/" : LOGIN === "hleb" ? "../uchet/#orders" : "../uchet/");
+/* ---------- доступ: сюда ремонтник или мувер с включённым «Заказом» (Auth.access); остальных — по их разделам ---------- */
+let ROLE = null, LOGIN = "", ACCESS = null;
+try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; LOGIN = c.login || ""; ACCESS = Auth.access(c); } } catch (e) {}
+let noAccessShown = false;
+function leaveIfNotAllowed() {
+  if (!ROLE || ACCESS.zakaz) return false;
+  if (ACCESS.crew && !ACCESS.nomera) {   // ничего не включено — экран «Доступ не включён»
+    if (!noAccessShown) { noAccessShown = true; Auth.showNoAccess(); }
+    return true;
+  }
+  location.replace(ACCESS.crew ? "../nomera/" : LOGIN === "hleb" ? "../uchet/#orders" : "../uchet/");
   return true;
 }
-if (!leaveIfNotRepair()) { try { localStorage.setItem("sklad2_last_module", "zakaz"); } catch (e) {} }
+// «Склад» (остатки) и меню разделов — по переключателям доступа
+function applyAccess() {
+  const a = ACCESS || {};
+  document.body.classList.toggle("no-sklad", !!ROLE && !a.sklad);
+  document.body.classList.toggle("zk-menu", !!a.nomera);
+  if (!a.sklad && ROLE && stockMode) setMode(false);
+}
+if (!leaveIfNotAllowed()) { try { localStorage.setItem("sklad2_last_module", "zakaz"); } catch (e) {} }
 $("appVersionBadge").textContent = APP_VERSION;
 
 /* ---------- состояние ---------- */
@@ -454,7 +466,7 @@ async function openPhoto(path) {
 }
 
 /* ---------- «Склад»: позиции склада с остатком 1С — только просмотр ---------- */
-let stockMode = location.hash === "#sklad";
+let stockMode = location.hash === "#sklad" && !(ROLE && !ACCESS.sklad);
 let stockList = [];   // позиции, показанные на «Складе» (для «+»)
 const STOCK_FILTER_KEY = "sklad2_zakaz_stock_filter_v1";
 let stockFilter = loadLocal(STOCK_FILTER_KEY, { cat: "all", model: "all" });
@@ -704,8 +716,17 @@ $("zkAccountClose").addEventListener("click", () => closeModal("zkAccountOverlay
 $("zkAccountOverlay").addEventListener("click", (e) => { if (e.target.id === "zkAccountOverlay") closeModal("zkAccountOverlay"); });
 $("zkLogoutBtn").addEventListener("click", () => { closeModal("zkAccountOverlay"); if (window.Auth) Auth.logout(); });
 
+/* ---------- меню разделов: «Заказ» ⇄ «Номера», если включены оба ---------- */
+(function () {
+  const btn = $("modMenuBtn"), panel = $("modMenuPanel");
+  btn.addEventListener("click", (e) => { e.stopPropagation(); if (document.body.classList.contains("zk-menu")) panel.classList.toggle("open"); });
+  document.addEventListener("click", (e) => { if (panel.classList.contains("open") && !e.target.closest("#modMenuPanel, #modMenuBtn")) panel.classList.remove("open"); });
+  $("modZkBtn").addEventListener("click", () => panel.classList.remove("open"));
+})();
+
 /* ---------- старт ---------- */
 if (currentId && !current()) currentId = null;
+applyAccess();
 render();
 renderMe();
 if (window.Auth) {
@@ -713,7 +734,7 @@ if (window.Auth) {
     onLogin: async () => {
       try {
         const r = await Auth.loadRole();
-        if (r) { ROLE = r.role; LOGIN = r.login; if (leaveIfNotRepair()) return; }
+        if (r) { ROLE = r.role; LOGIN = r.login; ACCESS = Auth.access(r); applyAccess(); if (leaveIfNotAllowed()) return; }
         if (!orders.length) { orders = loadLocal(ordersKey(), []); render(); }
         me = loadLocal(ME_KEY + "_" + LOGIN, me); renderMe();
       } catch (e) {}

@@ -72,9 +72,9 @@ if (window.Auth) {
       if (isShift()) { if (!(await shiftSessionAlive())) return; await loadCatalogFromServer(); }
       syncUserOk = true;
       updateDirtyIndicator();
-      setSyncStatus("idle", manualModeStatusText());
+      setSyncStatus("idle", "Синхронизация включена.");
       refreshAccountLine();
-      if (!isAutoSyncOff()) syncNow("safe");
+      syncNow("safe");
       startRealtime();
       if (canOrders()) { loadOrders().catch(() => {}); startOrdersRealtime(); }
       if (currentTab === "map") mapPull().catch(() => {});

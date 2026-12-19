@@ -1,8 +1,12 @@
 /* Заявки ремонтника на детали — поверх стилей «Учёта» (../uchet/style.css): только своё. */
 [hidden] { display: none !important; }   /* hidden сильнее display у общих стилей учёта */
 .page { padding-top: calc(var(--top0) + var(--topbar-h)); padding-bottom: 24px; }
-.zk-brand { cursor: default; }
-.zk-brand:active { background: var(--accent-soft); }
+/* меню разделов — только если включены и «Заказ», и «Номера» (body.zk-menu); иначе значок без стрелки и не нажимается */
+body:not(.zk-menu) .zk-brand { cursor: default; padding-right: 4px; }
+body:not(.zk-menu) .zk-brand:active { background: var(--accent-soft); }
+body:not(.zk-menu) #zkCaret, body:not(.zk-menu) #modMenuPanel { display: none !important; }
+/* «Склад» выключен у аккаунта: нет вкладки и чисел остатков в подсказках */
+body.no-sklad .zk-tabs, body.no-sklad .suggest-oc-qty { display: none !important; }
 .zk-head-title { font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 .zk-view { min-width: 0; max-width: 900px; }
@@ -62,7 +66,7 @@ body:not(.zk-done) .zk-issued-col { display: none; }
 @media (max-width: 899px) {
   body.has-ticket .u-list, body.has-ticket #zkEmpty { display: none !important; }
   body.no-ticket .zk-head-title { display: none; }
-  body.has-ticket .zk-brand { display: none; }
+  body.has-ticket .mod-menu-wrap { display: none; }
   /* номер и дата — в шапке; здесь остаётся только статус (у черновика строки нет) */
   #zkViewTitle { display: none; }
   .zk-view-head:has(#zkStatus:empty) { display: none; }

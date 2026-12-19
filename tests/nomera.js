@@ -64,7 +64,7 @@ module.exports = {
     const h = await device(s, { login: "hleb", role: "requester" }), u = await h.open("/uchet/");
     eq(await u.isVisible("#modNomeraLink") || await u.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "у hleb в меню есть «Номера»");
     const n = await h.open("/nomera/"); eq(await n.isVisible("#nmCaret"), true, "у hleb есть меню разделов");
-    eq(await n.$$eval("#modMenuPanel .mod-item", (c) => c.map((x) => x.textContent)), ["Учёт потребления", "База знаний", "Номера"], "пункты меню");
+    eq(await n.$$eval("#modMenuPanel .mod-item", (c) => c.filter((x) => getComputedStyle(x).display !== "none").map((x) => x.textContent)), ["Учёт потребления", "База знаний", "Номера"], "пункты меню");
     // сервер не пускает посторонних: ремонтник не добавляет
     eq(s.handle({ op: "query", login: "ivan", args: { table: "plate_jobs", op: "insert", filters: [], payload: { code: "HC1", need: ["front"] } } }).error != null, true, "ремонтник не добавляет");
     eq(a.errors.concat(r.errors, h.errors), [], "ошибки страницы"); await a.close(); await r.close(); await h.close();

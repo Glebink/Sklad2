@@ -5,6 +5,8 @@
 body.nm-mover #nmCaret { display: none; }
 body.nm-mover #modMenuBtn { cursor: default; }
 body.nm-mover #modMenuPanel { display: none !important; }
+/* «парень» (ремонтник / мувер) — в меню только «Заявки на детали»; у hleb и бригадира его нет */
+body.nm-crew .nm-staff, body:not(.nm-crew) .nm-crew-only { display: none; }
 
 .nm-scan { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; border: 0; border-radius: 14px;
   background: var(--accent); color: var(--solid-fg); font: inherit; font-weight: 700; font-size: 17px; cursor: pointer; }

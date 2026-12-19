@@ -165,7 +165,7 @@ module.exports = {
     eq(await codes(), ["M0", "M4", "M49"], "9Bot выключен: только у 9Bot пропала, у 4.0+9Bot и без модели — есть");
     await sync(p);
     eq(s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.offModels, ["9Bot"], "настройка на сервере");
-    const d2 = await device(s, { login: "ivan", role: "user" }), p2 = await d2.open("/uchet/"); await sync(p2);
+    const d2 = await device(s, { login: "boss", role: "boss" }), p2 = await d2.open("/uchet/"); await sync(p2);
     eq(await p2.evaluate(() => document.getElementById("modelsWrap").hidden), true, "у других кнопки нет");
     eq(d.errors.concat(d2.errors), [], "ошибки страницы"); await d.close(); await d2.close();
     // сменщик: своя кнопка и своя настройка (на его устройстве), настройка hleb на него не действует

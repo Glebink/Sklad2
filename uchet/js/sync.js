@@ -112,7 +112,6 @@ const SYNC_LABEL = {
   potreblenie_checks_v1_hleb: "Галочки «учтено»"
 };
 const SYNC_META_KEY = "sklad2_sync_meta_v1";     // { ключ: { at: updated_at сервера, h: хэш значения } }
-const SYNC_AUTO_KEY = "sklad2_sync_auto_v1";     // "0" — автосинхронизация выключена
 // Ждём 3 секунды ПОСЛЕ ПОСЛЕДНЕГО действия, прежде чем отправлять правки (debounce).
 // При сворачивании вкладки отправка идёт сразу (см. flushSyncNow).
 const SYNC_DEBOUNCE_MS = 3000;
@@ -122,17 +121,11 @@ const SYNC_LAST_SYNCED_AT_KEY = "sklad2_last_synced_v1";
 const RESTORED_KEY = "sklad2_restored_v1";
 function isRestoredPending() { return localStorage.getItem(RESTORED_KEY) === "1"; }
 
-function isAutoSyncOff() { return localStorage.getItem(SYNC_AUTO_KEY) === "0"; }
-function setAutoSyncOff(off) {
-  try { localStorage.setItem(SYNC_AUTO_KEY, off ? "0" : "1"); } catch (e) {}
-}
-// Автоматика разрешена: выполнен вход и режим не ручной.
-function isAutoSyncActive() { return isSyncConfigured() && !isAutoSyncOff(); }
+// Переключатель «Автоматическая синхронизация» убран 20.12: обмен всегда автоматический.
+// Старая отметка «выключено» на устройстве больше ничего не значит — стираем.
+try { localStorage.removeItem("sklad2_sync_auto_v1"); } catch (e) {}
 
 /* ==================== Обмен с сервером (кнопки в окне «Синхронизация и аккаунт») ==================== */
-function manualModeStatusText() {
-  return isAutoSyncOff() ? "Автосинхронизация выключена." : "Синхронизация включена.";
-}
 function formatSyncMoment(ts) {
   if (!ts) return "—";
   const d = new Date(ts);
@@ -157,6 +150,7 @@ async function manualRun(policy, waitText) {
   const r = await syncNow(policy, { manual: true });
   manualSyncBusy(false);
   showManualResult(r.text, !r.ok);
+  showConflictBox();
 }
 function manualSync() { return manualRun("safe", "Обмениваемся с сервером…"); }
 function manualPush() {
@@ -227,8 +221,10 @@ function updateDirtyIndicator() {
 let syncUserOk = false;
 function isSyncConfigured() { return syncUserOk; }
 
+let syncConflict = false;   // последний обмен нашёл расхождение — в окне профиля видны «Взять с сервера / Оставить мои»
 function setSyncStatus(state, text) {
-  const dot = document.getElementById("syncDot");
+  const dot = document.getElementById("syncDot"), pf = document.getElementById("pfDot");
+  if (pf) pf.className = "pf-dot " + (state === "err" || state === "off" ? "err" : state === "syncing" ? "busy" : "ok");
   const line = document.getElementById("syncStatusLine");
   if (dot) {
     dot.classList.toggle("err", state === "err" || state === "off");
@@ -966,15 +962,17 @@ async function syncNow(policy) {
     if (r.conflicts.length) {
       const meta0 = loadSyncMeta();
       const firstTime = r.conflicts.every((k) => !meta0[k]);
+      syncConflict = true;
       out = { ok: false, conflict: true,
         text: (firstTime
           ? "Первая синхронизация: данные здесь и на сервере разные (" + names(r.conflicts) + "). "
             + "Если здесь пусто или это новое устройство — оставьте данные сервера. Если вы только что восстановили копию — оставьте мои данные."
           : "Данные расходятся с сервером: " + names(r.conflicts) + ". Выберите, чьи данные оставить.")
-        + " Меню ⋮ → Синхронизация." };
+        + " Значок профиля вверху справа." };
       setSyncStatus("err", out.text);
     } else {
       try { localStorage.removeItem(RESTORED_KEY); } catch (e) {}
+      syncConflict = false;
       markSyncedTo(startedAt, (r.pushed.length || r.pulled.length) ? buildSyncPayload() : null,
                    r.pulled.length && !r.pushed.length ? "pull" : "push");
       const parts = [];
@@ -983,7 +981,7 @@ async function syncNow(policy) {
       if (r.pulled.length) parts.push("загружено: " + names(r.pulled));
       if (r.skipped.length) parts.push("пропущено (неверный формат на сервере): " + names(r.skipped));
       out = { ok: true, text: parts.length ? "Готово — " + parts.join("; ") : "Всё актуально" };
-      setSyncStatus("ok", "Синхронизировано: " + new Date().toLocaleTimeString().slice(0, 5));
+      setSyncStatus("ok", "Синхронизировано: " + formatSyncMoment(Date.now()).slice(6));
     }
   } catch (e) {
     const t = syncErrText(e);
@@ -994,7 +992,7 @@ async function syncNow(policy) {
     syncBusy = false;
     if (syncQueued) {
       syncQueued = false;
-      if (isAutoSyncActive()) setTimeout(() => syncNow("safe"), 300);
+      if (isSyncConfigured()) setTimeout(() => syncNow("safe"), 300);
     }
   }
   return out;
@@ -1004,7 +1002,7 @@ function scheduleSync() {
   if (applyingRemote) return;          // это мы сами только что применили данные с сервера
   logLocalChange();                    // пишем правку в историю (работает и без синхронизации)
   markLocalChange();                   // запоминаем: на этом устройстве есть свежая правка
-  if (!isAutoSyncActive()) return;     // ручной режим — отправляем только по кнопке
+  if (!isSyncConfigured()) return;     // вход не выполнен — отправим после входа
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = setTimeout(() => { syncTimer = null; syncNow("safe"); }, SYNC_DEBOUNCE_MS);
 }
@@ -1012,7 +1010,7 @@ function scheduleSync() {
 // Немедленно (без ожидания debounce) пытается отправить несохранённые правки.
 // Используется, когда пользователь сворачивает/закрывает вкладку.
 function flushSyncNow() {
-  if (!isAutoSyncActive() || !isDirty()) return;
+  if (!isSyncConfigured() || !isDirty()) return;
   if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
   if (!syncBusy) syncNow("safe");
 }
@@ -1022,13 +1020,13 @@ document.addEventListener("visibilitychange", () => {
   } else if (document.visibilityState === "visible") {
     // Возврат в приложение: тихо сверяемся с сервером (только если не открыта модалка).
     const modalOpen = document.querySelector(".modal-overlay.open");
-    if (isAutoSyncActive() && !syncBusy && !modalOpen) syncNow("safe");
+    if (isSyncConfigured() && !syncBusy && !modalOpen) syncNow("safe");
   }
 });
 window.addEventListener("pagehide", flushSyncNow);
 // Связь восстановилась — если остались неотправленные правки, пробуем сразу.
 window.addEventListener("online", () => {
-  if (isAutoSyncActive() && isDirty() && !syncBusy) syncNow("safe");
+  if (isSyncConfigured() && isDirty() && !syncBusy) syncNow("safe");
 });
 
 /* ==================== Живое обновление (Supabase Realtime) ====================
@@ -1041,7 +1039,7 @@ function scheduleRemoteSync() {
   if (rtTimer) clearTimeout(rtTimer);
   rtTimer = setTimeout(function tick() {
     rtTimer = null;
-    if (!isAutoSyncActive()) return;
+    if (!isSyncConfigured()) return;
     if (document.querySelector(".modal-overlay.open") || isTypingNow() || syncBusy) { rtTimer = setTimeout(tick, 3000); return; }
     syncNow("safe");
   }, 1500);
@@ -1113,28 +1111,41 @@ async function loadCatalogFromServer() {
   } catch (e) {}
 }
 
-/* ==================== Окно «Синхронизация и аккаунт» ==================== */
+/* ==================== Окно профиля (значок вверху справа) ====================
+   Аккаунт, состояние обмена (одна строка + ↻), «Взять с сервера / Оставить мои» — только при расхождении,
+   «Аккаунты сотрудников» (hleb), «История сохранений», «Резервная копия» (раскрывается), «Выйти». */
 async function refreshAccountLine() {
   const el = document.getElementById("syncAccountLine");
   if (!el || !window.Auth) return;
   const u = await Auth.getUser();
-  el.textContent = u ? String(u.email || "").replace(/@zayavki\.app$/, "")
-                     : (isSyncConfigured() ? "нет связи (работа офлайн)" : "вход не выполнен");
+  const login = u ? String(u.email || "").replace(/@zayavki\.app$/, "") : "";
+  el.textContent = login || (isSyncConfigured() ? "нет связи (работа офлайн)" : "вход не выполнен");
+  document.getElementById("pfAva").textContent = (login || "?").slice(0, 1).toUpperCase();
+  document.getElementById("pfRole").textContent = login === "hleb" ? "Кладовщик" : (ACC_ROLE[ROLE] || "");
+}
+function showConflictBox() {
+  document.getElementById("pfConflict").hidden = !(syncConflict || isRestoredPending());
 }
 function openSyncModal() {
-  const auto = document.getElementById("syncAutoToggle");
-  if (auto) auto.checked = !isAutoSyncOff();
   const info = document.getElementById("manualSyncInfo");
   if (info) {
     info.classList.remove("err");
-    info.textContent = "Последний обмен с сервером: " + formatSyncMoment(getLastSyncedAt())
+    info.textContent = "Последний обмен: " + formatSyncMoment(getLastSyncedAt())
       + (isDirty() ? " · есть неотправленные правки" : "");
   }
   manualSyncBusy(false);
+  showConflictBox();
+  document.getElementById("pfBackup").hidden = true;
+  document.getElementById("pfBackupBtn").setAttribute("aria-expanded", "false");
   refreshAccountLine();
   document.getElementById("accountsOpenBtn").hidden = MY_LOGIN !== "hleb";   // «Аккаунты» — js/accounts.js
   openModal("syncOverlay");
 }
+document.getElementById("pfBackupBtn").addEventListener("click", (e) => {
+  const box = document.getElementById("pfBackup"), open = box.hidden;
+  box.hidden = !open; e.currentTarget.setAttribute("aria-expanded", String(open));
+});
+document.getElementById("pfHistoryBtn").addEventListener("click", () => { closeSyncModal(); document.getElementById("syncHistoryBtn").click(); });
 function closeSyncModal() {
   closeModal("syncOverlay");
 }
@@ -1142,12 +1153,6 @@ document.getElementById("profileBtn").addEventListener("click", openSyncModal);
 document.getElementById("syncClose").addEventListener("click", closeSyncModal);
 document.getElementById("syncOverlay").addEventListener("click", (e) => {
   if (e.target.id === "syncOverlay") closeSyncModal();
-});
-document.getElementById("syncAutoToggle").addEventListener("change", (e) => {
-  setAutoSyncOff(!e.target.checked);
-  updateDirtyIndicator();
-  setSyncStatus(isSyncConfigured() ? "idle" : "off", isSyncConfigured() ? manualModeStatusText() : "Нужен вход в аккаунт.");
-  if (e.target.checked && isSyncConfigured()) syncNow("safe");
 });
 document.getElementById("syncLogoutBtn").addEventListener("click", () => {
   if (!confirm("Выйти из аккаунта? Данные на этом устройстве останутся, но обмен с сервером остановится до нового входа.")) return;

@@ -17,3 +17,4 @@
 .auth-err { min-height: 18px; color: var(--bad, #D64535); font-size: 14px; }
 .auth-btn { min-height: 48px; border: 0; border-radius: 8px; background: var(--accent, #2B4C9B); color: var(--accent-fg, #fff); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
 .auth-btn:disabled { opacity: .5; cursor: not-allowed; }
+.auth-btn-ghost { background: transparent; color: var(--bad, #D64535); border: 1px solid var(--line-strong, #C9CED8); }

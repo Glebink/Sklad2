@@ -37,16 +37,19 @@ function todayStr() { return new Date(Date.now() + 3 * 3600 * 1000).toISOString(
 function fmtDay(d) { const p = String(d).split("-"); return p[2] + "." + p[1] + "." + p[0]; }
 function fmtTime(iso) { const d = new Date(new Date(iso).getTime() + 3 * 3600 * 1000), p = (n) => String(n).padStart(2, "0"); return p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()); }
 
-/* ---------- роль: сюда мувер и hleb; остальных — в их приложения ---------- */
-let ROLE = null, LOGIN = "";
-try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; LOGIN = c.login || ""; } } catch (e) {}
+/* ---------- доступ: hleb, бригадир и «парни» с включёнными «Номерами» (Auth.access); остальных — в их разделы ---------- */
+let ROLE = null, LOGIN = "", ACCESS = null;
+try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; LOGIN = c.login || ""; ACCESS = Auth.access(c); } } catch (e) {}
 function leaveIfNotAllowed() {
-  if (!ROLE || ROLE === "mover" || ROLE === "requester" || ROLE === "foreman") return false;
-  location.replace(ROLE === "repair" ? "../zakaz/" : "../uchet/");
+  if (!ROLE || ACCESS.nomera) return false;
+  location.replace(ACCESS.crew ? "../zakaz/" : "../uchet/");   // в «Заказе» — экран «Доступ не включён», если и он выключен
   return true;
 }
+// Меню разделов: у hleb и бригадира — Учёт / База знаний / Номера; у «парня» — «Заказ», если он включён; иначе меню нет.
 function applyRole() {
-  document.body.classList.toggle("nm-mover", ROLE !== "requester" && ROLE !== "foreman");
+  const crew = !!ACCESS && ACCESS.crew;
+  document.body.classList.toggle("nm-mover", !ACCESS || (crew && !ACCESS.zakaz));   // роль ещё неизвестна — тоже без меню
+  document.body.classList.toggle("nm-crew", crew);
 }
 if (!leaveIfNotAllowed()) { try { localStorage.setItem("sklad2_last_module", "nomera"); } catch (e) {} }
 applyRole();
@@ -392,7 +395,7 @@ $("nmTabHist").addEventListener("click", (e) => { e.preventDefault(); setMode("h
 /* ---------- меню разделов, аккаунт ---------- */
 (function () {
   const btn = $("modMenuBtn"), panel = $("modMenuPanel");
-  btn.addEventListener("click", (e) => { e.stopPropagation(); if (ROLE === "requester" || ROLE === "foreman") panel.classList.toggle("open"); });
+  btn.addEventListener("click", (e) => { e.stopPropagation(); if (!document.body.classList.contains("nm-mover")) panel.classList.toggle("open"); });
   document.addEventListener("click", (e) => { if (!panel.classList.contains("open")) return; if (e.target.closest("#modMenuPanel") || e.target.closest("#modMenuBtn")) return; panel.classList.remove("open"); });
   $("modNmBtn").addEventListener("click", () => panel.classList.remove("open"));
 })();
@@ -407,7 +410,7 @@ if (location.hash === "#history") setMode("hist");
 if (window.Auth) {
   Auth.gate({
     onLogin: async () => {
-      try { const r = await Auth.loadRole(); if (r) { ROLE = r.role; LOGIN = r.login; applyRole(); if (leaveIfNotAllowed()) return; } } catch (e) {}
+      try { const r = await Auth.loadRole(); if (r) { ROLE = r.role; LOGIN = r.login; ACCESS = Auth.access(r); applyRole(); if (leaveIfNotAllowed()) return; } } catch (e) {}
       await refresh();
       startRealtime();
     },

@@ -240,9 +240,8 @@ let ROLE = null, MY_LOGIN = "";
 })();
 // «Сменщик»-режим учёта (своя заявка за сегодня, склад — каталог с сервера): у сменщика и у бригадира
 function isShift() { return ROLE === "shift" || ROLE === "foreman"; }
-// Ремонтнику учёт не нужен — у него свои заявки на детали
-if (ROLE === "repair") location.replace("../zakaz/");
-if (ROLE === "mover") location.replace("../nomera/");   // мувер — только «Номера»
+// Ремонтнику и муверу учёт не нужен — им «Заказ» или «Номера» (что включено в «Аккаунтах»)
+if (ROLE === "repair" || ROLE === "mover") location.replace(Auth.crewHome(Auth.cachedRole()));
 // Сменщик: сервер отдаёт данные только сессии, начатой входом по паролю (sklad_session_ok); иная — выходит.
 // Проверка при входе, при возврате на вкладку и раз в минуту.
 async function shiftSessionAlive() {

@@ -20,12 +20,15 @@ function startStatic() {
 
 /* ---------- «устройство»: отдельный контекст браузера со своим логином ---------- */
 let browser, base;
-const FAKE_AUTH = fs.readFileSync(path.join(__dirname, "fake-auth.js"), "utf8");
+// В подделку входа — настоящие правила доступа к разделам (Auth.access, Auth.crewHome) из auth.js
+const AUTH_SRC = fs.readFileSync(path.join(__dirname, "..", "auth.js"), "utf8");
+const ACCESS_SRC = AUTH_SRC.slice(AUTH_SRC.indexOf("  function access(c)"), AUTH_SRC.indexOf("\n", AUTH_SRC.indexOf("  function crewHome(c)")));
+const FAKE_AUTH = fs.readFileSync(path.join(__dirname, "fake-auth.js"), "utf8").replace("/*__ACCESS__*/", () => ACCESS_SRC);
 async function device(server, { login = "hleb", role = "requester", width = 1280, height = 800, touch = false, standalone = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, serviceWorkers: "block" });
   ctx.setDefaultTimeout(5000);
   const errors = [];
-  await ctx.route(/\/auth\.js/, (r) => r.fulfill({ contentType: "application/javascript", body: FAKE_AUTH.replace("__LOGIN__", login).replace("__ROLE__", role) }));
+  await ctx.route(/\/auth\.js/, (r) => r.fulfill({ contentType: "application/javascript", body: FAKE_AUTH.replace("__LOGIN__", login).replace("__ROLE__", role).replace("__FLAGS__", JSON.stringify(server.handle({ op: "me", login }).data)) }));
   await ctx.route(/\/__srv$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(server.handle(JSON.parse(r.request().postData()))) }));
   if (standalone) await ctx.addInitScript(() => Object.defineProperty(navigator, "standalone", { get: () => true }));
   ctx.on("page", (pg) => {

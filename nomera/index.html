@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Номера">
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612191719">
-<link rel="stylesheet" href="style.css?v=2612191719">
-<link rel="stylesheet" href="../auth.css?v=2612191719">
+<link rel="stylesheet" href="../uchet/style.css?v=2612192151">
+<link rel="stylesheet" href="style.css?v=2612192151">
+<link rel="stylesheet" href="../auth.css?v=2612192151">
 </head>
 <body class="nm-body">
 
@@ -29,8 +29,9 @@
       <svg class="brand-caret" id="nmCaret" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     <div class="mod-panel" id="modMenuPanel">
-      <a class="mod-item" href="../uchet/">Учёт потребления</a>
-      <a class="mod-item" href="../baza/">База знаний</a>
+      <a class="mod-item nm-staff" href="../uchet/">Учёт потребления</a>
+      <a class="mod-item nm-staff" href="../baza/">База знаний</a>
+      <a class="mod-item nm-crew-only" href="../zakaz/">Заявки на детали</a>
       <button type="button" class="mod-item active" id="modNmBtn">Номера</button>
     </div>
   </div>
@@ -148,8 +149,8 @@
 
 <script src="../lib/supabase-2.45.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="../auth.js?v=2612191719"></script>
-<script src="app.js?v=2612191719"></script>
+<script src="../auth.js?v=2612192151"></script>
+<script src="app.js?v=2612192151"></script>
 
 </body>
 </html>

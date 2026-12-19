@@ -1,50 +1,132 @@
 /* Тесты: База знаний и «Аккаунты». Запуск — из tests/run.js. */
-const { XLSX_MIME, makeServer, fs, path, device, sync, quiet, assert, eq, seededServer } = require("./helpers");
+const { XLSX_MIME, makeServer, fs, path, device, sync, quiet, assert, eq, seededServer, STOCK } = require("./helpers");
 
 module.exports = {
 
-  async "аккаунты: hleb создаёт ремонтника, меняет имя и пароль, отключает"() {
-    const s = seededServer(), d = await device(s, { width: 390, touch: true }), p = await d.open("/uchet/"); await sync(p);
-    await p.tap("#profileBtn"); await quiet(p, 100);
-    await p.tap("#accountsOpenBtn"); await quiet(p, 200);
+  async "аккаунты: таблица, должность задаёт разделы, переключатели, имя, пароль, отключение"() {
+    const s = seededServer(), d = await device(s, { width: 1280, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#profileBtn"); await quiet(p, 100);
+    await p.click("#accountsOpenBtn"); await quiet(p, 200);
     const creds = () => p.$$eval("#accList .acc-cred", (a) => a.map((x) => x.textContent));
+    const prof = (l) => s.db.profiles.find((x) => x.login === l);
+    const flags = (l) => ["nomera", "zakaz", "sklad"].map((k) => !!prof(l)[k]);
+    const row = (l) => `#accList .acc-row[data-login="${l}"]`;
+    const sw = (l, k) => p.$eval(`${row(l)} [data-sw="${k}"]`, (c) => (c.checked ? "on" : "off") + (c.disabled ? "-lock" : ""));
     eq((await creds()).includes("ivan / ivan123"), true, "логин / пароль в списке");
+    eq(await p.$$eval("#accList .acc-group", (a) => a.map((x) => x.firstChild.textContent.trim())), ["Ремонтники и электронщики", "Муверы", "Бригадиры", "Служебные"], "группы по должностям");
+    eq(await p.$$eval("#accList .acc-head-row .acc-hcell", (a) => a.map((x) => x.textContent)), ["Номера", "Заказ", "Склад", "Фото", "Вкл"], "столбцы-переключатели");
+    eq(await p.evaluate(() => { const r = document.querySelector('#accList .acc-row[data-login="ivan"]').getBoundingClientRect(); return r.height < 80 && document.querySelector("#accountsOverlay .modal-box").getBoundingClientRect().width > 900; }), true, "на компьютере — широкая таблица в одну строку");
+    eq([await sw("ivan", "nomera"), await sw("ivan", "zakaz"), await sw("ivan", "sklad")], ["off", "on", "on"], "ремонтник: «Заказ» и «Склад»");
+    eq([await sw("brig", "nomera"), await sw("brig", "zakaz"), await sw("brig", "sklad")], ["on-lock", "on-lock", "on-lock"], "бригадир: всё включено и не меняется");
+    eq(await p.$$eval('#accList .acc-prow[data-login="hleb"] [data-sw], #accList .acc-prow[data-login="hleb"] [data-act]', (a) => a.length), 0, "служебные — без переключателей");
+    // новый электронщик: стартовый набор по должности
     eq(await p.isVisible("#accNewForm"), false, "форма нового аккаунта свёрнута");
-    await p.tap("#accNewToggle"); await quiet(p, 100);
+    await p.click("#accNewToggle"); await quiet(p, 100);
     await p.fill('#accNewForm [name="login"]', "Lev"); await p.fill('#accNewForm [name="password"]', "Lev123"); await p.fill('#accNewForm [name="name"]', "Лев");
-    await p.tap('#accNewTitle [data-model="Электронщик"]');
-    await p.tap('#accNewForm [type="submit"]'); await quiet(p, 200);
-    eq(s.db.profiles.find((x) => x.login === "lev").title, "Электронщик", "должность при создании");
-    await p.selectOption('#accList .acc-row[data-login="lev"] [data-title]', "Мувер"); await quiet(p, 200);
-    eq(s.db.profiles.find((x) => x.login === "lev").title, "Мувер", "смена должности");
-    eq((await creds()).includes("lev / lev123"), true, "создан, пароль строчными");
+    await p.click('#accNewTitle [data-model="Электронщик"]');
+    await p.click('#accNewForm [type="submit"]'); await quiet(p, 200);
+    eq([prof("lev").title, ...flags("lev")], ["Электронщик", false, true, true], "создан электронщик: «Заказ» и «Склад»");
+    eq((await creds()).includes("lev / lev123"), true, "пароль строчными");
     eq(await p.isVisible("#accNewForm"), false, "после создания форма свёрнута");
+    // смена должности — новый стартовый набор
+    await p.selectOption(row("lev") + " [data-title]", "Мувер"); await quiet(p, 200);
+    eq([prof("lev").title, ...flags("lev")], ["Мувер", true, false, false], "мувер: только «Номера»");
+    eq(await sw("lev", "sklad"), "off-lock", "«Склад» без «Заказа» не включить");
+    const groupOf = (l) => p.$eval(row(l), (r) => { let g = r; while ((g = g.previousElementSibling) && !g.classList.contains("acc-group")); return g ? g.firstChild.textContent.trim() : ""; });
+    eq(await groupOf("lev"), "Муверы", "переехал в группу «Муверы»");
+    // ручные переключатели
+    await p.click(row("lev") + ' .acc-switch.c-zakaz'); await quiet(p, 200);
+    await p.click(row("lev") + ' .acc-switch.c-sklad'); await quiet(p, 200);
+    eq(flags("lev"), [true, true, true], "мувер с «Заказом» и «Складом»");
+    await p.click(row("ivan") + ' .acc-switch.c-sklad'); await quiet(p, 200);
+    eq(flags("ivan"), [false, true, false], "ремонтнику выключен «Склад»");
+    await p.click(row("ivan") + ' .acc-switch.c-photos'); await quiet(p, 200);
+    eq(prof("ivan").photos, false, "фото запрещены");
+    eq(await sw("ivan", "photos"), "off", "переключатель «Фото» выключен");
     p.removeAllListeners("dialog");
-    const row = '#accList .acc-row[data-login="lev"]';
-    p.once("dialog", (dl) => dl.accept("Лев Толстой")); await p.tap(row + ' [data-act="name"]'); await quiet(p, 200);
-    p.once("dialog", (dl) => dl.accept("Новый1")); await p.tap(row + ' [data-act="pass"]'); await quiet(p, 200);
-    p.once("dialog", (dl) => dl.accept()); await p.tap(row + ' .acc-switch:has([data-enabled])'); await quiet(p, 200);
-    eq([await p.textContent(row + " b"), await p.textContent(row + " .acc-cred"), await p.textContent(row + " .acc-role")], ["Лев Толстой", "lev / новый1", "отключён"], "имя, пароль, отключение");
-    eq(await p.$eval("#accList .acc-row:last-child", (r) => r.dataset.login), "lev", "выключенный — внизу списка");
-    eq(await p.$$eval('#accList .acc-row[data-login="hleb"] [data-act]', (a) => a.length), 0, "свой и не ремонтников аккаунт не меняется");
-    // «Фото»: запрет — у ремонтника пропадает камера
-    await p.tap('#accList .acc-row[data-login="ivan"] .acc-switch'); await quiet(p, 200);
-    eq(s.db.profiles.find((x) => x.login === "ivan").photos, false, "фото запрещены");
-    eq(await p.$eval('#accList .acc-row[data-login="ivan"] [data-photos]', (c) => c.checked), false, "переключатель выключен");
+    p.once("dialog", (dl) => dl.accept("Лев Толстой")); await p.click(row("lev") + ' [data-act="name"]'); await quiet(p, 200);
+    p.once("dialog", (dl) => dl.accept("Новый1")); await p.click(row("lev") + ' [data-act="pass"]'); await quiet(p, 200);
+    p.once("dialog", (dl) => dl.accept()); await p.click(row("lev") + ' .acc-switch.c-enabled'); await quiet(p, 200);
+    eq([await p.textContent(row("lev") + " b"), await p.textContent(row("lev") + " .acc-cred"), await p.textContent(row("lev") + " .acc-role")], ["Лев Толстой", "lev / новый1", "отключён"], "имя, пароль, отключение");
+    eq(await p.$$eval("#accList .acc-table .acc-group", (a) => a.pop().firstChild.textContent.trim()), "Отключённые", "выключенные — отдельной группой внизу");
+    // у ремонтника без «Фото» нет камеры, без «Склада» — нет вкладки «Склад» и остатков в подсказках
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });
     const rv = await device(s, { login: "ivan", role: "repair" }), z = await rv.open("/zakaz/"); await quiet(z, 300);
     await z.click("#zkNewBtn"); await quiet(z, 300);
     eq(await z.$$eval("#zkCamBtn", (a) => a.length), 0, "у ремонтника нет кнопки фото");
-    eq(await z.isVisible("#zkSendBtn"), true, "«отправить» на месте");
-    await rv.close();
+    eq(await z.isVisible("#zkTabStock"), false, "нет вкладки «Склад»");
+    await z.fill("#newItemName", "болт"); await quiet(z, 100);
+    eq(await z.$$eval("#addSuggestBox .suggest-item", (a) => a.length > 0), true, "подсказки есть");
+    eq(await z.isVisible("#addSuggestBox .suggest-oc-qty"), false, "остатков в подсказках нет");
+    eq(rv.errors, [], "ошибки у ремонтника"); await rv.close();
     eq(await p.evaluate(() => document.documentElement.classList.contains("modal-lock")), true, "фон под окном не прокручивается");
     eq(await p.$$eval("#accLinks .acc-link-u", (a) => a.map((x) => x.textContent.replace(/^https?:\/\/[^/]+/, ""))), ["/zakaz/", "/nomera/", "/"], "ссылки на приложения");
-    await p.tap("#accLinks [data-copy]"); await quiet(p, 200);
+    await p.click("#accLinks [data-copy]"); await quiet(p, 200);
     eq(await p.textContent("#accLinks [data-copy]"), "✓ Скопировано", "копирование ссылки");
-    await p.tap("#accCloseTop"); await quiet(p, 100);
+    await p.click("#accCloseTop"); await quiet(p, 100);
     eq(await p.isVisible("#accountsOverlay .modal-box"), false, "✕ вверху закрывает");
     const b = await device(s, { login: "boss", role: "boss" }), q = await b.open("/uchet/"); await q.click("#profileBtn");
     eq(await q.isVisible("#accountsOpenBtn"), false, "у других нет «Аккаунтов»");
     eq(d.errors.concat(b.errors), [], "ошибки страницы"); await d.close(); await b.close();
+  },
+
+  async "аккаунты: доступ к разделам — переходы, меню, экран «Доступ не включён», права сервера"() {
+    const s = seededServer(), prof = (l) => s.db.profiles.find((x) => x.login === l);
+    s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });
+    // мувер с включённым «Заказом»: оба раздела, меню со стрелкой
+    Object.assign(prof("nikita"), { zakaz: true, sklad: true });
+    const m = await device(s, { login: "nikita", role: "mover", width: 390, touch: true });
+    const z = await m.open("/zakaz/"); await quiet(z, 300);
+    assert(z.url().includes("/zakaz/"), "мувера с «Заказом» пускает в заявки");
+    eq(await z.isVisible("#zkCaret"), true, "стрелка меню разделов");
+    await z.tap("#modMenuBtn"); await quiet(z, 100);
+    eq(await z.$$eval("#modMenuPanel .mod-item", (a) => a.map((x) => x.textContent)), ["Заявки на детали", "Номера"], "меню: заявки и номера");
+    const n = await m.open("/nomera/"); await quiet(n, 300);
+    eq(await n.isVisible("#nmCaret"), true, "в «Номерах» тоже стрелка");
+    await n.tap("#modMenuBtn"); await quiet(n, 100);
+    eq(await n.$$eval("#modMenuPanel .mod-item", (a) => a.filter((x) => getComputedStyle(x).display !== "none").map((x) => x.textContent)), ["Заявки на детали", "Номера"], "в «Номерах» — те же пункты, без учёта и базы");
+    eq(m.errors, [], "ошибки у мувера"); await m.close();
+    // ремонтник с одними «Номерами»: из учёта и «Заказа» уводит в «Номера», меню нет
+    Object.assign(prof("ivan"), { nomera: true, zakaz: false, sklad: false });
+    const r = await device(s, { login: "ivan", role: "repair" }), u = await r.open("/uchet/"); await quiet(u, 300);
+    assert(u.url().includes("/nomera/"), "из учёта — в «Номера»");
+    const z2 = await r.open("/zakaz/"); await quiet(z2, 300);
+    assert(z2.url().includes("/nomera/"), "из «Заказа» — в «Номера»");
+    eq(await z2.isVisible("#nmCaret"), false, "без «Заказа» меню нет");
+    const ins = s.handle({ op: "query", login: "ivan", args: { table: "parts_orders", op: "insert", payload: { items: [] }, filters: [] } });
+    eq(!!ins.error, true, "сервер: без «Заказа» заявку не создать");
+    eq(r.errors, [], "ошибки у ремонтника"); await r.close();
+    // ничего не включено — экран «Доступ не включён»
+    Object.assign(prof("ivan"), { nomera: false });
+    const r2 = await device(s, { login: "ivan", role: "repair" }), n2 = await r2.open("/nomera/"); await quiet(n2, 300);
+    assert(n2.url().includes("/zakaz/"), "из «Номеров» — в «Заказ»");
+    eq(await n2.isVisible("#noAccess"), true, "экран «Доступ не включён»");
+    eq(s.handle({ op: "query", login: "ivan", args: { table: "plate_jobs", op: "select", filters: [] } }).data, [], "сервер: номера не видны");
+    eq(r2.errors, [], "ошибки"); await r2.close();
+  },
+
+  async "окно профиля: аккаунт, одна строка обмена, расхождение, копия, история, без автосинхронизации"() {
+    const s = seededServer(), d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.evaluate(() => localStorage.setItem("sklad2_sync_auto_v1", "0"));
+    await p.reload(); await quiet(p, 300);
+    eq(await p.evaluate(() => localStorage.getItem("sklad2_sync_auto_v1")), null, "старая отметка «автосинхронизация выключена» стёрта");
+    await p.tap("#profileBtn"); await quiet(p, 150);
+    eq([await p.textContent("#syncAccountLine"), await p.textContent("#pfRole"), await p.textContent("#pfAva")], ["hleb", "Кладовщик", "H"], "шапка: логин и должность");
+    eq(await p.$$eval("#syncAutoToggle", (a) => a.length), 0, "переключателя автосинхронизации нет");
+    eq([await p.isVisible("#pfConflict"), await p.isVisible("#pfBackup")], [false, false], "расхождения нет — кнопок «чьи данные» нет, копия свёрнута");
+    assert(/^Синхронизировано: \d\d:\d\d$/.test(await p.textContent("#syncStatusLine")), "статус: время ЧЧ:ММ");
+    await p.tap("#pfBackupBtn"); await quiet(p, 100);
+    eq(await p.isVisible("#backupSaveBtn"), true, "«Резервная копия» раскрывается");
+    // расхождение: обмен сообщает, что «1С» здесь и на сервере разные и само не сливается
+    await p.evaluate(() => { window.__run = runSync; window.runSync = async () => ({ pushed: [], pulled: [], merged: [], skipped: [], conflicts: ["potreblenie_onec_v1"], raced: false }); });
+    await p.tap("#manualSyncBtn"); await quiet(p, 300);
+    eq(await p.isVisible("#pfConflict"), true, "расхождение — видны «Взять с сервера / Оставить мои»");
+    await p.evaluate(() => { window.runSync = window.__run; });
+    await p.tap("#manualPullBtn"); await quiet(p, 300);
+    eq(await p.isVisible("#pfConflict"), false, "после выбора — скрыты");
+    await p.tap("#pfHistoryBtn"); await quiet(p, 150);
+    eq([await p.isVisible("#syncOverlay .modal-box"), await p.isVisible("#syncHistoryOverlay .modal-box")], [false, true], "«История сохранений» открывается");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
   async "база знаний: ячейки, файлы, просмотр Excel с картинками, роли"() {

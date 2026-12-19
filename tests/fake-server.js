@@ -7,17 +7,24 @@ function makeServer() {
   const stamp = () => new Date(Date.UTC(2026, 0, 1) + ++tick * 1000).toISOString();
   const db = { sklad_kv: [], kb_cells: [], parts_orders: [], user_avatars: [], plate_jobs: [], files: {},
     profiles: [{ login: "hleb", name: "Заявитель", role: "requester" }, { login: "ivan", name: "Иван", role: "repair" }, { login: "petr", name: "Пётр", role: "repair" }, { login: "nikita", name: "Никита", role: "mover" }, { login: "ilya", name: "Илья", role: "mover" }, { login: "brig", name: "Борис", role: "foreman" }] };
+  // доступ к разделам (profiles.nomera / zakaz / sklad) — стартовый набор по должности, как account_set_title на сервере
+  const startFlags = (role) => ({ nomera: role === "mover" || role === "foreman", zakaz: role === "repair" || role === "foreman", sklad: role === "repair" || role === "foreman" });
+  db.profiles.forEach((p) => Object.assign(p, startFlags(p.role)));
   const match = (row, filters) => filters.every(([k, op, v]) => (op === "in" ? v.includes(row[k]) : op === "lt" ? row[k] < v : row[k] === v));
   // parts_orders — права как в RLS и триггере на сервере
-  const ROLES = { hleb: "requester", sklad: "shift", nikita: "mover", ilya: "mover", brig: "foreman" };
-  const roleOf = (l) => ROLES[l] || "repair";
+  const ROLES = { hleb: "requester", sklad: "shift", boss: "boss" };
+  const profOf = (l) => db.profiles.find((p) => p.login === l);
+  const roleOf = (l) => (profOf(l) || {}).role || ROLES[l] || "repair";
+  const isCrew = (l) => roleOf(l) === "repair" || roleOf(l) === "mover";
+  const flag = (l, k) => { const p = profOf(l); return p ? !!p[k] : !!startFlags(roleOf(l))[k]; };
+  const crewZakaz = (l) => isCrew(l) && flag(l, "zakaz");
   const isHleb = (l) => l === "hleb" || roleOf(l) === "foreman";   // бригадир — как hleb в заказах
   const ordSee = (r, login) => r.author === login || (isHleb(login) && !!r.sent_at);
-  const ordEdit = (r, login) => roleOf(login) === "repair" ? r.author === login && (r.status === "new" || r.status === "picking") && !r.accounted_at : isHleb(login) && !!r.sent_at;
+  const ordEdit = (r, login) => isCrew(login) ? r.author === login && (r.status === "new" || r.status === "picking") && !r.accounted_at : isHleb(login) && !!r.sent_at;
   function ordersQuery(q, login) {
     const rows = db.parts_orders, copy = (x) => JSON.parse(JSON.stringify(x));
     if (q.op === "insert") {
-      if (roleOf(login) !== "repair") return { error: { message: "RLS: создаёт только ремонтник" } };
+      if (!crewZakaz(login)) return { error: { message: "RLS: создаёт только ремонтник с включённым «Заказом»" } };
       const row = { id: "ord" + ++tick, author: login, items: [], status: "new", created_at: stamp(), sent_at: null, accounted_at: null, ...q.payload, updated_at: stamp() };
       rows.push(row);
       return { data: q.single ? copy(row) : [copy(row)] };
@@ -39,9 +46,9 @@ function makeServer() {
   }
   // user_avatars — читает свою и hleb все, пишет только ремонтник свою
   function avatarsQuery(q, login) {
-    const mine = (r) => r.login === login && roleOf(login) === "repair";
+    const mine = (r) => r.login === login && crewZakaz(login);
     if (q.op === "upsert") {
-      if (q.payload.login !== login || roleOf(login) !== "repair") return { error: { message: "RLS user_avatars" } };
+      if (q.payload.login !== login || !crewZakaz(login)) return { error: { message: "RLS user_avatars" } };
       const r = db.user_avatars.find((x) => x.login === login);
       if (r) r.data = q.payload.data; else db.user_avatars.push({ login, data: q.payload.data });
       return { data: null };
@@ -50,7 +57,7 @@ function makeServer() {
     const out = db.user_avatars.filter((r) => match(r, q.filters) && (r.login === login || login === "hleb"));
     return { data: q.single ? out[0] || null : JSON.parse(JSON.stringify(out)) };
   }
-  // plate_jobs — права как в RLS (мувер и hleb; менять и убирать — только сегодняшние) и триггер plate_jobs_guard
+  // plate_jobs — права как в RLS (hleb, бригадир и «парни» с «Номерами»; менять и убирать — только сегодняшние) и триггер plate_jobs_guard
   const MSK_TODAY = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
   function plateGuard(row, old, login) {
     row.code = String(row.code).trim().toUpperCase();
@@ -65,7 +72,7 @@ function makeServer() {
     return "";
   }
   function platesQuery(q, login) {
-    const copy = (x) => JSON.parse(JSON.stringify(x)), role = roleOf(login), ok = role === "mover" || role === "requester" || role === "foreman";
+    const copy = (x) => JSON.parse(JSON.stringify(x)), role = roleOf(login), ok = role === "requester" || role === "foreman" || (isCrew(login) && flag(login, "nomera"));
     if (!ok) return q.op === "select" ? { data: [] } : { error: { message: "RLS plate_jobs" } };
     const rows = db.plate_jobs;
     if (q.op === "insert") {
@@ -89,6 +96,12 @@ function makeServer() {
     if (q.table === "parts_orders") return ordersQuery(q, login);
     if (q.table === "user_avatars") return avatarsQuery(q, login);
     if (q.table === "profiles" && q.op !== "select") return { error: { message: "RLS profiles" } };
+    // sklad_kv: «парню» — только каталог и только с включённым «Заказом» (sklad_kv_repair)
+    if (q.table === "sklad_kv" && isCrew(login)) {
+      if (q.op !== "select") return { error: { message: "RLS sklad_kv" } };
+      if (!crewZakaz(login)) return { data: q.single ? null : [] };
+      if (!q.filters.some(([k, , v]) => k === "key" && v === "potreblenie_catalog_v1")) return { data: q.single ? null : [] };
+    }
     const rows = db[q.table];
     if (!rows) return { error: { message: "нет таблицы " + q.table } };
     if (q.table === "kb_cells" && q.op !== "select" && login !== "hleb") return { error: { message: "RLS: менять может только hleb" } };
@@ -120,7 +133,8 @@ function makeServer() {
       const l = args.p_login.toLowerCase();
       if (db.profiles.some((p) => p.login === l)) return { error: { message: "Логин " + l + " уже занят" } };
       if (args.p_password.length < 6) return { error: { message: "Пароль — не меньше 6 символов" } };
-      db.profiles.push({ login: l, name: args.p_name || args.p_login, role: ({ "Мувер": "mover", "Бригадир": "foreman" })[args.p_title] || "repair", title: args.p_title || "Ремонтник" }); passwords[l] = args.p_password.toLowerCase();
+      const role = ({ "Мувер": "mover", "Бригадир": "foreman" })[args.p_title] || "repair";
+      db.profiles.push({ login: l, name: args.p_name || args.p_login, role, title: args.p_title || "Ремонтник", ...startFlags(role) }); passwords[l] = args.p_password.toLowerCase();
       return { data: null };
     }
     const p = prof(args.p_login);
@@ -128,16 +142,22 @@ function makeServer() {
     if (fn === "account_set_password") passwords[p.login] = args.p_password.toLowerCase();
     if (fn === "account_set_name") p.name = args.p_name;
     if (fn === "account_set_photos") p.photos = args.p_on;
-    if (fn === "account_set_title") { p.title = args.p_title; p.role = ({ "Мувер": "mover", "Бригадир": "foreman" })[args.p_title] || "repair"; }
+    if (fn === "account_set_title") { p.title = args.p_title; p.role = ({ "Мувер": "mover", "Бригадир": "foreman" })[args.p_title] || "repair"; Object.assign(p, startFlags(p.role)); }
+    if (fn === "account_set_access") {
+      if (!["nomera", "zakaz", "sklad"].includes(args.p_flag)) return { error: { message: "Неизвестный доступ" } };
+      if (p.role === "foreman") return { error: { message: "У бригадира доступ задан должностью" } };
+      p[args.p_flag] = !!args.p_on;
+    }
     if (fn === "account_set_disabled") { if (args.p_disabled) disabled.add(p.login); else disabled.delete(p.login); }
     return { data: null };
   }
   function handle({ op, login, args }) {
     if (op === "rpc") return rpc(args, login);
+    if (op === "me") return { data: { role: roleOf(login), login, nomera: flag(login, "nomera"), zakaz: flag(login, "zakaz"), sklad: flag(login, "sklad") } };   // для Auth.loadRole
     if (op === "query") return query(args, login);
     if (op === "upload") {
       const me = db.profiles.find((x) => x.login === login) || {};
-      const ok = args.bucket === "order_photos" ? roleOf(login) === "repair" && args.path.split("/")[0] === login && me.photos !== false : login === "hleb";
+      const ok = args.bucket === "order_photos" ? crewZakaz(login) && args.path.split("/")[0] === login && me.photos !== false : login === "hleb";
       if (!ok) return { error: { message: "denied" } };
       db.files[args.path] = args.data; return { data: {} };
     }
