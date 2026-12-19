@@ -468,7 +468,7 @@ $("zkTabOrders").addEventListener("click", (e) => { e.preventDefault(); setMode(
 $("zkTabStock").addEventListener("click", (e) => { e.preventDefault(); setMode(true); });
 const STOCK_CATS = { scooter: "Самокаты", tool: "Инструменты", cons: "Расходники" };
 const STOCK_HIDDEN = ["cloth", "other"];
-// ремонтникам не показываем одежду, «Остальное» и расходники самокатов (болты, гайки, винты — kind "cons")
+// ремонтникам не показываем одежду и «Остальное»
 function stockVisible(it) { return !STOCK_HIDDEN.includes(whCatOf(it)); }
 // узлы модели (как на «Складе» у hleb): кнопка «Все узлы ▾» у самокатов той модели, где узлы есть
 whGroupListsSrc = () => catalog && catalog.groupLists;   // списки узлов, правленые hleb, — в каталоге

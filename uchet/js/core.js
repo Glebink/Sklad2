@@ -124,12 +124,6 @@ function escapeHtml(str) {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
 }
-/* Если код склеен из двух через "/", показываем вторым уровнем под первым */
-function formatCodeDisplay(code) {
-  const parts = escapeHtml(code).split("/").map((s) => s.trim()).filter(Boolean);
-  if (parts.length <= 1) return escapeHtml(code);
-  return `<span class="code-split">${parts.map((p) => `<span class="code-line">${p}</span>`).join("")}</span>`;
-}
 // Код в ячейке таблицы: каждый из кодов «A / B» (друг под другом) копируется своим нажатием — свой .code-text
 function codeCellHtml(code) {
   const parts = String(code || "").split("/").map((s) => s.trim()).filter(Boolean);

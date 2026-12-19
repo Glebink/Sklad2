@@ -188,7 +188,6 @@ function mapLocked(kind, L) {
   if (kind === "hall") return !(L.lock && L.lock.hall === false);   // сетка и помещение — закреплены по умолчанию
   return !!(L.lock && L.lock[kind === "rack" ? "rack" : "pallet"]);
 }
-function mapLockedSel() { const hit = mapFind(mapSel); return hit && mapLocked(hit.kind) ? hit : null; }
 function mapFoot(o) { const sw = (o.rot || 0) % 180 !== 0; return { w: sw ? o.d : o.w, d: sw ? o.w : o.d }; }
 function mapRectOf(o) { const f = mapFoot(o); return { x: o.x, y: o.y, w: f.w, d: f.d }; }
 function mapOverlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d; }

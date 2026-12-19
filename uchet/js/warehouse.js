@@ -28,7 +28,7 @@ const WH_FILTER_KEY = "sklad2_wh_filter_v2";
 let whFilter = (function () {
   try {
     const f = JSON.parse(localStorage.getItem(WH_FILTER_KEY) || "null");
-    if (f && (f.cat === "all" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all", kind: f.kind || "", group: f.group || "" };
+    if (f && (f.cat === "all" || WH_CATS[f.cat])) return { cat: f.cat, model: f.model || "all", group: f.group || "" };
   } catch (e) {}
   return { cat: "scooter", model: "all" };
 })();
@@ -38,9 +38,7 @@ function saveWhFilter() {
 // ВАРИАНТ Б: узлы модели — WH_GROUPS и whGroupsFor в js/search.js (общие с приложением ремонтника)
 whGroupListsSrc = () => warehouse && warehouse.groupLists;   // списки узлов, правленые hleb, — в данных склада
 function whGroupOn() { return whFilter.cat === "scooter" && !!whGroupsFor(whFilter.model); }
-// У самокатов: «Детали» / «Расходники» (поле kind = "cons" ставится вручную в окне правки; нет — деталь)
-function whKindOf(item) { return item.kind === "cons" ? "cons" : "parts"; }
-// позиция в категории (и модели самоката) — для счётчиков списка категорий, без «Детали | Расходники»
+// позиция в категории (и модели самоката) — для счётчиков списка категорий
 function whInCat(item, cat, model) {
   if (cat === "all") return true;
   if (whCatOf(item) !== cat) return false;
@@ -331,7 +329,7 @@ document.querySelectorAll("#whFilterPanel [data-cat]").forEach((btn) => {
       sub.hidden = !sub.hidden;
       return;
     }
-    whFilter = { cat: btn.dataset.cat, model: btn.dataset.model, kind: btn.dataset.cat === "scooter" ? whFilter.kind || "" : "", group: "" };
+    whFilter = { cat: btn.dataset.cat, model: btn.dataset.model, group: "" };
     document.getElementById("whGroupPanel").classList.remove("open");
     saveWhFilter();
     document.getElementById("whFilterPanel").classList.remove("open");

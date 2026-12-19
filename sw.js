@@ -25,7 +25,7 @@ const SHELL = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      // cache: "reload" — мимо HTTP-кэша браузера (GitHub Pages отдаёт файлы с max-age=600)
+      // cache: "reload" — мимо HTTP-кэша браузера (сервер может отдавать файлы с max-age)
       Promise.all(SHELL.map((u) => cache.add(new Request(u, { cache: "reload" })).catch(() => {})))
     ).then(() => self.skipWaiting())
   );
@@ -49,7 +49,7 @@ self.addEventListener("fetch", (event) => {
   // Файлы приложения: сначала сеть (чтобы обновления доходили), без сети — из кэша
   event.respondWith(
     // cache: "no-cache" — всегда сверяться с сервером (ETag), а не брать файл из HTTP-кэша браузера:
-    // GitHub Pages разрешает кэш на 10 минут, и исправления иначе доезжали бы с задержкой
+    // сервер может разрешать кэш на несколько минут, и исправления иначе доезжали бы с задержкой
     fetch(req, { cache: "no-cache" }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, copy)); }
       return res;
