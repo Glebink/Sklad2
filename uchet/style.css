@@ -16,8 +16,8 @@
   /* тёмная тема: как в системе или вручную (html[data-theme] — переключатель в профиле «парней», sklad2_theme) */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #12151B; --surface: #1B2029; --surface-2: #222833; --fg: #E8EBF1; --muted: #A1A9B8;
-      --line: #2C3340; --line-strong: #3B4454; --accent: #7B9CF0; --accent-fg: #0E1424; --accent-soft: #22304F; --accent-ink: #B9CBFA;
+      --bg: #181C24; --surface: #212732; --surface-2: #272E3A; --fg: #E8EBF1; --muted: #A1A9B8;
+      --line: #313946; --line-strong: #404A5A; --accent: #7B9CF0; --accent-fg: #0E1424; --accent-soft: #22304F; --accent-ink: #B9CBFA;
       --s-new-bg: #2B313D; --s-new-fg: #C9CFDB; --s-new-dot: #8D96A8;
       --s-rejected-bg: #46201E; --s-rejected-fg: #FFB4AD; --s-rejected-dot: #F0614F;
       --s-accepted-bg: #433512; --s-accepted-fg: #FFD76A; --s-accepted-dot: #E8B413;
@@ -25,13 +25,13 @@
       --ok: #3DB866; --ok-ink: #8EE0A9; --warn: #E8B413; --bad: #F0614F; --bad-ink: #FFB4AD;
       --hl-1: #433512; --hl-2: #5A4818; --hl-3: #5C3A14;
       --solid-fg: #0E1424; --overlay: rgba(0, 0, 0, .6);
-      --danger: #F0614F; --seg-track: #2A313D; --seg-on: #46505F; --head-bg: #1E2430; --suggest-bg: #2A313E; --suggest-hover: #353D4C;   /* подсказки светлее фона, чтобы не сливались */
+      --danger: #F0614F; --seg-track: #2A313D; --seg-on: #46505F; --head-bg: #212732; --suggest-bg: #2A313E; --suggest-hover: #353D4C;   /* подсказки светлее фона, чтобы не сливались */
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-      --bg: #12151B; --surface: #1B2029; --surface-2: #222833; --fg: #E8EBF1; --muted: #A1A9B8;
-      --line: #2C3340; --line-strong: #3B4454; --accent: #7B9CF0; --accent-fg: #0E1424; --accent-soft: #22304F; --accent-ink: #B9CBFA;
+      --bg: #181C24; --surface: #212732; --surface-2: #272E3A; --fg: #E8EBF1; --muted: #A1A9B8;
+      --line: #313946; --line-strong: #404A5A; --accent: #7B9CF0; --accent-fg: #0E1424; --accent-soft: #22304F; --accent-ink: #B9CBFA;
       --s-new-bg: #2B313D; --s-new-fg: #C9CFDB; --s-new-dot: #8D96A8;
       --s-rejected-bg: #46201E; --s-rejected-fg: #FFB4AD; --s-rejected-dot: #F0614F;
       --s-accepted-bg: #433512; --s-accepted-fg: #FFD76A; --s-accepted-dot: #E8B413;
@@ -39,7 +39,7 @@
       --ok: #3DB866; --ok-ink: #8EE0A9; --warn: #E8B413; --bad: #F0614F; --bad-ink: #FFB4AD;
       --hl-1: #433512; --hl-2: #5A4818; --hl-3: #5C3A14;
       --solid-fg: #0E1424; --overlay: rgba(0, 0, 0, .6);
-      --danger: #F0614F; --seg-track: #2A313D; --seg-on: #46505F; --head-bg: #1E2430; --suggest-bg: #2A313E; --suggest-hover: #353D4C;   /* подсказки светлее фона, чтобы не сливались */
+      --danger: #F0614F; --seg-track: #2A313D; --seg-on: #46505F; --head-bg: #212732; --suggest-bg: #2A313E; --suggest-hover: #353D4C;   /* подсказки светлее фона, чтобы не сливались */
       color-scheme: dark;
   }
   input, select, textarea { color: var(--fg); background-color: var(--surface); }
