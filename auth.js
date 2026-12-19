@@ -121,16 +121,17 @@
   function cachedRole() {
     try { var c = JSON.parse(localStorage.getItem(ROLE_KEY) || 'null'); return c && c.role ? c : null; } catch (e) { return null; }
   }
-  /* Доступ «парней» (ремонтник, мувер) к разделам — переключатели в «Аккаунтах» у hleb
-     (profiles.nomera / zakaz / sklad; сервер проверяет те же флаги в RLS).
-     Старый кэш без флагов — по роли: ремонтник — «Заказ» и «Склад», мувер — «Номера».
-     hleb и бригадир «Номера» видят всегда. */
+  /* Доступ к разделам — переключатели в «Аккаунтах» у hleb (profiles.nomera / zakaz / sklad; сервер проверяет те же флаги).
+     «Парни» (ремонтник, мувер): «Номера», «Заказ» (свои заявки), «Склад» (вкладка в «Заказе»).
+     Бригадир и начальник (staff): «Номера», «Заказы» (вкладка учёта — сборка заказов), «Склад» (вкладка учёта).
+     Старый кэш без флагов — по роли. hleb видит всё всегда. */
+  var ACCESS_DEF = { repair: { zakaz: true, sklad: true }, mover: { nomera: true }, foreman: { nomera: true, zakaz: true, sklad: true }, boss: { sklad: true } };
   function access(c) {
-    if (!c) return { crew: false, nomera: false, zakaz: false, sklad: false };
-    var crew = c.role === 'repair' || c.role === 'mover';
-    var def = c.role === 'repair' ? { zakaz: true, sklad: true } : c.role === 'mover' ? { nomera: true } : {};
-    var f = function (k) { return crew && (typeof c[k] === 'boolean' ? c[k] : !!def[k]); };
-    return { crew: crew, nomera: c.role === 'requester' || c.role === 'foreman' || f('nomera'), zakaz: f('zakaz'), sklad: f('zakaz') && f('sklad') };
+    if (!c) return { crew: false, staff: false, nomera: false, zakaz: false, sklad: false };
+    var crew = c.role === 'repair' || c.role === 'mover', staff = c.role === 'foreman' || c.role === 'boss';
+    var def = ACCESS_DEF[c.role] || {};
+    var f = function (k) { return (crew || staff) && (typeof c[k] === 'boolean' ? c[k] : !!def[k]); };
+    return { crew: crew, staff: staff, nomera: c.role === 'requester' || f('nomera'), zakaz: f('zakaz'), sklad: crew ? f('zakaz') && f('sklad') : f('sklad') };
   }
   // Куда отправить «парня» из чужого раздела: «Заказ», иначе «Номера». Ничего не включено — тоже «Заказ»
   // (там экран «Доступ не включён»).

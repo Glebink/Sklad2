@@ -6,9 +6,9 @@ function makeServer() {
   let tick = 0;
   const stamp = () => new Date(Date.UTC(2026, 0, 1) + ++tick * 1000).toISOString();
   const db = { sklad_kv: [], kb_cells: [], parts_orders: [], user_avatars: [], plate_jobs: [], files: {},
-    profiles: [{ login: "hleb", name: "Заявитель", role: "requester" }, { login: "ivan", name: "Иван", role: "repair" }, { login: "petr", name: "Пётр", role: "repair" }, { login: "nikita", name: "Никита", role: "mover" }, { login: "ilya", name: "Илья", role: "mover" }, { login: "brig", name: "Борис", role: "foreman" }] };
+    profiles: [{ login: "hleb", name: "Заявитель", role: "requester" }, { login: "ivan", name: "Иван", role: "repair" }, { login: "petr", name: "Пётр", role: "repair" }, { login: "nikita", name: "Никита", role: "mover" }, { login: "ilya", name: "Илья", role: "mover" }, { login: "brig", name: "Борис", role: "foreman" }, { login: "boss", name: "Начальник", role: "boss" }] };
   // доступ к разделам (profiles.nomera / zakaz / sklad) — стартовый набор по должности, как account_set_title на сервере
-  const startFlags = (role) => ({ nomera: role === "mover" || role === "foreman", zakaz: role === "repair" || role === "foreman", sklad: role === "repair" || role === "foreman" });
+  const startFlags = (role) => ({ nomera: role === "mover" || role === "foreman", zakaz: role === "repair" || role === "foreman", sklad: role === "repair" || role === "foreman" || role === "boss" });
   db.profiles.forEach((p) => Object.assign(p, startFlags(p.role)));
   const match = (row, filters) => filters.every(([k, op, v]) => (op === "in" ? v.includes(row[k]) : op === "lt" ? row[k] < v : row[k] === v));
   // parts_orders — права как в RLS и триггере на сервере
@@ -18,7 +18,7 @@ function makeServer() {
   const isCrew = (l) => roleOf(l) === "repair" || roleOf(l) === "mover";
   const flag = (l, k) => { const p = profOf(l); return p ? !!p[k] : !!startFlags(roleOf(l))[k]; };
   const crewZakaz = (l) => isCrew(l) && flag(l, "zakaz");
-  const isHleb = (l) => l === "hleb" || roleOf(l) === "foreman";   // бригадир — как hleb в заказах
+  const isHleb = (l) => l === "hleb" || ((roleOf(l) === "foreman" || roleOf(l) === "boss") && flag(l, "zakaz"));   // бригадир / начальник с «Заказами» — как hleb в заказах (app_orders_staff)
   const ordSee = (r, login) => r.author === login || (isHleb(login) && !!r.sent_at);
   const ordEdit = (r, login) => isCrew(login) ? r.author === login && (r.status === "new" || r.status === "picking") && !r.accounted_at : isHleb(login) && !!r.sent_at;
   function ordersQuery(q, login) {
@@ -72,7 +72,7 @@ function makeServer() {
     return "";
   }
   function platesQuery(q, login) {
-    const copy = (x) => JSON.parse(JSON.stringify(x)), role = roleOf(login), ok = role === "requester" || role === "foreman" || (isCrew(login) && flag(login, "nomera"));
+    const copy = (x) => JSON.parse(JSON.stringify(x)), role = roleOf(login), ok = role === "requester" || (["repair", "mover", "foreman", "boss"].includes(role) && flag(login, "nomera"));
     if (!ok) return q.op === "select" ? { data: [] } : { error: { message: "RLS plate_jobs" } };
     const rows = db.plate_jobs;
     if (q.op === "insert") {
@@ -127,7 +127,7 @@ function makeServer() {
   function rpc({ fn, args }, login) {
     if (!/^account/.test(fn)) return { data: true };
     if (login !== "hleb") return { error: { message: "Только hleb управляет аккаунтами" } };
-    const prof = (l) => db.profiles.find((p) => p.login === l && (p.role === "repair" || p.role === "mover" || p.role === "foreman"));
+    const prof = (l) => db.profiles.find((p) => p.login === l && ["repair", "mover", "foreman", "boss"].includes(p.role));
     if (fn === "accounts_list") return { data: db.profiles.map((p) => ({ login: p.login, name: p.name, role: p.role, disabled: disabled.has(p.login), password: passwords[p.login] || null })) };
     if (fn === "account_create") {
       const l = args.p_login.toLowerCase();
@@ -142,10 +142,10 @@ function makeServer() {
     if (fn === "account_set_password") passwords[p.login] = args.p_password.toLowerCase();
     if (fn === "account_set_name") p.name = args.p_name;
     if (fn === "account_set_photos") p.photos = args.p_on;
+    if (fn === "account_set_title" && p.role === "boss") return { error: { message: "Должность начальника не меняется" } };
     if (fn === "account_set_title") { p.title = args.p_title; p.role = ({ "Мувер": "mover", "Бригадир": "foreman" })[args.p_title] || "repair"; Object.assign(p, startFlags(p.role)); }
     if (fn === "account_set_access") {
       if (!["nomera", "zakaz", "sklad"].includes(args.p_flag)) return { error: { message: "Неизвестный доступ" } };
-      if (p.role === "foreman") return { error: { message: "У бригадира доступ задан должностью" } };
       p[args.p_flag] = !!args.p_on;
     }
     if (fn === "account_set_disabled") { if (args.p_disabled) disabled.add(p.login); else disabled.delete(p.login); }

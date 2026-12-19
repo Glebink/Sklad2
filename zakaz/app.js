@@ -42,7 +42,7 @@ let ROLE = null, LOGIN = "", ACCESS = null;
 try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; LOGIN = c.login || ""; ACCESS = Auth.access(c); } } catch (e) {}
 let noAccessShown = false;
 function leaveIfNotAllowed() {
-  if (!ROLE || ACCESS.zakaz) return false;
+  if (!ROLE || (ACCESS.crew && ACCESS.zakaz)) return false;   // бригадиру и начальнику «Заказы» — вкладка учёта, не это приложение
   if (ACCESS.crew && !ACCESS.nomera) {   // ничего не включено — экран «Доступ не включён»
     if (!noAccessShown) { noAccessShown = true; Auth.showNoAccess(); }
     return true;

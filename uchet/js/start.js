@@ -29,7 +29,8 @@ renderWarehouseAll();
 // а не после ответа сервера при входе: иначе она появлялась с задержкой в несколько секунд.
 document.getElementById("tabInvBtn").hidden = !canInventory();
 document.getElementById("tabOrdersBtn").hidden = !canOrders();
-{ const nl = document.getElementById("modNomeraLink"); if (nl) nl.hidden = !(MY_LOGIN === "hleb" || ROLE === "foreman"); }
+document.getElementById("modNomeraLink").hidden = !canNomera();
+document.getElementById("tabWarehouseBtn").hidden = !canWarehouseTab();
 document.getElementById("tabMapBtn").hidden = !canMap();
 updateMoreTab();
 setProfileAva(MY_LOGIN);
@@ -61,10 +62,13 @@ if (window.Auth) {
       try {
         const r = await Auth.loadRole();
         if (r && r.role !== ROLE) { location.reload(); return; }
+        if (r) ACCESS = Auth.access(r);
         if (r) MY_LOGIN = r.login;
         document.getElementById("tabInvBtn").hidden = !canInventory();   // инвентаризация и заказы — только hleb
         document.getElementById("tabOrdersBtn").hidden = !canOrders();
-        { const nl = document.getElementById("modNomeraLink"); if (nl) nl.hidden = !(MY_LOGIN === "hleb" || ROLE === "foreman"); }
+        document.getElementById("modNomeraLink").hidden = !canNomera();
+        document.getElementById("tabWarehouseBtn").hidden = !canWarehouseTab();
+        if (currentTab === "warehouse" && !canWarehouseTab()) switchTab("consumption");
         document.getElementById("tabMapBtn").hidden = !canMap();
         updateMoreTab();
         setProfileAva(MY_LOGIN);

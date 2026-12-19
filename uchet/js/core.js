@@ -234,10 +234,13 @@ function saveDataByDate() {
    Это удобство интерфейса, настоящие ограничения проверяет сервер (RLS и триггер sklad_kv_shift_guard). */
 const CATALOG_KEY = "sklad2_catalog_v1";           // названия и коды деталей для сменщика, без остатков
 const CATALOG_REMOTE_KEY = "potreblenie_catalog_v1";
-let ROLE = null, MY_LOGIN = "";
+let ROLE = null, MY_LOGIN = "", ACCESS = { staff: false, nomera: false, zakaz: false, sklad: false };
 (function () {
-  try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; MY_LOGIN = c.login || ""; } } catch (e) {}
+  try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; MY_LOGIN = c.login || ""; ACCESS = Auth.access(c); } } catch (e) {}
 })();
+// Бригадир и начальник: «Заказы», «Склад» и «Номера» — переключатели в «Аккаунтах» у hleb (Auth.access).
+function canWarehouseTab() { return !ACCESS.staff || ACCESS.sklad; }
+function canNomera() { return MY_LOGIN === "hleb" || (ACCESS.staff && ACCESS.nomera); }
 // «Сменщик»-режим учёта (своя заявка за сегодня, склад — каталог с сервера): у сменщика и у бригадира
 function isShift() { return ROLE === "shift" || ROLE === "foreman"; }
 // Ремонтнику и муверу учёт не нужен — им «Заказ» или «Номера» (что включено в «Аккаунтах»)

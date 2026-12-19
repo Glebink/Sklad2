@@ -22,6 +22,20 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "учёт: главная галочка в шапке — отметить все / снять со всех"() {
+    const s = seededServer(), d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.tap("#ticketNewBtn"); await p.tap("#newTicketYes"); await quiet(p, 200);
+    await addItem(p, "Болт М6", 3); await addItem(p, "Мотор-колесо", 2);
+    const state = () => p.evaluate(() => ({ all: document.getElementById("caCheckAll").classList.contains("on"), on: document.querySelectorAll("#body-parts .chk-toggle.on").length }));
+    await p.tap('#body-parts tr[data-key="code::111"] .chk-toggle'); await quiet(p, 100);
+    eq(await state(), { all: false, on: 1 }, "одна отмечена — главная не отмечена");
+    await p.tap("#caCheckAll"); await quiet(p, 100);
+    eq(await state(), { all: true, on: 2 }, "главная — отметить все");
+    await p.tap("#caCheckAll"); await quiet(p, 100);
+    eq(await state(), { all: false, on: 0 }, "ещё раз — снять со всех");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "заявки: копировать / вырезать / вставить неотмеченные позиции"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);

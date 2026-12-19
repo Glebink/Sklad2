@@ -15,6 +15,7 @@ function switchTab(target) {
   };
   if (target === "orders" && !(typeof canOrders === "function" && canOrders())) target = "consumption";
   if (target === "map" && !(typeof canMap === "function" && canMap())) target = "consumption";
+  if (target === "warehouse" && !canWarehouseTab()) target = "consumption";
   if (!map[target]) target = "consumption";
   Object.keys(map).forEach((k) => {
     const [btnId, viewId] = map[k];

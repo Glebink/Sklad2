@@ -13,11 +13,13 @@ module.exports = {
     const row = (l) => `#accList .acc-row[data-login="${l}"]`;
     const sw = (l, k) => p.$eval(`${row(l)} [data-sw="${k}"]`, (c) => (c.checked ? "on" : "off") + (c.disabled ? "-lock" : ""));
     eq((await creds()).includes("ivan / ivan123"), true, "логин / пароль в списке");
-    eq(await p.$$eval("#accList .acc-group", (a) => a.map((x) => x.firstChild.textContent.trim())), ["Ремонтники и электронщики", "Муверы", "Бригадиры", "Служебные"], "группы по должностям");
+    eq(await p.$$eval("#accList .acc-group", (a) => a.map((x) => x.firstChild.textContent.trim())), ["Ремонтники и электронщики", "Муверы", "Бригадиры и начальник", "Служебные"], "группы по должностям");
     eq(await p.$$eval("#accList .acc-head-row .acc-hcell", (a) => a.map((x) => x.textContent)), ["Номера", "Заказ", "Склад", "Фото", "Вкл"], "столбцы-переключатели");
     eq(await p.evaluate(() => { const r = document.querySelector('#accList .acc-row[data-login="ivan"]').getBoundingClientRect(); return r.height < 80 && document.querySelector("#accountsOverlay .modal-box").getBoundingClientRect().width > 900; }), true, "на компьютере — широкая таблица в одну строку");
     eq([await sw("ivan", "nomera"), await sw("ivan", "zakaz"), await sw("ivan", "sklad")], ["off", "on", "on"], "ремонтник: «Заказ» и «Склад»");
-    eq([await sw("brig", "nomera"), await sw("brig", "zakaz"), await sw("brig", "sklad")], ["on-lock", "on-lock", "on-lock"], "бригадир: всё включено и не меняется");
+    eq([await sw("brig", "nomera"), await sw("brig", "zakaz"), await sw("brig", "sklad")], ["on", "on", "on"], "бригадир: всё включено, можно менять");
+    eq([await sw("boss", "nomera"), await sw("boss", "zakaz"), await sw("boss", "sklad"), await p.textContent(row("boss") + " .acc-tcell")], ["off", "off", "on", "Начальник"], "начальник: только «Склад», должность не меняется");
+    eq(await p.$$eval(`${row("brig")} [data-sw="photos"], ${row("boss")} [data-sw="photos"]`, (a) => a.length), 0, "бригадиру и начальнику «Фото» не нужно");
     eq(await p.$$eval('#accList .acc-prow[data-login="hleb"] [data-sw], #accList .acc-prow[data-login="hleb"] [data-act]', (a) => a.length), 0, "служебные — без переключателей");
     // новый электронщик: стартовый набор по должности
     eq(await p.isVisible("#accNewForm"), false, "форма нового аккаунта свёрнута");
@@ -133,6 +135,30 @@ module.exports = {
     await p.tap("#pfHistoryBtn"); await quiet(p, 150);
     eq([await p.isVisible("#syncOverlay .modal-box"), await p.isVisible("#syncHistoryOverlay .modal-box")], [false, true], "«История сохранений» открывается");
     eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "аккаунты: бригадиру и начальнику hleb включает «Заказы», «Склад», «Номера»"() {
+    const s = seededServer(), d = await device(s, { width: 1280, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#profileBtn"); await quiet(p, 100); await p.click("#accountsOpenBtn"); await quiet(p, 200);
+    const tg = async (l, k) => { await p.click(`#accList .acc-row[data-login="${l}"] .acc-switch.c-${k}`); await quiet(p, 150); };
+    await tg("brig", "zakaz"); await tg("brig", "sklad"); await tg("boss", "nomera"); await tg("boss", "zakaz");
+    const prof = (l) => s.db.profiles.find((x) => x.login === l);
+    eq([prof("brig").zakaz, prof("brig").sklad, prof("boss").nomera, prof("boss").zakaz], [false, false, true, true], "переключатели сохранены");
+    s.db.parts_orders.push({ id: "o1", author: "ivan", items: [{ code: "111", name: "Болт М6", qty: 1 }], status: "new", created_at: "2026-01-01T10:00:00Z", sent_at: "2026-01-01T10:01:00Z", accounted_at: null, updated_at: "2026-01-01T10:01:00Z" });
+    const tabs = (q) => q.evaluate(() => ["tabOrdersBtn", "tabWarehouseBtn", "modNomeraLink"].map((id) => !document.getElementById(id).hidden));
+    const f = await device(s, { login: "brig", role: "foreman", width: 390, touch: true }), u = await f.open("/uchet/"); await quiet(u, 300);
+    eq(await tabs(u), [false, false, true], "бригадир: без «Заказов» и «Склада», «Номера» есть");
+    eq(s.handle({ op: "query", login: "brig", args: { table: "parts_orders", op: "select", filters: [] } }).data, [], "сервер: заказы бригадиру не видны");
+    const z = await f.open("/zakaz/"); await quiet(z, 300);
+    assert(z.url().includes("/uchet/"), "бригадира из приложения ремонтника — в учёт");
+    eq(f.errors, [], "ошибки у бригадира"); await f.close();
+    const b = await device(s, { login: "boss", role: "boss", width: 390, touch: true }), v = await b.open("/uchet/"); await quiet(v, 300);
+    eq(await tabs(v), [true, true, true], "начальник: «Заказы», «Склад», «Номера»");
+    eq(s.handle({ op: "query", login: "boss", args: { table: "parts_orders", op: "select", filters: [] } }).data.length, 1, "сервер: заказы начальнику видны");
+    const n = await b.open("/nomera/"); await quiet(n, 300);
+    assert(n.url().includes("/nomera/"), "начальника пускает в «Номера»");
+    eq(await n.isVisible("#nmCaret"), true, "в «Номерах» у начальника — меню разделов");
+    eq(b.errors.concat(d.errors), [], "ошибки"); await b.close(); await d.close();
   },
 
   async "база знаний: ячейки, файлы, просмотр Excel с картинками, роли"() {

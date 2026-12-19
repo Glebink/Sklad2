@@ -1,12 +1,12 @@
 /* Учёт потребления — «Аккаунты» в окне профиля (только hleb).
    Широкая таблица «парней» (ремонтники, электронщики, муверы, бригадиры), по группам должностей:
    имя, логин / пароль, должность и переключатели —
-     «Номера» / «Заказ» / «Склад» — какие разделы открыты (profiles.nomera / zakaz / sklad; «Склад» — вкладка
-       с остатками внутри «Заказа», без «Заказа» не работает). Должность задаёт стартовый набор, дальше — вручную.
-       У бригадира включено всё (меняется только должностью);
+     «Номера» / «Заказ» / «Склад» — какие разделы открыты (profiles.nomera / zakaz / sklad). У ремонтника и мувера
+       «Склад» — вкладка с остатками внутри «Заказа» (без «Заказа» не работает); у бригадира и начальника «Заказ» —
+       вкладка «Заказы» учёта, «Склад» — вкладка «Склад», «Фото» не нужно. Должность задаёт стартовый набор, дальше — вручную;
      «Фото» — может фотографировать детали в заказах (profiles.photos);
      «Вкл» — может входить (выключенный не войдёт, его заказы остаются).
-   Остальные аккаунты (hleb, начальник, сменщик) — отдельным списком, без переключателей.
+   hleb и сменщик — отдельным списком «Служебные», без переключателей.
    На телефоне строки таблицы — карточки.
    Работает через функции сервера (accounts_list, account_create, account_set_password, account_set_title,
    account_set_name, account_set_disabled, account_set_photos, account_set_access) — они же проверяют, что это hleb.
@@ -14,7 +14,8 @@
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
 const ACC_ROLE = { requester: "Заявитель", boss: "Начальник", shift: "Сменщик", repair: "Ремонтник", mover: "Мувер", foreman: "Бригадир" };
 const ACC_TITLES = ["Ремонтник", "Электронщик", "Мувер", "Бригадир"];
-const ACC_CREW = ["repair", "mover", "foreman"];
+const ACC_CREW = ["repair", "mover", "foreman", "boss"];   // в таблице с переключателями; hleb и сменщик — «Служебные»
+const ACC_STAFF = ["foreman", "boss"];   // им «Заказ» — вкладка «Заказы» учёта, «Склад» — вкладка «Склад»; «Фото» не нужно
 // столбцы-переключатели: ключ, заголовок, подсказка
 const ACC_SW = [
   ["nomera", "Номера", "Раздел «Номера» — номера на самокаты"],
@@ -43,18 +44,18 @@ async function accLoad() {
   }
   catch (e) { document.getElementById("accList").innerHTML = `<div class="t-empty">Не загрузилось (нет связи?): ${escapeHtml(accErr(e))}</div>`; }
 }
-function accTitleOf(a) { const t = (accProf[a.login] || {}).title; return ACC_TITLES.includes(t) ? t : ({ mover: "Мувер", foreman: "Бригадир" })[a.role] || "Ремонтник"; }
+function accTitleOf(a) { if (a.role === "boss") return "Начальник"; const t = (accProf[a.login] || {}).title; return ACC_TITLES.includes(t) ? t : ({ mover: "Мувер", foreman: "Бригадир" })[a.role] || "Ремонтник"; }
 // значение переключателя k у аккаунта a; off — нельзя менять (и почему)
 function accSw(a, k) {
-  const p = accProf[a.login] || {}, boss = a.role === "foreman";
+  const p = accProf[a.login] || {}, staff = ACC_STAFF.includes(a.role);
   if (k === "enabled") return { on: !a.disabled };
-  if (k === "photos") return { on: p.photos !== false };
-  if (boss) return { on: true, lock: "У бригадира включено всё — меняется только должностью" };
-  if (k === "sklad" && !p.zakaz) return { on: !!p.sklad, lock: "Сначала включите «Заказ»", dim: true };
+  if (k === "photos") return staff ? { none: true } : { on: p.photos !== false };
+  if (k === "sklad" && !p.zakaz && !staff) return { on: !!p.sklad, lock: "Сначала включите «Заказ»", dim: true };
   return { on: !!p[k] };
 }
 function accSwitch(a, [k, label, tip]) {
   const v = accSw(a, k);
+  if (v.none) return `<span class="acc-switch c-${k} acc-none" title="Не нужно этой должности">—</span>`;
   return `<label class="acc-switch c-${k}${v.lock ? " lock" : ""}${v.dim ? " dim" : ""}" title="${escapeHtml(v.lock || tip)}"><span class="acc-sw-label">${label}</span>`
     + `<input type="checkbox" data-sw="${k}"${v.on ? " checked" : ""}${v.lock ? " disabled" : ""}><span class="acc-knob"></span></label>`;
 }
@@ -63,7 +64,8 @@ function accCrewRow(a) {
   return `<div class="acc-row${a.disabled ? " off" : ""}" data-login="${escapeHtml(a.login)}">`
     + `<div class="acc-who"><b>${escapeHtml(a.name || a.login)}</b>${a.disabled ? `<span class="acc-role">отключён</span>` : ""}`
     + `<div class="acc-cred mono">${escapeHtml(a.login)} / ${a.password ? escapeHtml(a.password) : "—"}</div></div>`
-    + `<div class="acc-tcell"><select class="acc-title-sel" data-title aria-label="Должность">${ACC_TITLES.map((x) => `<option${x === t ? " selected" : ""}>${x}</option>`).join("")}</select></div>`
+    + `<div class="acc-tcell">${a.role === "boss" ? `<span class="acc-title-fixed">Начальник</span>`
+      : `<select class="acc-title-sel" data-title aria-label="Должность">${ACC_TITLES.map((x) => `<option${x === t ? " selected" : ""}>${x}</option>`).join("")}</select>`}</div>`
     + `<div class="acc-sws">${ACC_SW.map((c) => accSwitch(a, c)).join("")}</div>`
     + `<div class="acc-btns"><button class="util" data-act="name">Имя</button><button class="util" data-act="pass">Пароль</button></div>`
     + `</div>`;
@@ -74,7 +76,7 @@ function accRender() {
   const groups = [
     ["Ремонтники и электронщики", byTitle(["Ремонтник", "Электронщик"])],
     ["Муверы", byTitle(["Мувер"])],
-    ["Бригадиры", byTitle(["Бригадир"])],
+    ["Бригадиры и начальник", byTitle(["Бригадир", "Начальник"])],
     ["Отключённые", crew.filter((a) => a.disabled)]
   ].filter((g) => g[1].length);
   // шапка таблицы: над «Номера / Заказ / Склад» — «Разделы», над «Фото / Вкл» — «Права»

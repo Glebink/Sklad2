@@ -95,9 +95,27 @@ function renderSection(section) {
     tbody.appendChild(tr);
     });
   });
+  updateCheckAll();
   applyPickHighlight(selectedCA, section, tbody, sections[section], (it) => countKey(section, it));
   if (typeof applyCaSearch === "function") applyCaSearch();
 }
+// Главная галочка в шапке столбца: все отмечены — ✓; нажатие — отметить все или снять со всех
+function updateCheckAll() {
+  const b = document.getElementById("caCheckAll"), items = sections.parts || [];
+  const all = items.length > 0 && items.every((it) => checked[countKey("parts", it)]);
+  b.classList.toggle("on", all); b.textContent = all ? "✓" : "";
+  b.classList.toggle("some", !all && items.some((it) => checked[countKey("parts", it)]));
+  b.disabled = !items.length;
+}
+document.getElementById("caCheckAll").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const items = sections.parts || [];
+  if (!currentDate || !items.length) return;
+  const on = !items.every((it) => checked[countKey("parts", it)]);
+  items.forEach((it) => { const k = countKey("parts", it); if (on) checked[k] = true; else delete checked[k]; });
+  persistCurrentLocalOnly();
+  renderSection("parts");
+});
 function renderAll() {
   // Модели групп «Учёта» берутся со склада (у сменщика — из каталога): индекс должен быть свежим,
   // иначе у сменщика, который не открывает «Склад»/«1С», он оставался пустым и группы не показывались.

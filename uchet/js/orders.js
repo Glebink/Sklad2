@@ -12,7 +12,7 @@
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
 let orders = [], ordCurrent = null, ordChannel = null;
 try { ordCurrent = sessionStorage.getItem("sklad2_sel_order"); } catch (e) {}
-function canOrders() { return MY_LOGIN === "hleb" || ROLE === "foreman"; }   // бригадир — те же «Заказы», что у hleb
+function canOrders() { return MY_LOGIN === "hleb" || (ACCESS.staff && ACCESS.zakaz); }   // бригадир / начальник с «Заказами» — те же «Заказы», что у hleb
 function ordModeOn() { return currentTab === "orders" && canOrders(); }
 function ordSelected() { return orders.find((o) => o.id === ordCurrent) || null; }
 const ORD_STATUS = {
