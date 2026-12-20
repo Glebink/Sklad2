@@ -44,6 +44,15 @@ async function openTab(p, sel, tap) {
   if (!(await p.isVisible(sel))) { await (tap ? p.tap("#tabMoreBtn") : p.click("#tabMoreBtn")); await quiet(p, 60); }
   await (tap ? p.tap(sel) : p.click(sel));
 }
+// Карта: кнопка из меню «+ Добавить ▾» или «⋯» — сначала раскрыть меню; вид — «План» / «3D» / «Спереди»
+async function mapBtn(p, sel, tap) {
+  if (!(await p.isVisible(sel))) {
+    const opener = await p.$eval(sel, (e) => e.closest("#mapAddPanel") ? "#mapAddBtn" : e.closest("#mapMorePanel") ? "#mapMoreBtn" : null);
+    if (opener) await (tap ? p.tap(opener) : p.click(opener));
+  }
+  await (tap ? p.tap(sel) : p.click(sel));
+}
+async function mapView(p, v) { await p.evaluate((v) => mapSetView(v), v); await quiet(p, 120); }
 // Вместо «подожди N мс»: ждём, пока страница перестанет меняться (60 мс без изменений и два кадра).
 // Запасной вариант: если страница не успокаивается 3 с — идём дальше, и проверка покажет настоящую ошибку.
 // Страница перезагрузилась во время ожидания — обычная пауза на N мс.
@@ -131,4 +140,4 @@ function makeXlsx(rows) {
 // Браузер и адрес статического сервера задаёт run.js перед запуском сценариев.
 function init(b, url) { browser = b; base = url; }
 
-module.exports = { openTab, init, startStatic, ROOT, XLSX_MIME, makeServer, fs, path, device, sync, quiet, tick, addBox, names, addItem, assert, eq, STOCK, seededServer, TODAY, makeXlsx };
+module.exports = { mapBtn, mapView, openTab, init, startStatic, ROOT, XLSX_MIME, makeServer, fs, path, device, sync, quiet, tick, addBox, names, addItem, assert, eq, STOCK, seededServer, TODAY, makeXlsx };

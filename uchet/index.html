@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612200721">
-<link rel="stylesheet" href="../auth.css?v=2612200721">
+<link rel="stylesheet" href="style.css?v=2612200727">
+<link rel="stylesheet" href="../auth.css?v=2612200727">
 </head>
 <body class="app-uchet sheets">
 
@@ -336,25 +336,36 @@
 </div>
 
 <!-- ===================== КАРТА СКЛАДА (только hleb, только ПК; js/map.js, 3D — js/map3d.js) ===================== -->
-<div class="view" id="viewMap">
+<div class="view" id="viewMap" data-view="plan">
+  <!-- строка карты: расстановка ▾ · вид План / 3D / Спереди · ↶ ↷ · «+ Добавить ▾» · статус · «⋯» (черновики) -->
   <div class="map-bar">
     <select id="mapLayoutSel" class="map-sel" title="Расстановка"></select>
-    <!-- на телефоне: кнопки ниже — в раскрывающемся «Действия», план сверху — по кнопке «План» -->
-    <button type="button" class="util map-mob" id="mapMenuBtn" aria-expanded="false">Действия</button>
-    <button type="button" class="util map-mob" id="mapPlanBtn" aria-expanded="false">План</button>
-    <div class="map-actions" id="mapActions">
-      <button type="button" class="util" id="mapNewDraftBtn" title="Копия этой расстановки — черновик">+ Черновик</button>
-      <button type="button" class="util" id="mapRenameBtn">Переименовать</button>
-      <button type="button" class="util" id="mapMakeCurBtn">Сделать текущей</button>
-      <button type="button" class="util" id="mapDelLayoutBtn">Удалить черновик</button>
-      <span class="map-sp"></span>
-      <button type="button" class="util" id="mapUndoBtn" title="Отменить (Ctrl+Z)">↶</button>
-      <button type="button" class="util" id="mapRedoBtn" title="Повторить (Ctrl+Y)">↷</button>
-      <button type="button" class="util" id="mapAddRackBtn">+ Стеллаж</button>
-      <button type="button" class="util" id="mapAddPalletBtn" title="Паллета 1,2 × 1,2 м">+ Паллета</button>
-      <button type="button" class="util" id="mapAddHalfBtn" title="Половинка 0,6 × 1,2 м">+ Паллета ½</button>
+    <div class="map-vseg" id="mapViewSeg">
+      <button type="button" data-view="plan">План</button>
+      <button type="button" data-view="3d" data-pane="3d">3D</button>
+      <button type="button" data-view="front" data-pane="front">Спереди</button>
+    </div>
+    <span class="map-sp"></span>
+    <button type="button" class="iconbtn map-ib" id="mapUndoBtn" title="Отменить (Ctrl+Z)" aria-label="Отменить">↶</button>
+    <button type="button" class="iconbtn map-ib" id="mapRedoBtn" title="Повторить (Ctrl+Y)" aria-label="Повторить">↷</button>
+    <div class="menu-wrap map-menu-wrap">
+      <button type="button" class="caq-done map-add-btn" id="mapAddBtn">+ Добавить ▾</button>
+      <div class="mod-panel map-menu" id="mapAddPanel">
+        <button type="button" class="mod-item" id="mapAddRackBtn">Стеллаж</button>
+        <button type="button" class="mod-item" id="mapAddPalletBtn" title="Паллета 1,2 × 1,2 м">Паллета 1,2 × 1,2 м</button>
+        <button type="button" class="mod-item" id="mapAddHalfBtn" title="Половинка 0,6 × 1,2 м">Паллета ½ · 0,6 × 1,2 м</button>
+      </div>
     </div>
     <span class="map-status" id="mapStatus"></span>
+    <div class="menu-wrap map-menu-wrap">
+      <button type="button" class="iconbtn map-ib" id="mapMoreBtn" title="Расстановки" aria-label="Расстановки">⋯</button>
+      <div class="mod-panel map-menu" id="mapMorePanel">
+        <button type="button" class="mod-item" id="mapNewDraftBtn" title="Копия этой расстановки — черновик">Новый черновик</button>
+        <button type="button" class="mod-item" id="mapRenameBtn">Переименовать</button>
+        <button type="button" class="mod-item" id="mapMakeCurBtn">Сделать текущей</button>
+        <button type="button" class="mod-item map-danger" id="mapDelLayoutBtn">Удалить черновик</button>
+      </div>
+    </div>
   </div>
   <!-- стрелки для выбранного стеллажа/паллеты/ящика (на телефоне — внизу экрана) -->
   <div class="map-pad" id="mapPad" hidden>
@@ -371,7 +382,7 @@
   </div>
   <div class="map-body">
     <div class="map-pane"><svg id="mapPlan" class="map-plan" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
-    <div class="map-pane"><div class="map-tabs"><button type="button" class="on" data-pane="3d">3D</button><button type="button" data-pane="front">Спереди</button></div><div id="mapLayers" class="map-layers" hidden></div><div id="map3d" class="map-3d"></div><svg id="mapFront" class="map-front" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" hidden></svg></div>
+    <div class="map-pane"><div id="mapLayers" class="map-layers" hidden></div><div id="map3d" class="map-3d"></div><svg id="mapFront" class="map-front" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" hidden></svg></div>
     <datalist id="mapPartsList"></datalist>
     <div class="map-side" id="mapSide"></div>
   </div>
@@ -903,27 +914,27 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612200721"></script>
+<script src="../auth.js?v=2612200727"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612200721"></script>
-<script src="js/search.js?v=2612200721"></script>
-<script src="js/consumption.js?v=2612200721"></script>
-<script src="js/tickets.js?v=2612200721"></script>
-<script src="js/warehouse.js?v=2612200721"></script>
-<script src="js/tabs.js?v=2612200721"></script>
-<script src="js/stock-import.js?v=2612200721"></script>
-<script src="js/onec.js?v=2612200721"></script>
-<script src="js/ui.js?v=2612200721"></script>
-<script src="js/sync.js?v=2612200721"></script>
-<script src="js/inventory.js?v=2612200721"></script>
-<script src="js/orders.js?v=2612200721"></script>
-<script src="js/map.js?v=2612200721"></script>
+<script src="js/core.js?v=2612200727"></script>
+<script src="js/search.js?v=2612200727"></script>
+<script src="js/consumption.js?v=2612200727"></script>
+<script src="js/tickets.js?v=2612200727"></script>
+<script src="js/warehouse.js?v=2612200727"></script>
+<script src="js/tabs.js?v=2612200727"></script>
+<script src="js/stock-import.js?v=2612200727"></script>
+<script src="js/onec.js?v=2612200727"></script>
+<script src="js/ui.js?v=2612200727"></script>
+<script src="js/sync.js?v=2612200727"></script>
+<script src="js/inventory.js?v=2612200727"></script>
+<script src="js/orders.js?v=2612200727"></script>
+<script src="js/map.js?v=2612200727"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612200721"></script>
-<script src="js/qr.js?v=2612200721"></script>
-<script src="js/accounts.js?v=2612200721"></script>
-<script src="js/start.js?v=2612200721"></script>
+<script src="js/labels.js?v=2612200727"></script>
+<script src="js/qr.js?v=2612200727"></script>
+<script src="js/accounts.js?v=2612200727"></script>
+<script src="js/start.js?v=2612200727"></script>
 
 </body>
 </html>

@@ -1060,7 +1060,7 @@ function mapBoxAdd(typeId, part, opt) {
     ok = mapPlaceBox(L, r, shelf, b);
     L.boxes.push(b); mapSel = b.id; mapShelfSel = shelf;
   });
-  mapSetPane(true);
+  mapSetView("front");   // новый ящик — сразу вид спереди
   if (!ok) alert("На полке нет места — ящик поставлен в левый угол, он подсвечен красным. Передвиньте его или выберите другую полку.");
 }
 // Ещё такой же ящик сверху на стопку
@@ -1215,7 +1215,6 @@ function mapSetPane(front) {
   document.getElementById("viewMap").classList.toggle("front-on", mapFrontView);
   document.getElementById("map3d").hidden = mapFrontView;
   document.getElementById("mapFront").toggleAttribute("hidden", !mapFrontView);   // у svg нет свойства hidden — только атрибут
-  document.querySelectorAll("#viewMap [data-pane]").forEach((b) => b.classList.toggle("on", (b.dataset.pane === "front") === mapFrontView));
   if (mapData) mapRenderFront(mapLayout());
 }
 // внутри ящика спереди — «куча» цветом деталей
@@ -1494,12 +1493,16 @@ function mapPadPress(mv) {
   const d = { l: [-st, 0], r: [st, 0], u: [0, -st], d: [0, st] }[mv];
   if (d) mapMoveBy(d[0], d[1]);
 }
-function mapToggle(cls, btnId, on) {
-  const v = document.getElementById("viewMap");
-  on = on === undefined ? !v.classList.contains(cls) : on;
-  v.classList.toggle(cls, on);
-  document.getElementById(btnId).setAttribute("aria-expanded", on ? "true" : "false");
-  return on;
+function mapMenusClose() { ["mapAddPanel", "mapMorePanel"].forEach((id) => document.getElementById(id).classList.remove("open")); }
+/* Вид карты — один большой: «План», «3D» или «Спереди» (запоминается на устройстве) */
+function mapSetView(v, quiet) {
+  if (!["plan", "3d", "front"].includes(v)) v = "plan";
+  const el = document.getElementById("viewMap");
+  el.dataset.view = v;
+  document.querySelectorAll("#mapViewSeg [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
+  try { localStorage.setItem("sklad2_map_view", v); } catch (e) {}
+  if (v !== "plan") mapSetPane(v === "front");
+  if (!quiet && mapData) mapRender();
 }
 
 /* ---------- 3D (лениво: three.js ~700 КБ грузится только при открытии карты) ---------- */
@@ -1559,7 +1562,6 @@ function mapEnsure3d() {
   front.addEventListener("pointermove", mapFrontMove);
   front.addEventListener("pointerup", mapFrontUp);
   front.addEventListener("pointercancel", mapFrontUp);
-  document.querySelectorAll("#viewMap [data-pane]").forEach((b) => b.addEventListener("click", () => mapSetPane(b.dataset.pane === "front")));
   document.getElementById("mapLayers").addEventListener("click", (e) => { const b = e.target.closest("[data-layer]"); if (b) mapSetLayer(b.dataset.layer === "" ? null : +b.dataset.layer); });
   document.getElementById("mapLayoutSel").addEventListener("change", (e) => { mapViewId = e.target.value; mapSel = null; mapRender(); });
   const on = (id, fn) => document.getElementById(id).addEventListener("click", fn);
@@ -1570,17 +1572,15 @@ function mapEnsure3d() {
   on("mapRenameBtn", mapRenameLayout);
   on("mapMakeCurBtn", mapMakeCurrent);
   on("mapDelLayoutBtn", mapDeleteLayout);
-  on("mapMenuBtn", () => mapToggle("menu-open", "mapMenuBtn"));
-  on("mapPlanBtn", () => {
-    if (matchMedia("(max-width: 899px)").matches) { if (mapToggle("plan-open", "mapPlanBtn")) mapRender(); return; }
-    const hidden = mapToggle("plan-off", "mapPlanBtn");
-    document.getElementById("mapPlanBtn").setAttribute("aria-expanded", hidden ? "false" : "true");
-    try { localStorage.setItem("sklad2_map_plan_off", hidden ? "1" : ""); } catch (e) {}
-    mapRender();
+  // «+ Добавить ▾» и «⋯» — раскрывающиеся меню; после выбора закрываются
+  [["mapAddBtn", "mapAddPanel"], ["mapMoreBtn", "mapMorePanel"]].forEach(([b, pn]) => {
+    on(b, (e) => { e.stopPropagation(); const P = document.getElementById(pn), was = P.classList.contains("open"); mapMenusClose(); P.classList.toggle("open", !was); });
+    document.getElementById(pn).addEventListener("click", (e) => { if (e.target.closest("button")) mapMenusClose(); });
   });
-  try { if (localStorage.getItem("sklad2_map_plan_off") === "1") document.getElementById("viewMap").classList.add("plan-off"); } catch (e) {}
-  // на телефоне меню закрывается после действия
-  document.getElementById("mapActions").addEventListener("click", (e) => { if (e.target.closest("button")) mapToggle("menu-open", "mapMenuBtn", false); });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".map-menu-wrap")) mapMenusClose(); });
+  document.getElementById("mapViewSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (b) mapSetView(b.dataset.view); });
+  let v0 = "plan"; try { v0 = localStorage.getItem("sklad2_map_view") || "plan"; } catch (e) {}
+  mapSetView(v0, true);
   document.getElementById("mapPad").addEventListener("click", (e) => { const b = e.target.closest("[data-mv]"); if (b) mapPadPress(b.dataset.mv); });
   on("mapUndoBtn", () => mapUndoRedo(true));
   on("mapRedoBtn", () => mapUndoRedo(false));
@@ -1621,7 +1621,7 @@ function mapEnsure3d() {
       mapShelfSel = q.shelf; mapBoxAdd(a === "addbin" ? mapRackBin(r) : "carton");
     }
     if (a === "moreitem") { const sb = mapSelBox(); if (!sb) return; mapItemMore = { id: sb.id, n: sb.items.length }; mapRender(); const f = [...document.querySelectorAll('#mapSide [data-k="item.part"]')].pop(); if (f) f.focus(); return; }
-    if (a === "front") { mapSetPane(true); return; }
+    if (a === "front") { mapSetView("front"); return; }
     if (a === "addtype") mapTypeAdd();
     if (a === "deltype") mapTypeDelete(b.dataset.t);
     if (a === "delitem") { const sb = mapSelBox(); if (sb) mapEdit(() => { sb.items.splice(+b.dataset.i, 1); }); }

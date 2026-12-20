@@ -1,5 +1,5 @@
 /* Тесты: Карта склада (2D, 3D, ящики, коробки) и связь карты со «Складом». Запуск — из tests/run.js. */
-const { openTab, device, sync, quiet, tick, addBox, assert, eq, seededServer } = require("./helpers");
+const { mapBtn, mapView, openTab, device, sync, quiet, tick, addBox, assert, eq, seededServer } = require("./helpers");
 
 module.exports = {
 
@@ -8,14 +8,14 @@ module.exports = {
     eq(await p.isVisible("#tabMoreBtn"), true, "у hleb есть «Ещё» (там «Карта»)");
     await openTab(p, "#tabMapBtn"); await tick(p);
     eq(await p.evaluate(() => [currentTab, location.hash]), ["map", "#map"], "вкладка открыта");
-    await p.click("#mapAddRackBtn"); await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     const L = () => p.evaluate(() => JSON.parse(JSON.stringify(mapLayout())));
     let l = await L();
     eq(l.racks.map((r) => r.name), ["А", "Б"], "стеллажи по буквам");
     eq(l.racks[0].shelves.length, 5, "5 полок по умолчанию");
     // мышью: сдвиг, шаг 50 мм, внутри склада деталей
     const id = l.racks[0].id, box = await p.$eval(`.mp-item[data-id="${id}"] rect`, (r) => { const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
-    await p.mouse.move(box.x, box.y); await p.mouse.down(); await p.mouse.move(box.x + 60, box.y + 150, { steps: 6 }); await p.mouse.up(); await tick(p);
+    await p.mouse.move(box.x, box.y); await p.mouse.down(); await p.mouse.move(box.x + 240, box.y + 150, { steps: 8 }); await p.mouse.up(); await tick(p);   // вправо мимо стеллажа Б и вниз
     l = await L(); const r0 = l.racks[0];
     assert(r0.x > 0 && r0.y > 0 && r0.x % 50 === 0 && r0.y % 50 === 0, "сдвинут по сетке 50 мм: " + r0.x + "," + r0.y);
     assert(r0.x + r0.w <= l.cage.w && r0.y + r0.d <= l.cage.d, "внутри склада деталей");
@@ -30,16 +30,17 @@ module.exports = {
     eq([l.pallets.length, l.pallets[0].w, l.pallets[0].d, l.hall.w], [2, 1200, 1200, 12000], "по умолчанию — 2 паллеты 1,2×1,2, помещение 12 м");
     eq(l.hall.d, 8500, "глубина помещения 8,5 м");
     eq(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, "карта влезает в окно — страница не прокручивается");
-    // ПК: «План» прячет план сверху, 3D — на всю высоту
-    const h3 = await p.$eval("#map3d", (e) => e.getBoundingClientRect().height);
-    await p.click("#mapPlanBtn"); await tick(p);
-    eq(await p.isVisible("#mapPlan"), false, "план спрятан");
-    assert(await p.$eval("#map3d", (e) => e.getBoundingClientRect().height) > h3 * 1.5, "3D стало выше");
-    await p.click("#mapPlanBtn"); await tick(p);
+    // один большой вид: «План» / «3D» / «Спереди»
+    eq([await p.isVisible("#mapPlan"), await p.isVisible("#map3d")], [true, false], "по умолчанию — план");
+    await p.click('#mapViewSeg [data-view="3d"]'); await tick(p);
+    eq([await p.isVisible("#mapPlan"), await p.isVisible("#map3d")], [false, true], "«3D» — 3D вместо плана");
+    assert(await p.$eval("#map3d", (e) => e.getBoundingClientRect().height) > 600, "3D на всю высоту");
+    eq(await p.evaluate(() => localStorage.getItem("sklad2_map_view")), "3d", "вид запоминается");
+    await p.click('#mapViewSeg [data-view="plan"]'); await tick(p);
     eq(await p.isVisible("#mapPlan"), true, "план снова виден");
     eq([l.hall.win.w, l.hall.door.w, l.hall.alarm.off], [1800, 800, 8600], "окно, дверь во внутренний склад, кнопка тревоги");
     eq(await p.$$eval("#mapPlan .mp-win, #mapPlan .mp-hdoor-arc", (a) => a.length), 2, "на плане — окно и дверь");
-    await p.click("#mapAddHalfBtn"); await tick(p);
+    await mapBtn(p, "#mapAddHalfBtn"); await tick(p);
     l = await L(); const pal = l.pallets[2];
     eq([pal.name, pal.w, pal.d], ["П3", 600, 1200], "половинка 0,6×1,2");
     assert(pal.x >= l.cage.w + 1000, "паллета — перед сеткой, с проходом у калитки: " + pal.x);
@@ -74,12 +75,12 @@ module.exports = {
     const sv = s.kv("sklad_map_v1"); assert(sv, "карта на сервере");
     eq([sv.layouts[0].racks.length, sv.layouts[0].pallets.length], [2, 3], "на сервере — 2 стеллажа и 3 паллеты");
     // черновик: копия, правки не трогают текущую
-    await p.click("#mapNewDraftBtn"); await tick(p);
+    await mapBtn(p, "#mapNewDraftBtn"); await tick(p);
     eq(await p.evaluate(() => [mapData.layouts.length, mapViewId !== mapData.cur]), [2, true], "черновик создан и открыт");
     await p.evaluate(() => { mapSel = mapLayout().racks[1].id; }); await p.click("#mapPlan", { position: { x: 5, y: 5 } });
     await p.evaluate(() => { mapSel = mapLayout().racks[1].id; mapDelete(); }); await tick(p);
     eq(await p.evaluate(() => mapData.layouts.map((x) => x.racks.length)), [2, 1], "удалили в черновике — текущая цела");
-    await p.click("#mapMakeCurBtn"); await tick(p);
+    await mapBtn(p, "#mapMakeCurBtn"); await tick(p);
     eq(await p.evaluate(() => mapData.cur === mapViewId), true, "черновик стал текущей");
     // 3D
     await p.waitForFunction(() => window.map3d || (typeof map3d !== "undefined" && map3d), null, { timeout: 8000 });
@@ -96,12 +97,9 @@ module.exports = {
     eq(await r.evaluate(() => [currentTab, mapLayout().racks.length]), ["map", 1], "карта открылась на телефоне");
     eq(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "без прокрутки вбок");
     eq([await r.$eval("#mapPlan", (g) => getComputedStyle(g).touchAction), await r.$eval("#mapPlan .mp-item", (g) => getComputedStyle(g).touchAction)], ["pan-y", "auto"], "пальцем стеллаж не тащится — листается страница");
-    eq(await r.isVisible("#mapAddRackBtn"), false, "кнопки — в «Действия»");
-    eq(await r.isVisible("#mapPlan"), false, "план — по кнопке");
-    await r.tap("#mapPlanBtn"); await quiet(r, 100);
-    eq(await r.isVisible("#mapPlan"), true, "«План сверху» открывает план");
-    await r.tap("#mapMenuBtn"); await quiet(r, 100);
-    await r.tap("#mapAddRackBtn"); await quiet(r, 100);
+    eq(await r.isVisible("#mapAddRackBtn"), false, "кнопки — в «+ Добавить»");
+    eq(await r.isVisible("#mapPlan"), true, "на телефоне тоже один вид — план");
+    await mapBtn(r, "#mapAddRackBtn", true); await quiet(r, 100);
     eq(await r.evaluate(() => mapLayout().racks.length), 2, "добавление с телефона");
     eq(await r.isVisible("#mapAddRackBtn"), false, "меню закрылось после действия");
     // стрелки для выбранного стеллажа
@@ -114,6 +112,7 @@ module.exports = {
     eq(await r.evaluate(() => mapFind(mapSel).o.rot), 90, "↻ поворот");
     await r.tap('#mapPad [data-mv="done"]'); await quiet(r, 80);
     // пальцем в 3D стеллаж не тащится (двигают стрелками)
+    await r.tap('#mapViewSeg [data-view="3d"]'); await quiet(r, 200);
     await r.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 });
     const pl = await r.evaluate(() => { const o = mapLayout().racks[0]; return [o.id, o.x, o.y]; });
     await r.evaluate(() => document.getElementById("map3d").scrollIntoView({ block: "center" })); await quiet(r, 150);
@@ -129,7 +128,7 @@ module.exports = {
 
   async "карта склада: паллету и стеллаж тащат мышью в 3D"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
-    await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
+    await openTab(p, "#tabMapBtn"); await mapView(p, "3d"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
     const pal = await p.evaluate(() => { const o = mapLayout().pallets[0]; return { id: o.id, x: o.x, y: o.y }; });
     const at = await p.evaluate((id) => map3d.screenOf(id), pal.id);
     await p.mouse.move(at.x, at.y); await p.mouse.down();
@@ -146,6 +145,7 @@ module.exports = {
     await tick(p);
     eq(await p.evaluate((id) => { const o = mapLayout().pallets.find((x) => x.id === id); return [o.y, mapClashes(mapLayout()).size]; }, p1.id), [p2.y - p1.d, 0], "стрелками — до упора в соседнюю паллету");
     // мышью на плане: тянем П1 прямо на П2 — встаёт вплотную, не на неё
+    await mapView(p, "plan");
     await p.evaluate((id) => { const o = mapLayout().pallets.find((x) => x.id === id); o.y = 2400; mapSel = null; mapRender(); }, p1.id);
     const g1 = await (await p.$(`#mapPlan .mp-item[data-id="${p1.id}"]`)).boundingBox(), g2 = await (await p.$(`#mapPlan .mp-item[data-id="${p2.id}"]`)).boundingBox();
     await p.mouse.move(g1.x + g1.width / 2, g1.y + g1.height / 2); await p.mouse.down();
@@ -157,6 +157,7 @@ module.exports = {
     await tick(p);
     eq(await p.evaluate((id) => [mapLayout().pallets.find((x) => x.id === id).x, mapLayout().cage.w], p1.id).then(([x, w]) => x >= w), true, "упирается в сетку склада деталей");
     // по пустому полу — камера крутится, ничего не двигается
+    await mapView(p, "3d");
     const box = await (await p.$("#map3d")).boundingBox();
     const L0 = await p.evaluate(() => JSON.stringify(mapLayout()));
     await p.mouse.move(box.x + 30, box.y + box.height - 30); await p.mouse.down(); await p.mouse.move(box.x + 120, box.y + box.height - 60, { steps: 5 }); await p.mouse.up();
@@ -167,9 +168,9 @@ module.exports = {
   async "карта склада: Ctrl+клик — несколько ящиков, Ctrl+C / Ctrl+V — такие же рядом, Delete — удалить выделенные"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     // столбик из 3 коробок у левой стойки нижней полки
-    await p.click('.map-tabs [data-pane="front"]'); await tick(p);
+    await p.click('#mapViewSeg [data-view="front"]'); await tick(p);
     const ids = await p.evaluate(() => (() => {
       const L = mapLayout(), r = L.racks[0], out = [];
       mapEdit(() => { let on = null;
@@ -207,7 +208,7 @@ module.exports = {
   async "карта склада: замок — стеллажи и паллеты не двигаются, полки и ящики можно"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     await p.evaluate(() => { mapSel = null; mapRender(); });
     eq(await p.$$eval('#mapSide [data-lock]:not([data-lock=hall])', (a) => a.map((x) => [x.dataset.lock, x.checked])), [["rack", false], ["pallet", false]], "два переключателя, выключены");
     await p.click('#mapSide .map-sw:has([data-lock="rack"])'); await p.click('#mapSide .map-sw:has([data-lock="pallet"])'); await tick(p);
@@ -254,8 +255,8 @@ module.exports = {
   async "карта склада: ящик мышью в 3D — на другую полку, другой стеллаж и на стопку"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     // стеллажи порознь, сверху видны верхние полки — на них и переносим
     const [ra, rb] = await p.evaluate(() => { const [a, b] = mapLayout().racks; Object.assign(a, { x: 0, y: 0 }); Object.assign(b, { x: 2500, y: 3000 }); mapRender(); return [a.id, b.id]; });
     const top = await p.evaluate(() => mapLayout().racks[0].shelves.length - 1);
@@ -265,7 +266,7 @@ module.exports = {
     await p.evaluate((id) => { mapSel = id[0]; mapShelfSel = id[1]; mapRender(); }, [ra, top]);
     await addBox(p, "red"); await tick(p);
     const [b1, b2] = await p.evaluate(() => mapLayout().boxes.map((b) => b.id));
-    await p.evaluate(() => { mapSel = null; mapSetPane(false); mapRender(); });
+    await p.evaluate(() => { mapSel = null; mapSetView("3d"); mapRender(); });
     await tick(p);
     const drag = async (from, to) => {
       await p.mouse.move(from.x, from.y); await p.mouse.down();
@@ -295,7 +296,7 @@ module.exports = {
   async "карта склада: поля «Вглубь» и «От левой стойки» — не за полку и не в соседа"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     await p.evaluate(() => { const r = mapLayout().racks[0]; Object.assign(r, { w: 1080, d: 500 }); mapSel = r.id; mapShelfSel = 0; mapRender(); });
     await addBox(p, "carton"); await tick(p);
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
@@ -340,14 +341,14 @@ module.exports = {
   async "карта склада: слой — в 3D только одна полка на всех стеллажах, перенос по ней"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
-    for (let i = 0; i < 2; i++) { await p.click("#mapAddRackBtn"); await tick(p); }
+    for (let i = 0; i < 2; i++) { await mapBtn(p, "#mapAddRackBtn"); await tick(p); }
     const [ra, rb] = await p.evaluate(() => { const [a, b] = mapLayout().racks;
       Object.assign(a, { x: 0, y: 0, w: 1840, d: 500, shelves: [120, 750, 1400] }); Object.assign(b, { x: 2500, y: 0, w: 1840, d: 500, shelves: [120, 750] });
       mapRender(); return [a.id, b.id]; });
     // по ящику на полки 1 и 2 стеллажа А
     for (const sh of [0, 1]) { await p.evaluate((q) => { mapSel = q[0]; mapShelfSel = q[1]; mapRender(); }, [ra, sh]); await addBox(p, "green"); await tick(p); }
     const [b1, b2] = await p.evaluate(() => mapLayout().boxes.map((b) => b.id));
-    await p.evaluate(() => { mapSel = null; mapSetPane(false); mapRender(); }); await tick(p);
+    await p.evaluate(() => { mapSel = null; mapSetView("3d"); mapRender(); }); await tick(p);
     eq(await p.$$eval("#mapLayers button", (a) => a.map((b) => b.textContent)), ["Все", "1", "2", "3"], "слои — по самому высокому стеллажу");
     await p.click('#mapLayers [data-layer="1"]'); await tick(p);
     eq(await p.evaluate((ids) => ids.map((id) => !!map3d.screenOfBox(id)), [b1, b2]), [false, true], "видна только 2-я полка");
@@ -365,7 +366,7 @@ module.exports = {
   async "карта склада: карточка ящика — «Добавить», цвет — правило стеллажа"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     await p.evaluate(() => { const r = mapLayout().racks[0]; Object.assign(r, { w: 1840, d: 500 }); mapShelfSel = 1; mapRender(); });
     // стеллаж: цвет ящиков — в «Размерах», по умолчанию зелёный; «+ Ящик» — без выбора цвета
     eq(await p.$$eval("#mapSide [data-rackcolor]", (a) => a.length), 0, "цвет стеллажа не мешает — спрятан в «Размерах»");
@@ -403,13 +404,13 @@ module.exports = {
   async "карта склада: ящик в 3D с нижней полки не улетает на полки соседних стеллажей"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
-    for (let i = 0; i < 2; i++) { await p.click("#mapAddRackBtn"); await tick(p); }
+    for (let i = 0; i < 2; i++) { await mapBtn(p, "#mapAddRackBtn"); await tick(p); }
     // А и Б — рядом у стены
     const [ra, rb] = await p.evaluate(() => { const [a, b] = mapLayout().racks;
       Object.assign(a, { x: 0, y: 0, w: 1840, d: 500 }); Object.assign(b, { x: 2000, y: 0, w: 1000, d: 500 });
       mapSel = a.id; mapShelfSel = 0; mapRender(); return [a.id, b.id]; });
     await addBox(p, "carton"); await tick(p);
-    const id = await p.evaluate(() => { const b = mapLayout().boxes[0]; b.size = { w: 440, d: 370, h: 415 }; mapSel = null; mapSetPane(false); mapRender(); return b.id; });
+    const id = await p.evaluate(() => { const b = mapLayout().boxes[0]; b.size = { w: 440, d: 370, h: 415 }; mapSel = null; mapSetView("3d"); mapRender(); return b.id; });
     await tick(p);
     const at = () => p.evaluate((id) => { const b = mapLayout().boxes.find((x) => x.id === id), q = mapBoxPos(mapLayout(), b); return [q.rack, q.shelf, q.x]; }, id);
     // вдоль нижней полки — остаётся на ней (скользит по полке за курсором)
@@ -464,13 +465,13 @@ module.exports = {
   async "карта склада: ящик не заезжает в соседа — встаёт вплотную"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     const r = await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 500; mapSel = r.id; mapShelfSel = 0; mapRender(); return r.id; });
     for (let i = 0; i < 2; i++) { await p.evaluate((id) => { mapSel = id; mapShelfSel = 0; mapRender(); }, r); await addBox(p, "green"); await tick(p); }
     const [b1, b2] = await p.evaluate(() => { const [a, b] = mapLayout().boxes; a.x = 0; b.x = 1000; mapRender(); return [a.id, b.id]; });
     const X = (id) => p.evaluate((id) => mapLayout().boxes.find((x) => x.id === id).x, id);
     // вид спереди: тянем второй ящик влево на первый — встаёт вплотную справа от него
-    await p.evaluate((id) => { mapSel = id; mapSetPane(true); mapRender(); }, b2);
+    await p.evaluate((id) => { mapSel = id; mapSetView("front"); mapRender(); }, b2);
     const g = await (await p.$(`#mapFront [data-box="${b2}"]`)).boundingBox();
     const g1 = await (await p.$(`#mapFront [data-box="${b1}"]`)).boundingBox();
     await p.mouse.move(g.x + g.width / 2, g.y + g.height * 0.8); await p.mouse.down();
@@ -515,7 +516,7 @@ module.exports = {
   async "карта склада: коробку поворачивают и кладут на бок"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 500; r.shelves = [120, 800, 1400]; mapSel = r.id; mapShelfSel = 0; mapRender(); });
     await addBox(p, "carton"); await tick(p);
     const id = await p.evaluate(() => { const b = mapLayout().boxes[0]; b.size = { w: 440, d: 370, h: 415 }; mapSel = b.id; mapRender(); return b.id; });
@@ -567,7 +568,7 @@ module.exports = {
     });
     eq(n7, [7, [180, 180], [0, 0]], "И лицом внутрь, наклейки внутрь");
     // кнопка
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     await p.evaluate(() => { const r = mapLayout().racks[0]; Object.assign(r, { x: 1000, y: 2000, rot: 0, w: 1000 }); mapSel = r.id; mapShelfSel = 0; mapRender(); });
     await addBox(p, "green"); await tick(p);
     await p.evaluate(() => { mapSel = mapLayout().racks[0].id; mapRender(); });
@@ -587,7 +588,7 @@ module.exports = {
   async "карта склада: название стеллажа и паллеты — в заголовке, занятое меняется местами"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await tick(p);
-    await p.click("#mapAddRackBtn"); await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     const [a, b] = await p.evaluate(() => mapLayout().racks.map((r) => r.id));
     await p.evaluate((id) => { mapSel = id; mapRender(); }, a);
     await p.fill('#mapSide .map-title [data-k="name"]', "Ж"); await p.press('#mapSide .map-title [data-k="name"]', "Enter"); await tick(p);
@@ -641,7 +642,7 @@ module.exports = {
     await sync(p); eq(s.kv("potreblenie_warehouse_v1").parts.find((x) => x.code === "333").dims, [400, 300, 250], "ушло на сервер");
     // карта: коробка с деталью — размер Ш×Д×В и количество «В коробке»
     await openTab(p, "#tabMapBtn"); await quiet(p, 300);
-    await p.click("#mapAddRackBtn"); await quiet(p, 100);
+    await mapBtn(p, "#mapAddRackBtn"); await quiet(p, 100);
     await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1840; r.d = 450; r.shelves = [100, 730, 1370, 2000]; mapRender(); });
     const lbl = await p.evaluate(() => mapPartLabel(warehouse.parts.find((x) => x.code === "333")));
     // сначала полка, потом «+ Коробка»: деталь подставляет количество и размер, «Поставить» — на выбранную полку
@@ -670,7 +671,7 @@ module.exports = {
   async "карта склада: ящик с деталями — куча внутри и название спереди, пустой — пустой"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 }); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     for (let i = 0; i < 3; i++) await addBox(p, "green");
     const lbl = await p.evaluate(() => mapPartLabel(warehouse.parts.find((x) => x.code === "333")));
     const name = await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").name);
@@ -698,7 +699,7 @@ module.exports = {
   async "карта склада: ящики на полках — в ряд, стопкой, детали, вид спереди"() {
     const s = seededServer(), d = await device(s, { width: 1440, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await openTab(p, "#tabMapBtn"); await tick(p);
-    await p.click("#mapAddRackBtn"); await tick(p);
+    await mapBtn(p, "#mapAddRackBtn"); await tick(p);
     eq(await p.evaluate(() => mapData.types.map((t) => [t.name, t.w, t.d, t.h])), [["Зелёный", 310, 500, 250], ["Красный", 310, 500, 250], ["Синий", 310, 500, 250]], "типы по умолчанию — 310 × 500 × 250");
     // стеллаж под три ящика в ряд, между полками — на два ящика стопкой
     await p.evaluate(() => { const r = mapLayout().racks[0]; r.w = 1080; r.shelves = [100, 700, 1300, 1900]; mapRender(); });
@@ -750,7 +751,7 @@ module.exports = {
     eq(await p.evaluate(() => { const b = mapSelBox(); return [mapBoxDims(b).w, mapBoxDims(b).d, mapBoxDims(b).h]; }), [600, 300, 250], "новая коробка — размер последней");
     await p.fill('#mapSide [data-k="box.w"]', "350"); await p.press('#mapSide [data-k="box.w"]', "Enter"); await tick(p);
     eq(await p.evaluate(() => mapLayout().boxes.filter((b) => b.t === "carton").map((b) => mapBoxDims(b).w)), [600, 350], "у каждой коробки свой размер");
-    await p.click('#viewMap [data-pane="3d"]'); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 });
+    await p.click('#mapViewSeg [data-view="3d"]'); await p.waitForFunction(() => typeof map3d !== "undefined" && map3d, null, { timeout: 8000 });
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 };

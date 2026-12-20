@@ -1651,7 +1651,6 @@ html body { overflow-x: clip; }
 .map-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px;
   height: var(--map-h, calc(100vh - 180px)); min-height: 380px; }   /* --map-h считает map.js: ровно до низа окна, без прокрутки */
 .map-side { grid-column: 2; grid-row: 1 / span 2; }
-#viewMap.front-on .map-body { grid-template-rows: minmax(0, .65fr) minmax(0, 1.35fr); }   /* вид спереди — крупнее */
 .map-pane { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .map-plan { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 .map-3d { flex: 1; min-height: 0; }
@@ -1684,9 +1683,6 @@ html body { overflow-x: clip; }
 .map-li b { min-width: 26px; }
 .map-li span { color: var(--muted); }
 .map-li:hover { border-color: var(--line-strong); }
-.map-tabs { position: absolute; top: 6px; left: 8px; z-index: 2; display: flex; gap: 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
-.map-tabs button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
-.map-tabs button.on { background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--line-strong); }
 .map-3d[hidden], .map-front[hidden] { display: none !important; }
 .map-front { flex: 1; width: 100%; height: 100%; display: block; min-height: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .mf-empty { fill: var(--muted); font-size: 90px; font-weight: 600; }
@@ -1755,27 +1751,8 @@ html body { overflow-x: clip; }
   .map-f input[type="text"] { width: 160px; }
   .map-item input, .map-type input { height: 36px; font-size: 16px; }
 }
-/* карта: кнопки «Действия», «План сверху» и стрелки — только на телефоне; на ПК кнопки строкой */
-.map-actions { display: contents; }
-.map-mob { display: none; }
 .map-pad { display: none; }
-/* на ПК: кнопка «План» прячет/показывает план сверху, 3D тогда на всю высоту */
-@media (min-width: 900px) {
-  #mapPlanBtn { display: inline-flex; align-items: center; }
-  #viewMap:not(.plan-off) #mapPlanBtn { background: var(--accent-soft); }
-  #viewMap.plan-off .map-body { grid-template-rows: minmax(0, 1fr); }
-  #viewMap.plan-off .map-body > .map-pane:first-child { display: none; }
-  #viewMap.plan-off .map-side { grid-row: 1; }
-}
 @media (max-width: 899px) {
-  .map-mob { display: inline-flex; margin: 0; }
-  #viewMap.menu-open #mapMenuBtn, #viewMap.plan-open #mapPlanBtn { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
-  .map-actions { display: none; }
-  #viewMap.menu-open .map-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1 1 100%; }
-  #viewMap.menu-open .map-actions .util { width: 100%; margin: 0; height: 40px; }
-  #viewMap.menu-open .map-actions .util[hidden] { display: none; }
-  .map-body > .map-pane:first-child { display: none; }
-  #viewMap.plan-open .map-body > .map-pane:first-child { display: flex; }
   /* стрелки — внизу экрана, пока что-то выбрано */
   .map-pad:not([hidden]) { display: block; position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 150;
     background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; padding: 6px 8px 8px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
@@ -1797,9 +1774,6 @@ html body { overflow-x: clip; }
 #viewMap .map-status { font-size: 12px; }
 #viewMap .map-pane, #viewMap .map-side { border: 0; border-radius: var(--m-r); }
 #viewMap .map-side { padding: 14px 16px 16px; }
-#viewMap .map-tabs { top: 10px; left: 10px; border: 0; background: var(--m-fill); border-radius: 9px; padding: 2px; }
-#viewMap .map-tabs button { font-weight: 500; border-radius: 7px; padding: 4px 12px; }
-#viewMap .map-tabs button.on { box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .map-title { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 12px; }
 #viewMap .map-close { margin-left: auto; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--line); color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
 #viewMap .map-close:hover { background: var(--line-strong); color: var(--fg); }
@@ -1859,7 +1833,6 @@ html body { overflow-x: clip; }
   #viewMap .map-pad-row button { border: 0; background: var(--m-fill); border-radius: 12px; font-weight: 600; }
   #viewMap .map-f input, #viewMap .map-f select { font-size: 16px; height: 36px; }
   #viewMap .map-f.mm input, #viewMap .map-f.cm input { width: 110px; }
-  #viewMap.menu-open .map-actions .util { background: var(--m-fill); }
   #viewMap .map-sel { flex: 1 1 100%; }
   #viewMap .map-status { flex: 1; }
 }
@@ -2516,3 +2489,35 @@ span.ord-step { cursor: default; }
 #ordCards .t-group:first-child { margin-top: 2px; }
 .ord-title-txt small { overflow: hidden; text-overflow: ellipsis; }
 .ord-table .ord-chk { width: 26px; height: 26px; border-radius: 50%; }
+
+/* ==================== Карта (20.12): один большой вид «План / 3D / Спереди», меню «+ Добавить» и «⋯» ==================== */
+#viewMap .map-body { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 340px; }
+#viewMap .map-side { grid-row: 1; }
+#viewMap[data-view="plan"] .map-body > .map-pane:nth-child(2) { display: none; }
+#viewMap:not([data-view="plan"]) .map-body > .map-pane:first-child { display: none; }
+.map-vseg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--seg-track); flex: none; }
+.map-vseg button { height: 30px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.map-vseg button.on { background: var(--seg-on); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+#viewMap .map-ib { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 17px; flex: none; }
+#viewMap .map-ib:disabled { opacity: .4; }
+.map-menu-wrap { position: relative; flex: none; }
+.map-add-btn { width: auto; height: 36px; padding: 0 14px; font-size: 14px; }
+.map-menu { left: auto; right: 0; min-width: 230px; }
+.map-menu .mod-item[hidden] { display: none; }
+.map-danger { color: var(--danger) !important; }
+#viewMap .map-sel { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; height: 36px; padding: 0 10px; font-size: 15px; font-weight: 700; max-width: 260px; }
+@media (max-width: 899px) {
+  .map-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; gap: 6px; }
+  .map-bar .map-sp { display: none; }
+  #viewMap .map-sel { max-width: none; grid-column: 1; }
+  .map-vseg { grid-column: 1 / -1; grid-row: 2; display: flex; }
+  .map-vseg button { flex: 1 1 0; height: 34px; }
+  .map-status { grid-column: 1 / -1; grid-row: 3; text-align: left !important; }
+  .map-add-btn { padding: 0 10px; }
+  #viewMap[data-view="plan"] .map-body > .map-pane:first-child { display: flex; }
+  #viewMap:not([data-view="plan"]) .map-body > .map-pane:nth-child(2) { display: flex; height: 58vh; }
+}
+#viewMap .map-menu-wrap { position: relative; display: inline-block; }
+#viewMap .map-menu { position: absolute; top: 100%; margin-top: 6px; z-index: 300; }
+#viewMap .map-vseg button { font-size: 14px; height: 30px; padding: 0 14px; }
+@media (max-width: 899px) { #viewMap .map-vseg button { height: 34px; } }
