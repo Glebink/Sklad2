@@ -506,21 +506,6 @@
     max-width: 96px;
   }
   .oc-filter-wrap .menu-panel.list { min-width: 160px; }
-  .modal-x {
-    position: absolute;
-    top: 10px; right: 10px;
-    width: 30px; height: 30px;
-    border-radius:50%;
-    border:none;
-    background:var(--s-new-bg);
-    color:var(--muted);
-    font-size: 14px;
-    line-height: 1;
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    z-index: 2;
-  }
-  .modal-x:active { background:var(--line-strong); }
   .modal-box.wide { max-width: 420px; max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .modal-box.wide p { text-align: left; }
 
@@ -2041,7 +2026,7 @@ html body { overflow-x: clip; }
 .map-multi { margin: -2px 0 10px; padding: 7px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
 
 /* Сравнение остатков — таблица Код / Наименование / Ферма / Бестуж / ЦС / + */
-#ocCompareOverlay .modal-box.wide { max-width: 860px; width: calc(100% - 32px); height: calc(100dvh - 32px); max-height: calc(100dvh - 32px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; text-align: left; }   /* на всю высоту — таблица берёт всё свободное место */
+#ocCompareOverlay .modal-box.wide { max-width: 860px; width: calc(100% - 32px); height: calc(100dvh - 32px - var(--safe-y)); max-height: calc(100dvh - 32px - var(--safe-y)); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; text-align: left; }   /* на всю высоту — таблица берёт всё свободное место */
 #ocCompareOverlay .cmp-filter-row { flex-wrap: nowrap; }
 .cmp-limit { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
 #ocCompareOverlay .cmp-limit input[type="number"] { width: 76px; height: 36px; margin: 0; box-sizing: border-box; }
@@ -2064,7 +2049,7 @@ html body { overflow-x: clip; }
 #ocCompareOverlay .modal-actions { flex: 0 0 auto; }
 #ocCompareOverlay .modal-actions button { white-space: nowrap; }
 @media (max-width: 600px) {
-  #ocCompareOverlay .modal-box.wide { width: calc(100% - 16px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); padding: 12px; }
+  #ocCompareOverlay .modal-box.wide { width: calc(100% - 16px); height: calc(100dvh - 16px - var(--safe-y)); max-height: calc(100dvh - 16px - var(--safe-y)); padding: 12px; }
   .cmp-table th, .cmp-table td { padding: 4px 5px; }
   .cmp-table th.num, .cmp-table td.num { width: 46px; font-size: 13px; }
   .cmp-table th.cmp-h-code, .cmp-table td.cmp-t-code { display: none; }   /* код — мелко под названием */
@@ -2471,3 +2456,10 @@ body.role-foreman #whPrintBtn { display: none !important; }
 .nt-seg[hidden] { display: none; }
 .nt-seg .ms-opt { flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0 2px; font-weight: 600; cursor: pointer; border: 0; border-radius: 8px; background: transparent; color: var(--muted); box-shadow: none; font-size: 14px; }
 .nt-seg .ms-opt.active { background: var(--seg-on); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+/* Окна не заезжают под вырез / Dynamic Island и полоску «домой» iPhone: отступ сверху у всех окон */
+:root { --safe-y: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom)); }
+.modal-overlay { padding-top: env(safe-area-inset-top); box-sizing: border-box; }
+.modal-overlay:not(.sheet) { padding-bottom: env(safe-area-inset-bottom); }
+@media (max-width: 899px) { body.sheets .modal-overlay { padding-bottom: 0; } }
+#ocCompareOverlay .acc-head { flex: 0 0 auto; }
