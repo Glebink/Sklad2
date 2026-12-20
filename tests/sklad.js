@@ -3,6 +3,43 @@ const { openTab, ROOT, fs, path, device, sync, quiet, names, assert, eq, STOCK, 
 
 module.exports = {
 
+  async "печать этикеток: набор деталей и форматов, листы A4 с QR, на печати — только листы; меню «⋮» — список / окно снизу"() {
+    const s = seededServer();
+    const wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value;
+    wh.parts.forEach((p) => { if (p.code === "333") { p.cat = "scooter"; p.box = 20; } });
+    const d = await device(s, { width: 1280, height: 800 }), p = await d.open("/uchet/#warehouse"); await sync(p); await quiet(p, 200);
+    eq(await p.$$eval("#wh-body-parts .wh-print", (a) => a.length), 0, "старой «🖨️» у деталей нет");
+    // ПК: «⋮» — список с подписями, «В набор на печать»
+    await p.click('#wh-body-parts tr[data-key="code::333"] .wh-menu-btn'); await quiet(p, 100);
+    eq(await p.$$eval(".wh-menu-panel.open button", (a) => a.map((x) => x.lastChild.textContent.trim())), ["Изменить", "История выдачи", "QR детали", "В набор на печать", "Удалить со склада"], "меню — список с подписями");
+    await p.click(".wh-menu-panel.open .wh-to-print"); await quiet(p, 100);
+    await p.click("#whPrintBtn"); await quiet(p, 150);
+    eq(await p.$$eval("#lblList .lbl-who b", (a) => a.map((x) => x.textContent)), ["Мотор-колесо"], "деталь из меню — в наборе");
+    await p.fill("#lblSearch", "болт"); await quiet(p, 100); await p.click("#lblSuggest .lbl-sug"); await quiet(p, 100);
+    const inc = (i, f, n) => p.evaluate(([i, f, n]) => { for (let k = 0; k < n; k++) document.querySelector(`#lblList .lbl-row[data-i="${i}"] [data-act="inc"][data-f="${f}"]`).click(); }, [i, f, n]);
+    await inc(0, "big", 9); await inc(0, "strip", 1); await inc(1, "mid", 1);
+    eq(await p.textContent("#lblTotal"), "13 этикеток · 4 листа A4", "итог: 10+1 больших (2 листа), 1 средняя, 1 узкая");
+    await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+    await p.click("#lblPrint"); await p.waitForTimeout(150);
+    const r = await p.evaluate(() => ({ printed: __printed, pages: document.querySelectorAll("#printArea .lbl-page").length, big: document.querySelectorAll("#printArea .lbl-big").length,
+      qr: document.querySelectorAll("#printArea .lbl-big .lbl-qrimg svg").length, noqr: document.querySelectorAll("#printArea .lbl.no-qr").length }));
+    eq(r, { printed: 1, pages: 4, big: 11, qr: 10, noqr: 2 }, "листы: QR у «Самокатов», у болта (не самокат) — без QR");
+    await p.emulateMedia({ media: "print" });
+    eq(await p.evaluate(() => ["topbar", "printArea"].map((id) => getComputedStyle(document.getElementById(id)).display)), ["none", "block"], "на печати — только листы");
+    await p.emulateMedia({ media: "screen" });
+    await p.reload(); await sync(p); await quiet(p, 200);
+    eq(await p.evaluate(() => labelList.map((x) => x.name + ":" + x.big)), ["Мотор-колесо:10", "Болт М6:1"], "набор сохраняется на устройстве");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+    // телефон: «⋮» — окно снизу
+    const m = await device(s, { width: 390, height: 760, touch: true }), q = await m.open("/uchet/#warehouse"); await sync(q); await quiet(q, 200);
+    await q.tap('#wh-body-parts tr[data-key="code::333"] .wh-menu-btn'); await quiet(q, 150);
+    eq([await q.isVisible("#whActSheet .modal-box"), await q.textContent("#whActTitle")], [true, "Мотор-колесо"], "телефон: меню — окно снизу");
+    await q.tap("#whActSheet .wh-qr-menu"); await quiet(q, 200);
+    eq(await q.textContent("#whQrText"), "SK:333", "из окна — QR детали");
+    eq(m.errors, [], "ошибки на телефоне"); await m.close();
+  },
+
+
   async "QR деталей: у «Самокатов» — постоянный QR, заглушки — без; скан сканером (и в русской раскладке) открывает окно количества"() {
     const s = seededServer();
     const wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value;

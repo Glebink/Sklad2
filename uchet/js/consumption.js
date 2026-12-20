@@ -602,61 +602,6 @@ document.getElementById("historyOverlay").addEventListener("click", (e) => {
   if (e.target.id === "historyOverlay") closeHistory();
 });
 
-/* ==================== Печать этикеток (эталон «большая») ====================
-   90x45мм, 2x5=10 на лист. 4 условные строки высотой (10/10/10/15мм):
-   1 — модель слева, «N шт» в правом углу; 2-3 — название (1 строка по
-   центру обеих, длинное — переносом на 2); 4 — код, жирным, крупным
-   шрифтом, растянутым под ширину/высоту строки. Единый дизайн — и для
-   печати из меню строки «Склада».
-   ВАЖНО: используем #printArea + window.print() — открытие через window.open() в установленном на «Домой»
-   PWA виснет без адресной строки и кнопки закрытия. */
-function fitCodeFontPt(text, maxWidthMm, startPt, minPt) {
-  const canvas = fitCodeFontPt._canvas || (fitCodeFontPt._canvas = document.createElement("canvas"));
-  const ctx = canvas.getContext("2d");
-  const mmToPx = 96 / 25.4;
-  const maxWidthPx = maxWidthMm * mmToPx;
-  let pt = startPt;
-  while (pt > minPt) {
-    const px = pt * 96 / 72;
-    ctx.font = `700 ${px}px monospace`;
-    if (ctx.measureText(text).width <= maxWidthPx) break;
-    pt -= 1;
-  }
-  return pt;
-}
-function buildLabelHtmlV2(name, code, qty, model) {
-  const qtyNum = parseInt(qty, 10);
-  const showQty = qty && !isNaN(qtyNum) && qtyNum > 0; // "0" или пусто — не печатаем
-  const codeSize = code ? fitCodeFontPt(code, 84, 26, 14) : 26; // 90мм - 2×3мм полей
-  return `<div class="print-label v2">
-    <div class="pl2-row1">
-      <span class="pl2-model">${model ? escapeHtml(model) : ""}</span>
-      <span class="pl2-qty">${showQty ? qtyNum + " шт" : ""}</span>
-    </div>
-    <div class="pl2-name">${escapeHtml(name)}</div>
-    ${code ? `<div class="pl2-code" style="font-size:${codeSize}pt;">${escapeHtml(code)}</div>` : ""}
-  </div>`;
-}
-const LABELS_V2_PER_PAGE = 10; // 2x5, 90x45мм
-function printLabelsV2(entries) {
-  const allLabels = [];
-  entries.forEach((e) => {
-    const html = buildLabelHtmlV2(e.name, e.code, e.qty, e.model);
-    const copies = Math.max(1, e.copies || 1);
-    for (let i = 0; i < copies; i++) allLabels.push(html);
-  });
-  const pages = [];
-  for (let i = 0; i < allLabels.length; i += LABELS_V2_PER_PAGE) {
-    const slice = allLabels.slice(i, i + LABELS_V2_PER_PAGE).join("");
-    pages.push(`<div class="print-labels-page"><div class="print-labels-grid" style="grid-template-columns: repeat(2, 85mm);">${slice}</div></div>`);
-  }
-  document.getElementById("printArea").innerHTML = pages.join("");
-  window.print();
-}
-function printWarehouseLabels(item) {
-  printLabelsV2([{ name: item.name, code: item.code || "", model: item.model || "", copies: LABELS_V2_PER_PAGE }]);
-}
-
 /* ==================== Телефон: окно количества (долгое нажатие на число в строке) ====================
    Долгое нажатие (~0,45 с) без сдвига пальца — открыть; сдвиг больше 10 px (прокрутка) — отмена.
    В окне: − число +, быстрые +5 / +10 / +25, «Готово» (0 — убрать позицию), «Убрать из заявки». */

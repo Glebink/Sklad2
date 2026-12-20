@@ -80,15 +80,19 @@ function renderWhRows(section) {
   fillPartPhotos(tbody, window.Auth && Auth.sb);
 }
 const WH_QR_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>`;
+// Меню «⋮» детали: список с подписями (ПК); на телефоне вместо него — окно снизу (#whActSheet)
+const WH_ACTS = [
+  ["wh-edit", "✎", "Изменить"],
+  ["wh-history", "🕘", "История выдачи"],
+  ["wh-qr-menu", "▦", "QR детали"],
+  ["wh-to-print", "🖨", "В набор на печать"],
+  ["wh-del", "🗑", "Удалить со склада"]
+];
 function whRowMenuHtml(section, i) {
   return `<div class="menu-wrap wh-menu-wrap">
           <button class="iconbtn wh-menu-btn" data-section="${section}" data-index="${i}" title="Действия">⋮</button>
-          <div class="menu-panel wh-menu-panel">
-            <button class="wh-edit" data-section="${section}" data-index="${i}" title="Редактировать">✎</button>
-            <button class="wh-history" data-section="${section}" data-index="${i}" title="История выдачи">🕘</button>
-            <button class="wh-print" data-section="${section}" data-index="${i}" title="Печать этикеток">🖨️</button>
-            <button class="wh-qr-menu" data-section="${section}" data-index="${i}" title="QR детали">▦</button>
-            <button class="wh-del danger" data-section="${section}" data-index="${i}" title="Удалить со склада">✕</button>
+          <div class="menu-panel list wh-menu-panel">
+            ${WH_ACTS.map(([c, ic, t]) => `<button class="${c}" data-section="${section}" data-index="${i}"><span class="mi" aria-hidden="true">${ic}</span>${t}</button>`).join("")}
           </div>
         </div>`;
 }
@@ -429,12 +433,30 @@ function runWhRowAction(section, index, btn) {
     openWhEdit(section, index);
   } else if (btn.classList.contains("wh-history")) {
     openHistory(section, warehouse[section][index]);
-  } else if (btn.classList.contains("wh-print")) {
-    printWarehouseLabels(warehouse[section][index]);
   } else if (btn.classList.contains("wh-qr") || btn.classList.contains("wh-qr-menu")) {
     openWhQr(section, index);   // js/qr.js
+  } else if (btn.classList.contains("wh-to-print")) {
+    const w = warehouse[section][index];
+    ticketToast(labelAdd(w) ? "«" + w.name + "» — в наборе на печать (🖨 вверху)." : "«" + w.name + "» уже в наборе на печать.");   // js/labels.js
+    saveLabelList();
   }
 }
+// Телефон: «⋮» — окно действий снизу вместо маленького списка
+const whPhoneMenu = () => window.matchMedia && matchMedia("(max-width: 899px)").matches;
+let whActAt = null;
+function openWhActs(section, index) {
+  const w = warehouse[section] && warehouse[section][index]; if (!w) return;
+  whActAt = { section, index };
+  document.getElementById("whActTitle").textContent = w.name;
+  document.getElementById("whActSub").textContent = [w.code || "—", ...modelsOf(w).map((m) => m.replace(/^YGW\s*/i, ""))].join(" · ");
+  openModal("whActSheet");
+}
+document.getElementById("whActSheet").addEventListener("click", (e) => {
+  const b = e.target.closest("button[class]");
+  if (e.target.id !== "whActSheet" && !b) return;
+  closeModal("whActSheet");
+  if (b && !b.classList.contains("t-act-cancel") && whActAt) runWhRowAction(whActAt.section, whActAt.index, b);
+});
 /* Клик по кнопке внутри вынесенного меню. Ловим на перехвате, чтобы сработать
    раньше общего «клик мимо меню — закрыть»: то закрытие возвращает панель в
    таблицу и сняло бы с неё классы до того, как мы прочитали, что нажали. */
@@ -462,6 +484,7 @@ function handleWarehouseClick(e) {
     const index = parseInt(btn.dataset.index, 10);
     if (btn.classList.contains("wh-menu-btn")) {
       e.stopPropagation();
+      if (whPhoneMenu()) { closeAllWhMenus(); openWhActs(section, index); return; }
       toggleRowMenu(btn, "wh-menu-panel", closeAllWhMenus);
       return;
     }

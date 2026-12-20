@@ -729,101 +729,6 @@
   .alt-link { cursor: pointer; }
   .alt-link:hover { opacity: 0.75; }
 
-  #printArea { display: none; }
-  #printArea .print-labels-grid {
-    display: grid;
-    gap: 0;
-  }
-  #printArea .print-labels-grid + .print-labels-grid {
-    page-break-before: always;
-    break-before: page;
-  }
-
-  /* ==================== Этикетка «большая» (эталон) ====================
-     90x45мм, 2x5=10 на лист — единый дизайн для одиночной печати со
-     склада (🖨️ в строке товара) и для формы ручного ввода (⋮ → 🖨️ Печать).
-     4 условные строки (не рисуем линии — только позиционирование):
-       1) 10мм — модель слева, «N шт» в правом углу
-       2-3) по 10мм — название (короткое — по центру обеих строк, длинное —
-            переносом: 1-я строка в строке 2, 2-я в строке 3)
-       4) 15мм — код, жирным, растянут под ширину/высоту строки
-     ВАЖНО про центрирование: пробовали min-height на всю высоту листа —
-     переполняло реальную печатную область (Safari добавляет свои поля и
-     подвал поверх), последний ряд уезжал на 2-й лист. Поэтому центрируем
-     через простой фиксированный отступ, без попытки занять весь лист. */
-  #printArea .print-labels-page {
-    /* Этикетка 85мм → сетка 2×85 = 170мм. Влезает в печатную область
-       целиком, поэтому НИКАКОГО сдвига влево: отрицательный margin
-       обрезал левый край. Просто прижато к левому краю без отступов.
-       Фиксированную height/padding не задаём: они выталкивают нижний ряд на второй лист. */
-    width: 170mm;
-    max-width: 100%;
-    margin: 0;
-    padding: 0;
-    background: #fff;
-  }
-  #printArea .print-labels-page + .print-labels-page {
-    page-break-before: always;
-    break-before: page;
-  }
-  #printArea .print-label.v2 {
-    position: relative;
-    width: 85mm;
-    height: 45mm;
-    border: 1px solid #999;
-    box-sizing: border-box;
-    overflow: hidden;
-    padding: 0 3mm;
-    display: flex;
-    flex-direction: column;
-  }
-  #printArea .pl2-row1 {
-    height: 10mm;
-    flex: 0 0 10mm;      /* строго своя высота, не сжимается */
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  #printArea .pl2-model {
-    font-size: 13pt;
-    font-weight: 700;
-    color: #111;
-  }
-  #printArea .pl2-qty {
-    font-size: 11pt;
-    font-weight: 700;
-    color: #111;
-  }
-  #printArea .pl2-name {
-    height: 20mm;                 /* строки 2+3 вместе */
-    flex: 0 0 20mm;               /* строго своя высота, не сжимается */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    font-size: 18pt;
-    font-weight: 700;
-    /* line-height 1.15 вместо 10mm: при 10mm две строки названия не
-       помещались в 20мм-блок и наползали на соседние секторы. */
-    line-height: 1.15;
-    overflow: hidden;
-  }
-  #printArea .pl2-code {
-    height: 15mm;
-    flex: 0 0 15mm;      /* строго своя высота, не сжимается */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    font-size: 26pt;
-    font-weight: 700;
-    font-family: monospace;
-    color: #000;
-    line-height: 1;
-    white-space: nowrap;
-    overflow: hidden;
-  }
-
   /* ==================== Блок добавления (Учёт): 1 строка ====================
      Раздел (выпадающий список) → название (растягивается, занимает
      оставшееся место) → количество → кнопка «+» одной строкой. */
@@ -982,12 +887,9 @@
       padding: 0 !important;
     }
     @page { size: A4; margin: 0; }
-    .page, .modal-overlay { display: none !important; }
+    /* на бумагу — только листы этикеток: шапка, нижняя панель, окна и плавающие кнопки прячутся */
+    body > *:not(#printArea) { display: none !important; }
     #printArea { display: block !important; background: #fff !important; }
-    /* Плавающие кнопки (☁️ синхронизация, ↑ наверх, ← назад к позиции)
-       лежат вне .page, поэтому их нужно прятать отдельно — иначе они
-       остаются поверх печатного листа. */
-    #topBtn, #backBtn { display: none !important; }
   }
 
   /* ==================== Утилитарные классы ====================
@@ -2510,3 +2412,65 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 .cam-frame { position: absolute; inset: 22%; border: 3px solid rgba(255,255,255,.9); border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
 #camScanMsg { margin-bottom: 12px; }
 .add-panel.one-row button.util#caScanBtn { border-radius: 0; margin-left: -1px; color: var(--muted); font-size: 0; }
+
+/* ==================== Печать этикеток (js/labels.js) ==================== */
+body.role-foreman #whPrintBtn { display: none !important; }
+.modal-box.wide.lbl-box { max-width: 560px; text-align: left; }
+.lbl-formats { margin: -2px 0 10px; font-size: 12px; color: var(--muted); }
+.lbl-add { position: relative; display: grid; gap: 8px; margin-bottom: 10px; }
+.modal-box #lblSearch { height: 42px; margin: 0; }
+.lbl-suggest { display: grid; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.lbl-suggest:empty { display: none; }
+.lbl-sug { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.lbl-sug:first-child { border-top: 0; }
+.lbl-sug .mono, .lbl-who .mono { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.lbl-none { padding: 10px 12px; font-size: 13px; color: var(--muted); }
+.lbl-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: 50dvh; overflow-y: auto; overflow-x: hidden; }
+.lbl-row { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.lbl-who { display: flex; align-items: baseline; gap: 8px; }
+.lbl-who b { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbl-qr { padding: 0 5px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); font-size: 10px; font-weight: 700; }
+.lbl-del { margin-left: auto; width: 28px; height: 28px; flex: none; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.lbl-cnts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.lbl-cnt { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 2px; border-radius: 10px; background: var(--seg-track); }
+.lbl-cnt span { flex-basis: 100%; order: -1; font-size: 10px; color: var(--muted); text-align: center; }
+.lbl-cnt { flex-wrap: wrap; }
+.lbl-cnt button { width: 30px; height: 30px; border: 0; border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 17px; cursor: pointer; }
+.lbl-cnt b { font-size: 15px; min-width: 22px; text-align: center; }
+.lbl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.lbl-total { flex: 1; font-size: 13px; color: var(--muted); }
+.modal-box .lbl-clear { width: auto; min-height: 0; padding: 6px 8px; border: 0; background: none; color: var(--danger); font: inherit; font-size: 14px; cursor: pointer; }
+.lbl-print { flex-basis: 100%; }
+.lbl-print:disabled { opacity: .45; }
+/* листы: только на печати (#printArea скрыт на экране) */
+#printArea { display: none; }
+#printArea .lbl-page { display: grid; justify-content: center; align-content: start; padding-top: 8mm; background: #fff; break-after: page; page-break-after: always; }
+#printArea .lbl-page:last-child { break-after: auto; page-break-after: auto; }
+#printArea .lbl { display: flex; gap: 2.5mm; padding: 3mm; box-sizing: border-box; border: 0.2mm dashed #9aa0aa; overflow: hidden; color: #000; background: #fff; font-family: "IBM Plex Sans", Arial, sans-serif; }
+#printArea .lbl-qrimg { flex: none; height: 100%; aspect-ratio: 1; }
+#printArea .lbl-qrimg svg { display: block; width: 100%; height: 100%; }
+#printArea .lbl-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+#printArea .lbl-name { font-weight: 700; line-height: 1.12; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
+#printArea .lbl-code { margin-top: 1.2mm; font-family: "IBM Plex Mono", monospace; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#printArea .lbl-meta { margin-top: 1mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#printArea .lbl-big { padding: 4mm; }
+#printArea .lbl-big .lbl-qrimg { height: 44mm; align-self: center; }
+#printArea .lbl-big .lbl-name { font-size: 17pt; -webkit-line-clamp: 3; }
+#printArea .lbl-big .lbl-code { font-size: 13pt; }
+#printArea .lbl-big .lbl-meta { font-size: 10pt; }
+#printArea .lbl-mid .lbl-name { font-size: 11pt; -webkit-line-clamp: 3; }
+#printArea .lbl-mid .lbl-code { font-size: 9pt; }
+#printArea .lbl-mid .lbl-meta { font-size: 7.5pt; }
+#printArea .lbl-strip { padding: 1.5mm 2.5mm; align-items: center; }
+#printArea .lbl-strip .lbl-name { font-size: 11pt; -webkit-line-clamp: 1; }
+#printArea .lbl-strip .lbl-code { margin-top: 0.3mm; font-size: 8pt; }
+#printArea .lbl-strip .lbl-meta { display: none; }
+#printArea .lbl.no-qr .lbl-code { font-size: 1.25em; }
+
+/* Меню «⋮» детали склада — список с подписями */
+.menu-panel.list.wh-menu-panel { min-width: 210px; gap: 2px; padding: 6px; }
+.menu-panel.list.wh-menu-panel button { display: flex; align-items: center; gap: 10px; justify-content: flex-start; padding: 9px 10px; border: 0; border-radius: 8px; background: none; font-size: 14px; font-weight: 500; text-align: left; }
+.menu-panel.list.wh-menu-panel button:hover { background: var(--surface-2); }
+.menu-panel.list.wh-menu-panel .mi { width: 20px; text-align: center; }
+.menu-panel.list.wh-menu-panel .wh-del { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; color: var(--danger); background: none; }
+.menu-panel.list.wh-menu-panel .wh-del:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }

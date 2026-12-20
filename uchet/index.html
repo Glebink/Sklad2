@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612192322">
-<link rel="stylesheet" href="../auth.css?v=2612192322">
+<link rel="stylesheet" href="style.css?v=2612200505">
+<link rel="stylesheet" href="../auth.css?v=2612200505">
 </head>
 <body class="app-uchet">
 
@@ -216,6 +216,10 @@
     <button class="iconbtn" id="whUndoBtn" disabled title="Отменить последнее действие">↶</button>
     <button class="iconbtn" id="whRedoBtn" disabled title="Повторить действие">↷</button>
     <span class="oc-filter-label" id="whFilterLabel"></span>
+    <!-- печать этикеток: набор разных деталей и форматов на листы A4 (js/labels.js) -->
+    <button class="iconbtn wh-print-btn" id="whPrintBtn" title="Печать этикеток" aria-label="Печать этикеток">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
+    </button>
   </div>
   <div class="table-scroll">
   <table>
@@ -464,6 +468,41 @@
 </div>
 
 <!-- Модалка: списать / добавить количество по позиции (вкладка «Учёт») -->
+<!-- Телефон: действия с деталью склада (⋮) — снизу -->
+<div class="modal-overlay sheet" id="whActSheet">
+  <div class="modal-box wide t-act-box">
+    <div class="caq-name" id="whActTitle"></div>
+    <div class="caq-sub mono" id="whActSub"></div>
+    <div class="t-act-list">
+      <button type="button" class="wh-edit">✎ Изменить</button>
+      <button type="button" class="wh-history">🕘 История выдачи</button>
+      <button type="button" class="wh-qr-menu">▦ QR детали</button>
+      <button type="button" class="wh-to-print">🖨 В набор на печать</button>
+      <button type="button" class="wh-del danger">🗑 Удалить со склада</button>
+    </div>
+    <button type="button" class="t-act-cancel">Отмена</button>
+  </div>
+</div>
+
+<!-- Печать этикеток (Склад → 🖨): набор деталей, у каждой — число этикеток каждого формата -->
+<div class="modal-overlay sheet" id="labelsOverlay">
+  <div class="modal-box wide lbl-box">
+    <div class="acc-head"><h3 class="modal-title">Печать этикеток</h3><button class="iconbtn acc-x" id="lblClose" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <div class="lbl-formats">Большая 99×67 — на коробку · Средняя 70×37 · Узкая 99×20 — на ящик</div>
+    <div class="lbl-add">
+      <input type="search" id="lblSearch" placeholder="Добавить деталь — название или код" autocomplete="off">
+      <div class="lbl-suggest" id="lblSuggest"></div>
+      <button type="button" class="util" id="lblAddPicked" hidden></button>
+    </div>
+    <div class="lbl-list" id="lblList"></div>
+    <div class="lbl-foot">
+      <span class="lbl-total" id="lblTotal"></span>
+      <button type="button" class="pf-link lbl-clear" id="lblClear" hidden>Очистить</button>
+      <button type="button" class="caq-done lbl-print" id="lblPrint">Печать</button>
+    </div>
+  </div>
+</div>
+
 <!-- QR детали (Склад → значок QR у кода / меню строки): один на все коробки и ящики детали -->
 <div class="modal-overlay sheet" id="whQrOverlay">
   <div class="modal-box wide qr-box">
@@ -903,26 +942,27 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612192322"></script>
+<script src="../auth.js?v=2612200505"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612192322"></script>
-<script src="js/search.js?v=2612192322"></script>
-<script src="js/consumption.js?v=2612192322"></script>
-<script src="js/tickets.js?v=2612192322"></script>
-<script src="js/warehouse.js?v=2612192322"></script>
-<script src="js/tabs.js?v=2612192322"></script>
-<script src="js/stock-import.js?v=2612192322"></script>
-<script src="js/onec.js?v=2612192322"></script>
-<script src="js/ui.js?v=2612192322"></script>
-<script src="js/sync.js?v=2612192322"></script>
-<script src="js/inventory.js?v=2612192322"></script>
-<script src="js/orders.js?v=2612192322"></script>
-<script src="js/map.js?v=2612192322"></script>
+<script src="js/core.js?v=2612200505"></script>
+<script src="js/search.js?v=2612200505"></script>
+<script src="js/consumption.js?v=2612200505"></script>
+<script src="js/tickets.js?v=2612200505"></script>
+<script src="js/warehouse.js?v=2612200505"></script>
+<script src="js/tabs.js?v=2612200505"></script>
+<script src="js/stock-import.js?v=2612200505"></script>
+<script src="js/onec.js?v=2612200505"></script>
+<script src="js/ui.js?v=2612200505"></script>
+<script src="js/sync.js?v=2612200505"></script>
+<script src="js/inventory.js?v=2612200505"></script>
+<script src="js/orders.js?v=2612200505"></script>
+<script src="js/map.js?v=2612200505"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/qr.js?v=2612192322"></script>
-<script src="js/accounts.js?v=2612192322"></script>
-<script src="js/start.js?v=2612192322"></script>
+<script src="js/labels.js?v=2612200505"></script>
+<script src="js/qr.js?v=2612200505"></script>
+<script src="js/accounts.js?v=2612200505"></script>
+<script src="js/start.js?v=2612200505"></script>
 
 </body>
 </html>
