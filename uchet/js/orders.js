@@ -7,7 +7,7 @@
    Сборка: hleb работает со своей копией списка (hleb_items, с «выдано»), ремонтник ещё правит свой (items).
    Его правки сами не подмешиваются: у кнопки ⟳ появляется «!», hleb смотрит изменения и принимает
    (копия обновляется, base_items := items) или отказывает (items := base_items). На ✓ / ~ / ✕ список ремонтника
-   становится списком сборки. Корзина на карточке — удалить заказ.
+   становится списком сборки. «⋯» в шапке заказа — отменить или удалить заказ.
    Данные — таблица parts_orders (items: [{ code, name, qty, issued? }]), права — на сервере (RLS).
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
 let orders = [], ordCurrent = null, ordChannel = null;
@@ -118,30 +118,48 @@ function ordRender() {
   renderOrdersList();
   renderOrderView();
 }
+// Статус на карточке — плашкой; группа списка — по статусу
+function ordPill(o) {
+  if (ordPending(o)) return `<span class="ord-pill ord-p-ch" title="Ремонтник изменил список">! изменён</span>`;
+  if (o.status === "ready" || o.status === "partial")
+    return o.accounted_at ? `<span class="ord-pill ord-p-done ord-acc">✓ Учтено</span>`
+      : `<span class="ord-pill ${o.status === "partial" ? "ord-p-part" : "ord-p-ready"} ord-noacc">${o.status === "partial" ? "Частично" : "Готово"} · не учтено</span>`;
+  const st = ORD_STATUS[o.status] || ORD_STATUS.new;
+  return `<span class="ord-pill ord-p-${o.status === "picking" ? "pick" : o.status === "cancel" ? "cancel" : "new"} ${st.cls}">${st.text}</span>`;
+}
+function ordGroup(o) {
+  return o.status === "new" ? "Новые" : o.status === "picking" ? "В сборке" : o.status === "cancel" ? "Отменённые" : "Готово";
+}
+let ordQuery = "";
+function ordMatches(o, q) {
+  if (!q) return true;
+  const hay = [ordAuthor(o), o.cell || "", ...ordItems(o).map((it) => (it.code || "") + " " + it.name)].join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
 function renderOrdersList() {
   // новые — сверху (раньше отправленные — выше); остальные — свежие сверху
-  const list = orders.slice().sort((a, b) => ((a.status === "new") === (b.status === "new")
+  const list = orders.filter((o) => ordMatches(o, ordQuery)).sort((a, b) => ((a.status === "new") === (b.status === "new")
     ? (a.status === "new" ? a.sent_at.localeCompare(b.sent_at) : b.sent_at.localeCompare(a.sent_at))
     : (a.status === "new" ? -1 : 1)));
-  document.getElementById("ordCards").innerHTML = list.length ? list.map((o) => {
-    const st = ORD_STATUS[o.status] || ORD_STATUS.new, acc = o.status === "ready" || o.status === "partial";
-    return `<button class="t-card${o.id === ordCurrent ? " sel" : ""}" data-id="${escapeHtml(o.id)}">`
-      + `<div class="t-row">${ordAva(o)}<span class="ord-author">${escapeHtml(ordAuthor(o))}</span><span class="ord-badge ${st.cls}" title="${st.text}">${st.icon}</span><span class="t-date">${ordWhen(o.sent_at)}</span></div>`
-      + `<div class="t-row t-sub"><span>${pluralRu(ordItems(o).length, "позиция", "позиции", "позиций")}</span>`
-      + (o.cell ? `<span class="ord-cell-tag" title="Ячейка">яч. ${escapeHtml(o.cell)}</span>` : "")
-      + (ordPending(o) ? `<span class="ord-changed" title="Ремонтник изменил список">! изменён</span>` : "")
-      + (acc ? `<span class="${o.accounted_at ? "ord-acc" : "ord-noacc"}">${o.accounted_at ? "Учтено" : "Не учтено"}</span>` : `<span class="${st.cls}">${st.text}</span>`)
-      + `<span class="ord-del" role="button" tabindex="0" title="Удалить заказ" aria-label="Удалить заказ">${ORD_TRASH}</span>`
-      + `</div></button>`;
-  }).join("") : `<div class="t-empty">Заказов от ремонтников пока нет.</div>`;
+  const order = ["Новые", "В сборке", "Готово", "Отменённые"], groups = {};
+  list.forEach((o) => {
+    (groups[ordGroup(o)] = groups[ordGroup(o)] || []).push(`<button class="t-card ord-card${o.id === ordCurrent ? " sel" : ""}" data-id="${escapeHtml(o.id)}">`
+      + ordAva(o)
+      + `<span class="ord-card-main"><span class="ord-author">${escapeHtml(ordAuthor(o))}</span>`
+      + `<small>${pluralRu(ordItems(o).length, "позиция", "позиции", "позиций")} · ${ordWhen(o.sent_at)}`
+      + (o.cell ? ` · <span class="ord-cell-tag" title="Ячейка">яч. ${escapeHtml(o.cell)}</span>` : "") + `</small></span>`
+      + ordPill(o) + `</button>`);
+  });
+  const html = order.filter((g) => groups[g]).map((g) => `<div class="t-group">${g} · ${groups[g].length}</div><div class="t-glist">${groups[g].join("")}</div>`).join("");
+  document.getElementById("ordCards").innerHTML = html || `<div class="t-empty">${ordQuery ? "Ничего не найдено." : "Заказов от ремонтников пока нет."}</div>`;
 }
+document.getElementById("ordSearchInput").addEventListener("input", (e) => { ordQuery = e.target.value.trim(); renderOrdersList(); });
 // Модель детали (со «Склада», по коду): 4.0 / 5.0 / 9Bot — пометкой перед ✓
 function ordModelTags(it) {
   const w = it.code ? warehouseInfoFor(it.code, it.name) : null;
   const ms = w ? modelsOf(w) : [];
   return ms.length ? `<span class="ord-models">${ms.map((m) => escapeHtml(m.replace(/^YGW\s*/i, ""))).join(" ")}</span>` : "";
 }
-const ORD_TRASH = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>`;
 function renderOrderView() {
   const o = ordSelected();
   if (!o) return;
@@ -149,18 +167,28 @@ function renderOrderView() {
   const locked = !!o.accounted_at;   // перенесённый в учёт заказ больше не правится
   const cellIn = document.getElementById("ordCellInput");
   if (document.activeElement !== cellIn) cellIn.value = o.cell || "";
-  document.getElementById("ordTitle").innerHTML = ordAva(o) + `<span>${escapeHtml(ordAuthor(o) + " · " + ordWhen(o.sent_at))}</span>`;
-  document.querySelectorAll("#ordStatusBtns [data-st]").forEach((b) => {
-    b.classList.toggle("on", b.dataset.st === o.status || (b.dataset.st === "ready" && o.status === "partial"));
-    b.disabled = locked;
+  document.getElementById("ordTitle").innerHTML = ordAva(o) + `<span class="ord-title-txt"><b>${escapeHtml(ordAuthor(o))}</b>`
+    + `<small>${ordWhen(o.sent_at)} · ${pluralRu(list.length, "позиция", "позиции", "позиций")}</small></span>`;
+  // шаги: пройденные — зелёные, текущий — выделен; «Готово» при недовыдаче — «Частично»
+  const stepIdx = { new: 0, picking: 1, ready: 2, partial: 2 }[o.status];
+  document.querySelectorAll("#ordStatusBtns .ord-step").forEach((b, k) => {
+    b.classList.toggle("on", k === stepIdx);
+    b.classList.toggle("past", stepIdx != null && k < stepIdx);
+    if (b.dataset.st) b.disabled = locked;
   });
+  const rd = document.querySelector('#ordStatusBtns [data-st="ready"]');
+  rd.textContent = o.status === "partial" ? "Частично" : "Готово";
+  document.getElementById("ordStatusBtns").hidden = o.status === "cancel";
+  document.getElementById("ordCancelled").hidden = o.status !== "cancel";
+  document.getElementById("ordCancelBtn").hidden = locked || o.status === "cancel";
   document.getElementById("ordBody").innerHTML = list.length ? list.map((it, i) => {
     const w = it.code ? oneCInfoFor(it.code, it) : null, iss = ordIssued(o, it);
-    return `<tr data-i="${i}"${iss <= 0 ? ` class="ord-short"` : iss < it.qty ? ` class="ord-part"` : ""}>`
+    return `<tr data-i="${i}" class="${it.done ? "ord-done" : ""}${iss <= 0 ? " ord-short" : iss < it.qty ? " ord-part" : ""}">`
+      // ✓ «собрано» — первым столбцом, как в «Учёте»
+      + `<td class="ord-chk-col"><button class="chk-toggle ord-chk${it.done ? " on" : ""}" title="Собрано"${locked ? " disabled" : ""}>${it.done ? "✓" : ""}</button></td>`
       + `<td class="code${it.photo ? " ord-code-photo" : ""}">${it.code ? codeCellHtml(it.code) : "—"}`
       // у фото — «?»: указать, что это за деталь (тогда уйдёт в учёт)
       + (it.photo ? `<button class="ord-ident${ordPhotoKnown(it) ? " known" : ""}" title="Что это за деталь?" aria-label="Указать деталь">?</button>` : "") + `</td>`
-      // ✓ «собрано» — в конце ячейки названия (без своего столбца)
       + `<td class="name"><div class="ord-name-row">${it.photo
           ? (ordPhotoKnown(it)
               ? `<div class="main-name ord-photo-stack"><span>${escapeHtml(it.name)}</span><span class="ord-photo-sep">—</span>`
@@ -168,12 +196,12 @@ function renderOrderView() {
               : `<button class="util ord-photo-btn" data-photo="${escapeHtml(it.photo)}">Изображение</button><span class="main-name"></span>`)
           // нажатие на название — заменить деталь (ремонтник ошибся); прежняя — мелко «было: …»
           : `<div class="main-name${locked ? "" : " ord-name-edit"}" title="${locked ? "" : "Заменить деталь"}">${escapeHtml(it.name)}${it.was ? `<div class="ord-was">было: ${escapeHtml((it.was.code ? it.was.code + " — " : "") + it.was.name)}</div>` : ""}</div>${ordModelTags(it)}`}`
-      + `<button class="chk-toggle ord-chk${it.done ? " on" : ""}" title="Собрано"${locked ? " disabled" : ""}>${it.done ? "✓" : ""}</button></div></td>`
+      + `</div></td>`
       // «Шт» — сколько выдаём: сначала сколько просили, нет столько — вписываем, сколько есть (в углу — сколько просили)
       + `<td class="ord-num ord-iss"><input type="text" class="ord-iss-input${iss !== it.qty ? " has-ask" : ""}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${iss}"${locked ? " disabled" : ""} aria-label="Шт, выдаём">`
       + (w && w.qty != null ? `<span class="ord-oc" title="Остаток 1С">${w.qty}</span>` : "")   // остаток 1С — в правом верхнем углу «Шт»
       + (iss !== it.qty ? `<span class="ord-ask" title="Просили">из ${it.qty}</span>` : "") + `</td></tr>`;
-  }).join("") : `<tr><td colspan="3" class="wh-empty">Позиций нет.</td></tr>`;   // Код, Наименование (с ✓), Шт
+  }).join("") : `<tr><td colspan="4" class="wh-empty">Позиций нет.</td></tr>`;   // ✓, Код, Наименование, Шт
   // перенести можно и повторно (если с учётом что-то случилось) — с вопросом
   // переносятся только позиции с галочкой ✓
   const canMove = (o.status === "ready" || o.status === "partial") && o.items.some((it) => it.done && (!it.photo || ordPhotoKnown(it)) && ordIssued(o, it) > 0);
@@ -245,6 +273,7 @@ document.getElementById("ordBody").addEventListener("click", (e) => {
   const b = e.target.closest(".chk-toggle"), o = ordSelected();
   if (!b || !o || o.accounted_at) return;
   b.classList.toggle("on"); b.textContent = b.classList.contains("on") ? "✓" : "";   // сразу, не дожидаясь сервера
+  b.closest("tr").classList.toggle("ord-done", b.classList.contains("on"));
   ordEditItem(o, +b.closest("tr").dataset.i, (it) => { if (it.done) delete it.done; else it.done = true; });
 });
 document.getElementById("ordBody").addEventListener("keydown", (e) => {   // Enter — к следующей детали
@@ -443,10 +472,23 @@ document.getElementById("ordIdentSave").addEventListener("click", () => {
   }, true);
 });
 
+/* ---------- «⋯» заказа: отменить, удалить ---------- */
+document.getElementById("ordMoreBtn").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("ordMorePanel").classList.toggle("open"); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".ord-more-wrap")) document.getElementById("ordMorePanel").classList.remove("open"); });
+document.getElementById("ordCancelBtn").addEventListener("click", () => {
+  const o = ordSelected();
+  document.getElementById("ordMorePanel").classList.remove("open");
+  if (!o || o.accounted_at || o.status === "cancel") return;
+  if (!confirm("Отменить заказ " + ordAuthor(o) + "? Ремонтник увидит «Отмена».")) return;
+  ordSave(o, ordStatusPatch(o, "cancel"));
+});
+document.getElementById("ordDelBtn").addEventListener("click", () => {
+  document.getElementById("ordMorePanel").classList.remove("open");
+  if (ordCurrent) ordDelete(ordCurrent);
+});
+
 /* ---------- список, назад ---------- */
 document.getElementById("ordCards").addEventListener("click", (e) => {
-  const del = e.target.closest(".ord-del");
-  if (del) { e.preventDefault(); e.stopPropagation(); ordDelete(del.closest(".t-card").dataset.id); return; }
   const c = e.target.closest(".t-card");
   if (c) selectOrder(c.dataset.id);
 });

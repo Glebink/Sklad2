@@ -117,8 +117,8 @@ module.exports = {
     eq(await q.evaluate((k) => dataByDate[k].counts["code::111"], key), 5, "прибавилось в сегодняшнюю");
     await sync(q);
     eq(s.kv("potreblenie_data_by_date_v3")[key].counts["code::111"], 5, "учёт ушёл на сервер");
-    await q.click('#ordCards .t-card[data-id="ord2"] .ord-del'); await quiet(q, 150);
-    eq(s.db.parts_orders.map((o) => o.id).includes("ord2"), false, "корзина удаляет заказ");
+    await q.click('#ordCards .t-card[data-id="ord2"]'); await q.click("#ordMoreBtn"); await q.click("#ordDelBtn"); await quiet(q, 150);
+    eq(s.db.parts_orders.map((o) => o.id).includes("ord2"), false, "«⋯» → «Удалить заказ»");
     eq(await q.$$eval("#ordCards .t-card", (a) => a.length), 1, "и из списка");
     eq(r.errors.concat(h.errors), [], "ошибки страницы"); await r.close(); await h.close();
   },
@@ -374,5 +374,24 @@ module.exports = {
     const r = await device(s, { login: "ivan", role: "repair" }); const z = await r.open("/nomera/"); await quiet(z, 300);
     assert(z.url().includes("/zakaz/"), "ремонтник по-прежнему в заявках");
     eq(f.errors, [], "ошибки страницы"); await f.close(); await r.close();
+  },
+
+  async "заказы у hleb: группы по статусу, поиск, отмена через «⋯»"() {
+    const s = seededServer(), T = (m) => new Date(Date.now() - m * 60000).toISOString();
+    s.db.parts_orders.push(
+      { id: "a1", author: "ivan", status: "new", created_at: T(40), sent_at: T(30), updated_at: T(30), items: [{ code: "111", name: "Болт М6", qty: 4 }] },
+      { id: "a2", author: "petr", status: "ready", created_at: T(200), sent_at: T(190), updated_at: T(100), items: [{ code: "444", name: "Отвертка крестовая", qty: 1, done: true }] });
+    const d = await device(s), p = await d.open("/uchet/#orders"); await sync(p); await p.evaluate(() => loadOrders()); await quiet(p, 200);
+    eq(await p.$$eval("#ordCards .t-group", (a) => a.map((g) => g.textContent)), ["Новые · 1", "Готово · 1"], "группы по статусу");
+    eq(await p.textContent('#ordCards [data-id="a2"] .ord-pill'), "Готово · не учтено", "статус плашкой");
+    await p.fill("#ordSearchInput", "отвертка"); await quiet(p, 100);
+    eq(await p.$$eval("#ordCards .t-card", (a) => a.map((c) => c.dataset.id)), ["a2"], "поиск по детали");
+    await p.fill("#ordSearchInput", ""); await quiet(p, 100);
+    await p.click('#ordCards [data-id="a1"]'); await quiet(p, 150);
+    eq(await p.$eval('#ordStatusBtns [data-step="new"]', (e) => e.classList.contains("on")), true, "шаг «Новый» выделен");
+    await p.click("#ordMoreBtn"); await p.click("#ordCancelBtn"); await quiet(p, 200);
+    eq(s.db.parts_orders.find((o) => o.id === "a1").status, "cancel", "«⋯» → «Отменить заказ»");
+    eq([await p.isVisible("#ordCancelled"), await p.isVisible("#ordStatusBtns")], [true, false], "вместо шагов — «Заказ отменён»");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 };

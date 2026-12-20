@@ -8,7 +8,7 @@
 const APP_VERSION = "v3.0";   // меняется вместе с uchet/js/core.js и CACHE_NAME в sw.js
 function plural(n, a, b, c) { const m = n % 10, h = n % 100; return n + " " + (m === 1 && h !== 11 ? a : (m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c)); }
 function saveCellsLocal(cells) { try { localStorage.setItem(CELLS_CACHE_KEY, JSON.stringify(cells)); } catch (e) {} }
-const KIND_LABEL = { docx: "W", xlsx: "X", pdf: "PDF", image: "IMG" };
+const KIND_LABEL = { docx: "DOCX", xlsx: "XLSX", pdf: "PDF", image: "IMG" };
 function fmtSize(n) {
   if (!n) return "";
   if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + " КБ";
@@ -47,6 +47,8 @@ function applyRole() {
   const a = window.Auth ? Auth.access(Object.assign({}, Auth.cachedRole(), { role: ROLE })) : {};
   const nl = $("modNomeraLink"); if (nl) nl.hidden = !(isAdmin() || (a.staff && a.nomera));   // бригадир / начальник — если включены «Номера»
   $("kbAddFileBtn").hidden = !isAdmin();
+  $("kbCellMoreBtn").hidden = !isAdmin();
+  $("kbDrop").hidden = !isAdmin();
 }
 applyRole();
 
@@ -61,57 +63,69 @@ function updateLayout() {
 }
 
 /* ---------- список ячеек ---------- */
+const FOLDER_ICO = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
+function fmtDay(iso) {
+  if (!iso) return "";
+  const d = new Date(iso), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
+  if (d.toDateString() === t.toDateString()) return "сегодня";
+  if (d.toDateString() === y.toDateString()) return "вчера";
+  return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0");
+}
 function renderList() {
   const q = query.trim().toLowerCase();
   const list = cells.filter((c) => !q || c.title.toLowerCase().includes(q)
     || (c.files || []).some((f) => String(f.name || "").toLowerCase().includes(q)));
   const admin = isAdmin();
   $("kbCards").innerHTML = list.length ? list.map((c) => {
-    const i = cells.indexOf(c), n = (c.files || []).length;
-    return `<button class="t-card${c.id === currentId ? " sel" : ""}" data-id="${esc(c.id)}">`
-      + `<div class="t-row"><span class="kb-card-title">${esc(c.title)}</span></div>`
-      + `<div class="t-sub">${n ? plural(n, "файл", "файла", "файлов") : "нет файлов"}</div>`
-      + (admin ? `<div class="t-foot"><span class="t-menu-wrap"><span class="t-menu-btn" role="button" tabindex="0" title="Действия">⋮</span>`
-        + `<span class="t-menu">`
-        + `<span class="t-act" role="button" data-act="rename" data-id="${esc(c.id)}">✎ Переименовать</span>`
-        + (i > 0 ? `<span class="t-act" role="button" data-act="up" data-id="${esc(c.id)}">↑ Выше</span>` : "")
-        + (i < cells.length - 1 ? `<span class="t-act" role="button" data-act="down" data-id="${esc(c.id)}">↓ Ниже</span>` : "")
-        + `<span class="t-act danger" role="button" data-act="del" data-id="${esc(c.id)}">🗑 Удалить</span>`
-        + `</span></span><span></span></div>` : "")
+    const n = (c.files || []).length, day = fmtDay(c.updated_at);
+    return `<button class="t-card kb-card${c.id === currentId ? " sel" : ""}" data-id="${esc(c.id)}">`
+      + `<span class="kb-fold">${FOLDER_ICO}</span>`
+      + `<span class="kb-card-main"><span class="kb-card-title">${esc(c.title)}</span>`
+      + `<small>${n ? plural(n, "файл", "файла", "файлов") : "нет файлов"}${day ? " · " + day : ""}</small></span>`
+      + (admin ? `<span class="t-menu-btn kb-card-more" role="button" tabindex="0" title="Действия" data-id="${esc(c.id)}">⋯</span>` : `<span class="kb-chev">›</span>`)
       + `</button>`;
   }).join("") : `<div class="t-empty">${q ? "Ничего не найдено" : (admin ? "Ячеек нет. Создайте кнопкой «+»." : "Ячеек пока нет.")}</div>`;
 }
-function closeMenus() { document.querySelectorAll(".t-menu-wrap.open").forEach((w) => w.classList.remove("open")); }
-document.addEventListener("click", (e) => { if (!e.target.closest(".t-menu-wrap")) closeMenus(); });
-
 $("kbCards").addEventListener("click", (e) => {
-  const mb = e.target.closest(".t-menu-btn");
-  if (mb) {
-    e.stopPropagation();
-    const w = mb.parentElement, was = w.classList.contains("open");
-    closeMenus();
-    w.classList.toggle("open", !was);
-    return;
-  }
-  const act = e.target.closest(".t-act");
-  if (act) {
-    e.stopPropagation();
-    closeMenus();
-    cellAction(act.dataset.act, act.dataset.id);
-    return;
-  }
-  if (e.target.closest(".t-menu")) return;
+  const mb = e.target.closest(".kb-card-more");
+  if (mb) { e.stopPropagation(); openCellActs(mb.dataset.id); return; }
   const card = e.target.closest(".t-card");
   if (card) selectCell(card.dataset.id);
 });
-$("kbSearchBtn").addEventListener("click", () => {
-  const box = $("kbSearchBox"), open = box.hidden;
-  box.hidden = !open;
-  $("kbSearchBtn").classList.toggle("on", open);
-  if (open) $("kbSearchInput").focus();
-  else { $("kbSearchInput").value = ""; query = ""; renderList(); }
-});
 $("kbSearchInput").addEventListener("input", (e) => { query = e.target.value; renderList(); });
+
+/* ---------- окно действий: с ячейкой или с файлом (hleb) ---------- */
+let kbAct = null;   // { kind: "cell", id } | { kind: "file", idx }
+function openActs(title, sub, items, ctx) {
+  kbAct = ctx;
+  $("kbActTitle").textContent = title; $("kbActSub").textContent = sub || "";
+  $("kbActList").innerHTML = items.map(([act, label, danger]) => `<button type="button" data-act="${act}"${danger ? ` class="danger"` : ""}>${label}</button>`).join("");
+  openModal("kbActSheet");
+}
+function openCellActs(id) {
+  const c = cells.find((x) => x.id === id), i = cells.indexOf(c);
+  if (!c || !isAdmin()) return;
+  openActs(c.title, plural((c.files || []).length, "файл", "файла", "файлов"),
+    [["rename", "Переименовать"], i > 0 && ["up", "Выше в списке"], i < cells.length - 1 && ["down", "Ниже в списке"], ["del", "Удалить ячейку", true]].filter(Boolean), { kind: "cell", id });
+}
+function openFileActs(idx) {
+  const c = current(), f = c && (c.files || [])[idx];
+  if (!f) return;
+  const n = c.files.length;
+  openActs(f.name, fmtSize(f.size), [["open", "Открыть"], ["dl", "Скачать"], idx > 0 && ["up", "Выше в списке"], idx < n - 1 && ["down", "Ниже в списке"], ["del", "Удалить файл", true]].filter(Boolean), { kind: "file", idx });
+}
+function closeActs() { kbAct = null; closeModal("kbActSheet"); }
+$("kbActCancel").addEventListener("click", closeActs);
+$("kbActSheet").addEventListener("click", (e) => {
+  if (e.target.id === "kbActSheet") { closeActs(); return; }
+  const b = e.target.closest("[data-act]"); if (!b || !kbAct) return;
+  const ctx = kbAct, act = b.dataset.act;
+  closeActs();
+  if (ctx.kind === "cell") cellAction(act, ctx.id);
+  else if (act === "open") { const c = current(), f = c && c.files[ctx.idx]; if (f) { if (isStandalone()) location.href = viewUrl(c.id, f.path); else window.open(viewUrl(c.id, f.path), "_blank"); } }
+  else fileAction(act, ctx.idx);
+});
+$("kbCellMoreBtn").addEventListener("click", () => { if (currentId) openCellActs(currentId); });
 
 function selectCell(id) {
   currentId = id && cells.some((c) => c.id === id) ? id : null;
@@ -216,9 +230,12 @@ const TYPES = {
 };
 function setStatus(t) { const s = $("kbStatus"); s.textContent = t || ""; s.hidden = !t; }
 $("kbAddFileBtn").addEventListener("click", () => $("kbFileInput").click());
-$("kbFileInput").addEventListener("change", async (e) => {
+$("kbFileInput").addEventListener("change", (e) => {
   const list = Array.from(e.target.files || []);
   e.target.value = "";
+  addFiles(list);
+});
+async function addFiles(list) {
   const c = current();
   if (!c || !list.length) return;
   const added = [], bad = [];
@@ -245,7 +262,7 @@ $("kbFileInput").addEventListener("change", async (e) => {
   setStatus("");
   await refresh();
   if (bad.length) alert("Не загружено:\n" + bad.join("\n"));
-});
+}
 async function fileAction(act, idx) {
   const c = current();
   if (!c) return;
@@ -275,8 +292,18 @@ async function fileAction(act, idx) {
   } catch (e) { alert("Не удалось: " + errText(e)); }
 }
 $("kbFiles").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-fact]");
-  if (b) { e.preventDefault(); fileAction(b.dataset.fact, +b.dataset.idx); }
+  const b = e.target.closest("[data-fmenu]");
+  if (b) { e.preventDefault(); e.stopPropagation(); openFileActs(+b.dataset.fmenu); }
+});
+// ПК: файлы можно перетащить мышью на ячейку — как через «+ Файл»
+["dragenter", "dragover"].forEach((ev) => $("kbView").addEventListener(ev, (e) => {
+  if (!isAdmin() || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault(); $("kbDrop").classList.add("over");
+}));
+["dragleave", "drop"].forEach((ev) => $("kbView").addEventListener(ev, () => $("kbDrop").classList.remove("over")));
+$("kbView").addEventListener("drop", (e) => {
+  if (!isAdmin() || !e.dataTransfer || !e.dataTransfer.files.length) return;
+  e.preventDefault(); addFiles(Array.from(e.dataTransfer.files));
 });
 async function downloadFile(f) {
   if (!isAdmin()) return;
@@ -298,22 +325,19 @@ function renderView() {
   if (!c) { box.innerHTML = ""; return; }
   $("kbViewTitle").textContent = c.title;
   const files = c.files || [];
+  $("kbViewSub").textContent = files.length ? plural(files.length, "файл", "файла", "файлов") + " · " + fmtSize(files.reduce((t, f) => t + (f.size || 0), 0)) : "";
   if (!files.length) {
     box.innerHTML = `<div class="kb-empty">${isAdmin() ? "Файлов нет. Добавьте кнопкой «+ Файл»: Excel (.xlsx), Word (.docx), PDF или картинки." : "В этой ячейке пока нет файлов."}</div>`;
     return;
   }
   const admin = isAdmin(), target = isStandalone() ? "" : ` target="_blank"`;
   box.innerHTML = files.map((f, i) => {
-    const kind = fileKind(f);
+    const kind = fileKind(f), ext = (String(f.name).match(/\.([a-z0-9]+)$/i) || [])[1];
     return `<a class="kb-row" href="${esc(viewUrl(c.id, f.path))}"${target} title="Открыть">`
-      + `<span class="kb-ico kb-ico-${kind || "other"}">${KIND_LABEL[kind] || "?"}</span>`
+      + `<span class="kb-ico kb-ico-${kind || "other"}">${esc((ext || KIND_LABEL[kind] || "?").toUpperCase().slice(0, 4))}</span>`
       + `<span class="kb-row-main"><span class="kb-row-name">${esc(f.name)}</span>`
       + `<span class="kb-row-sub">${fmtSize(f.size)}</span></span>`
-      + (admin ? `<span class="kb-file-acts">`
-        + (i > 0 ? `<button class="iconbtn" data-fact="up" data-idx="${i}" title="Выше">↑</button>` : "")
-        + (i < files.length - 1 ? `<button class="iconbtn" data-fact="down" data-idx="${i}" title="Ниже">↓</button>` : "")
-        + `<button class="iconbtn" data-fact="dl" data-idx="${i}" title="Скачать">⬇</button>`
-        + `<button class="iconbtn danger" data-fact="del" data-idx="${i}" title="Удалить файл">🗑</button></span>` : "")
+      + (admin ? `<button class="iconbtn kb-dots" data-fmenu="${i}" title="Действия с файлом" aria-label="Действия с файлом">⋯</button>` : "")
       + `</a>`;
   }).join("");
 }

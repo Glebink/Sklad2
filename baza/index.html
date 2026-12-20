@@ -15,9 +15,9 @@
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
 <!-- оформление — как в «Учёте»: общие стили учёта + немного своих -->
-<link rel="stylesheet" href="../uchet/style.css?v=2612200704">
-<link rel="stylesheet" href="style.css?v=2612200704">
-<link rel="stylesheet" href="../auth.css?v=2612200704">
+<link rel="stylesheet" href="../uchet/style.css?v=2612200721">
+<link rel="stylesheet" href="style.css?v=2612200721">
+<link rel="stylesheet" href="../auth.css?v=2612200721">
 </head>
 <body class="has-list no-ticket sheets">
 
@@ -52,45 +52,50 @@
 
 <!-- Левый столбец: ячейки базы знаний (на телефоне — отдельный экран) -->
 <section class="u-list">
-  <div class="t-tools">
-    <button class="tool-btn" id="kbSearchBtn" aria-label="Поиск по названию" title="Поиск по названию">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    </button>
-    <button class="tool-btn" id="kbNewBtn" aria-label="Новая ячейка" title="Новая ячейка" hidden>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  <!-- поиск сразу полем; «+» — новая ячейка (hleb) -->
+  <div class="t-tools t-tools-line">
+    <label class="t-search-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="kbSearchInput" placeholder="Поиск по ячейкам и файлам" autocomplete="off"></label>
+    <button class="tool-btn t-new" id="kbNewBtn" aria-label="Новая ячейка" title="Новая ячейка" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>
   </div>
-  <label class="t-search" id="kbSearchBox" hidden>
-    <input type="search" id="kbSearchInput" placeholder="Название ячейки или файла" autocomplete="off">
-  </label>
   <div class="t-cards" id="kbCards"><div class="t-empty">Загрузка…</div></div>
 </section>
 <div class="ticket-empty" id="kbEmpty">Выберите ячейку слева.</div>
 
 <!-- Выбранная ячейка: её файлы строками; нажатие открывает файл (view.html) -->
 <main class="kb-view" id="kbView" hidden>
-  <div class="section-head kb-view-head">
-    <h2 class="section-title kb-view-title" id="kbViewTitle"></h2>
-    <div class="spacer"></div>
-    <button class="util primary" id="kbAddFileBtn" hidden>+ Файл</button>
+  <div class="kb-view-head">
+    <div class="kb-view-txt"><h2 class="kb-view-title" id="kbViewTitle"></h2><small id="kbViewSub"></small></div>
+    <button class="caq-done kb-add" id="kbAddFileBtn" hidden>+ Файл</button>
+    <button class="iconbtn kb-dots" id="kbCellMoreBtn" title="Ячейка" aria-label="Действия с ячейкой" hidden>⋯</button>
     <input type="file" id="kbFileInput" multiple hidden
       accept=".docx,.xlsx,.pdf,.png,.jpg,.jpeg,.webp,.gif,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,image/png,image/jpeg,image/webp,image/gif">
   </div>
   <div class="kb-status" id="kbStatus" hidden></div>
   <div class="kb-files" id="kbFiles"></div>
+  <div class="kb-drop" id="kbDrop" hidden>Перетащите файлы сюда · PDF, Excel, Word, картинки</div>
 </main>
 
 </div>
 
 <!-- Название ячейки: новая / переименовать -->
 <div class="modal-overlay" id="kbNameOverlay">
-  <div class="modal-box">
-    <p class="modal-title" id="kbNameTitle">Новая ячейка</p>
-    <input type="text" id="kbNameInput" class="full-w mb-10" maxlength="100" placeholder="Например: Инвентаризация" autocomplete="off">
-    <div class="modal-actions">
-      <button class="confirm-no" id="kbNameNo">Отмена</button>
-      <button class="confirm-yes accent" id="kbNameYes">Сохранить</button>
-    </div>
+  <div class="modal-box wide uw-box">
+    <div class="acc-head"><h3 class="modal-title" id="kbNameTitle">Новая ячейка</h3><button type="button" class="iconbtn acc-x" id="kbNameNo" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <input type="text" id="kbNameInput" class="full-w uw-field" maxlength="100" placeholder="Например: Инвентаризация" autocomplete="off">
+    <button type="button" class="caq-done" id="kbNameYes">Сохранить</button>
+  </div>
+</div>
+
+<!-- Действия с файлом или ячейкой (hleb): одно окно, пункты — по тому, что выбрано -->
+<div class="modal-overlay" id="kbActSheet">
+  <div class="modal-box wide t-act-box">
+    <div class="caq-name" id="kbActTitle"></div>
+    <div class="caq-sub" id="kbActSub"></div>
+    <div class="t-act-list" id="kbActList"></div>
+    <button type="button" class="t-act-cancel" id="kbActCancel">Отмена</button>
   </div>
 </div>
 
@@ -108,9 +113,9 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612200704"></script>
-<script src="common.js?v=2612200704"></script>
-<script src="app.js?v=2612200704"></script>
+<script src="../auth.js?v=2612200721"></script>
+<script src="common.js?v=2612200721"></script>
+<script src="app.js?v=2612200721"></script>
 
 </body>
 </html>

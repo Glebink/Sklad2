@@ -861,7 +861,6 @@
 
 
   .mt-10 { margin-top: 10px; }
-  .mb-10 { margin-bottom: 10px; }
   .modal-actions.stack { flex-direction: column; gap: 8px; }
   /* Сравнение остатков — строка фильтров и строка поиска */
   .cmp-filter-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
@@ -908,9 +907,6 @@ button.iconbtn.profile-btn:active { background: var(--s-new-bg); }
 .u-list .t-tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .u-list .tool-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: inherit; cursor: pointer; }
 .u-list .tool-btn.on { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
-.t-search { display: block; margin-bottom: 10px; }
-.t-search[hidden] { display: none; }
-.t-search input { width: 100%; min-height: 44px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 12px; background: var(--surface); color: var(--fg); font: inherit; }
 .t-cards { display: flex; flex-direction: column; gap: 10px; }
 .t-card { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
 .t-card.sel { border: 2px solid var(--accent); }
@@ -1291,29 +1287,12 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 @media (max-width: 899px) {
   body.ord-mode.ord-none #ordList { display: block; }
 }
-.ord-head { gap: 8px; }
-.ord-head .section-title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ord-author { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.ord-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; margin-right: auto;
-  border-radius: 50%; font-size: 14px; font-weight: 800; line-height: 1; color: #fff; }
-.ord-badge.ord-st-new { background: transparent; color: var(--accent); font-size: 12px; }
-.ord-badge.ord-st-ready { background: var(--ok); }
-.ord-badge.ord-st-partial { background: var(--warn); }
-.ord-badge.ord-st-cancel { background: var(--bad); }
-.t-sub .ord-st-new { color: var(--accent); font-weight: 600; }
-.t-sub .ord-st-cancel { color: var(--bad-ink); font-weight: 600; }
 .ord-acc { color: var(--ok-ink); font-weight: 600; }
 .ord-noacc { color: var(--warn); font-weight: 600; }
 
-.ord-status-btns { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
-.ord-status-btns .util { flex: 1 1 0; min-height: 44px; font-weight: 700; }
-.ord-status-btns .util.on.ord-st-ready { background: var(--ok); border-color: var(--ok); color: #fff; }
-.ord-status-btns .util.on.ord-st-partial { background: var(--warn); border-color: var(--warn); color: #1a1a1a; }
-.ord-status-btns .util.on.ord-st-cancel { background: var(--bad); border-color: var(--bad); color: #fff; }
-.ord-status-btns .util:disabled { opacity: .55; }
 
 .ord-table { width: 100%; table-layout: fixed; }
-.ord-table thead th:first-child { width: 30%; }
 .ord-table .ord-num { width: 72px; text-align: center; font-weight: 700; }
 .ord-table td.code { font-weight: 700; overflow-wrap: anywhere; }
 .ord-table td.name { overflow-wrap: anywhere; }
@@ -1328,15 +1307,11 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 .ord-table tr:has(.has-ask) td { height: 44px; }
 .ord-name-row { display: flex; align-items: center; gap: 8px; }
 .ord-name-row .main-name { flex: 1 1 auto; min-width: 0; }
-.ord-name-row .ord-chk { flex: none; margin-left: auto; }
 .ord-models { flex: none; margin-left: auto; font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.ord-models + .ord-chk { margin-left: 0; }
 @media (min-width: 900px) { .ord-table td.code, .ord-table td.code .code-text { font-size: 15px; color: var(--fg); letter-spacing: .02em; } }   /* на ПК код крупнее и ярче */
 .ord-table .ord-num { width: 96px; }
 .ord-table tr.ord-short td { background: var(--s-rejected-bg); }   /* не выдано */
 .ord-table tr.ord-part td { background: var(--s-accepted-bg); }     /* выдано частично */
-.ord-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
-.ord-foot .util { min-height: 44px; padding: 0 18px; font-weight: 700; }
 .ord-acc-state { color: var(--muted); font-size: 14px; }
 @media (max-width: 899px) {
   .ord-table thead th:first-child { width: 34%;   /* код помещается целиком */ }
@@ -1345,9 +1320,6 @@ body.ord-mode.ord-none #viewOrders { display: none !important; }
 }
 .ord-ava { flex: none; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; margin-right: 8px; }
 .ord-ava-none { display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700; }
-#ordTitle { display: flex; align-items: center; min-width: 0; }
-#ordTitle > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ordTitle .ord-ava { width: 30px; height: 30px; }
 
 /* «Аккаунты» (только hleb) */
 /* Окно профиля: шапка с аккаунтом, группы-строки как в настройках iPhone */
@@ -1441,29 +1413,12 @@ button.pf-row[aria-expanded="true"] .pf-chev { transform: rotate(90deg); }
   .acc-group { border: 0; background: none; padding: 14px 2px 0; }
 }
 /* заказы: сборка, правки ремонтника, удаление */
-.ord-badge.ord-st-picking { background: var(--accent); }
-.t-sub .ord-st-picking { color: var(--accent); font-weight: 600; }
-.ord-status-btns .util.on.ord-st-picking { background: var(--accent); border-color: var(--accent); color: #fff; }
-.ord-status-btns { flex-wrap: nowrap; gap: 6px; }
-.ord-status-btns .util { padding: 0 6px; white-space: nowrap; }
-@media (max-width: 420px) { .ord-status-btns .util { font-size: 13px; } }
-#ordCards .t-sub { justify-content: flex-start; align-items: center; }
-#ordCards .t-sub > span:first-child { margin-right: auto; }
-.ord-changed { color: var(--warn); font-weight: 700; margin-right: 8px; }
-.t-card .ord-del { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 26px; margin: -4px -6px -4px 6px;
-  border-radius: 7px; color: var(--muted); cursor: pointer; }
-.t-card .ord-del:hover, .t-card .ord-del:active { color: var(--bad); background: var(--s-rejected-bg); }
-.ord-refresh { position: relative; min-width: 44px; font-size: 20px; padding: 0 12px !important; }
-.ord-refresh.pending::after { content: "!"; position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--warn); color: #1a1a1a; font-size: 13px; font-weight: 800; line-height: 20px; text-align: center; }
 .ord-ch-list { list-style: none; margin: 0 0 12px; padding: 0; text-align: left; display: grid; gap: 6px; font-size: 14px; }
 .ord-ch-list li { padding: 8px 10px; border-radius: 8px; overflow-wrap: anywhere; }
 .ord-ch-add { background: var(--s-ordered-bg); }
 .ord-ch-del { background: var(--s-rejected-bg); }
 .ord-ch-qty { background: var(--s-accepted-bg); }
 .st-ico { display: inline-block; vertical-align: -2px; }
-.ord-badge .st-ico, .zk-badge .st-ico { vertical-align: 0; }
-.ord-refresh { display: inline-flex; align-items: center; justify-content: center; }
 /* телефон: строки заказа у hleb в 1,5 раза выше (~44 px), шрифты крупнее */
 @media (max-width: 899px) {
   .ord-table tbody td { height: 44px; padding-top: 6px; padding-bottom: 6px; }
@@ -1477,7 +1432,6 @@ button.pf-row[aria-expanded="true"] .pf-chev { transform: rotate(90deg); }
   .ord-table .ord-chk { width: 28px; height: 28px; font-size: 15px; }
 }
 /* ячейка заказа (номер коробки) */
-.ord-head { flex-wrap: nowrap; }
 .ord-cell { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: none; font-size: 13px; font-weight: 700; color: var(--muted); }
 .ord-cell input { width: 72px; height: 40px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 10px;
   background: var(--surface); color: var(--fg); font: inherit; font-size: 20px; font-weight: 800; text-align: center; }
@@ -2485,3 +2439,80 @@ html { background: var(--bg); }
 .uw-box .tr-actions .util { height: 48px; margin: 0; border-radius: 12px; font-size: 16px; font-weight: 700; }
 .uw-box .tr-actions .uw-reject { color: var(--danger); }
 #ocToWhCode { color: var(--muted); font-family: var(--mono); }
+
+/* ==================== «Заказы» (20.12, рендер утверждён) ====================
+   Список — группами по статусу, статус плашкой; заказ — шапка (имя, когда, ячейка, ⟳, ⋯), шаги Новый → Сборка → Готово,
+   строки как в «Учёте» (✓ первым столбцом), внизу подсказка и «Перенести в учёт». */
+.ord-card { display: flex; align-items: center; gap: 10px; text-align: left; }
+.ord-card .ord-ava { width: 34px; height: 34px; flex: none; }
+.ord-card-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ord-card-main .ord-author { font-size: 15px; }
+.ord-card-main small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ord-card-main .ord-cell-tag { margin: 0; color: var(--fg); }
+.ord-pill { flex: none; padding: 4px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ord-p-new { background: var(--accent-soft); color: var(--accent-ink); }
+.ord-p-pick { background: var(--s-accepted-bg); color: var(--warn); }
+.ord-p-ch { background: var(--warn); color: #fff; }
+.ord-p-ready, .ord-p-part { background: var(--s-accepted-bg); color: var(--warn); }
+.ord-p-done { background: var(--s-ordered-bg); color: var(--s-ordered-fg); }
+.ord-p-cancel { background: var(--s-rejected-bg); color: var(--bad); }
+.ord-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.ord-title { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
+.ord-title .ord-ava { width: 36px; height: 36px; flex: none; }
+.ord-title-txt { display: flex; flex-direction: column; min-width: 0; }
+.ord-title-txt b { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ord-title-txt small { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.ord-cell { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 38px; padding: 0 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px; font-weight: 600; color: var(--muted); }
+.ord-cell input { width: 44px; height: 30px; margin: 0; padding: 0 4px; border: 0; background: transparent; font-size: 16px; font-weight: 700; text-align: center; color: var(--fg); }
+#viewOrders .iconbtn { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); flex: none; }
+.ord-refresh { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.ord-refresh.pending::after { content: "!"; position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--warn); color: #fff; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; }
+.ord-more-wrap { position: relative; }
+.ord-more-panel { left: auto; right: 0; min-width: 200px; }
+.ord-del-item { color: var(--danger) !important; }
+.ord-steps { display: flex; gap: 3px; padding: 3px; margin-bottom: 12px; border-radius: 12px; background: var(--seg-track); }
+.ord-steps[hidden] { display: none; }
+.ord-step { flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 38px; border: 0; border-radius: 9px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+span.ord-step { cursor: default; }
+.ord-step.past { color: var(--ok); }
+.ord-step.past::before { content: "✓ "; white-space: pre; }
+.ord-step.on { background: var(--seg-on); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.ord-step.on::before { content: "● "; white-space: pre; color: var(--accent); font-size: 10px; }
+.ord-step:disabled { cursor: default; }
+.ord-cancelled { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: var(--s-rejected-bg); color: var(--bad); font-weight: 700; text-align: center; }
+.ord-table { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.ord-table th.ord-chk-col, .ord-table td.ord-chk-col { width: 48px; text-align: center; }
+.ord-table thead th:nth-child(2) { width: 28%; }
+.ord-table tr.ord-done td { background: var(--s-ordered-bg); }
+.ord-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.ord-foot .ord-acc-state { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: 14px; }
+.ord-foot .caq-done { width: auto; flex: none; padding: 0 22px; }
+@media (max-width: 899px) {
+  .ord-title-txt b { font-size: 16px; }
+  .ord-cell span { display: none; }
+  .ord-cell { padding-left: 6px; }
+  .ord-cell::before { content: "Яч."; font-size: 12px; }
+  /* строки — карточками: ✓ · название и код под ним · «Шт» справа */
+  .ord-table, .ord-table tbody { display: block; border: 0; background: none; }
+  .ord-table thead { display: none; }
+  #ordBody tr { display: grid; grid-template-columns: 44px minmax(0, 1fr) 76px; grid-template-areas: "chk name qty" "chk code qty"; align-items: center;
+    margin-bottom: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+  #ordBody tr td { display: block; border: 0; background: transparent !important; height: auto; padding: 0; }
+  #ordBody tr.ord-done { background: var(--s-ordered-bg); }
+  #ordBody tr.ord-short { background: var(--s-rejected-bg); }
+  #ordBody tr.ord-part { background: var(--s-accepted-bg); }
+  #ordBody td.ord-chk-col { grid-area: chk; width: auto; align-self: stretch; display: flex; align-items: center; justify-content: center; }
+  #ordBody td.name { grid-area: name; padding: 10px 4px 0; font-size: 15px; font-weight: 600; }
+  #ordBody td.code { grid-area: code; padding: 2px 4px 10px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  #ordBody td.ord-iss { grid-area: qty; align-self: stretch; border-left: 1px solid var(--line); }
+  #ordBody td.wh-empty { grid-column: 1 / -1; padding: 14px; }
+  .ord-table .ord-iss-input { height: 100%; min-height: 56px; }
+  .ord-foot { position: sticky; bottom: calc(var(--tabbar, 0px) + 8px); flex-direction: column; align-items: stretch; gap: 6px; padding: 10px; margin: 14px -4px 0;
+    border-radius: 14px; background: var(--bg); }
+  .ord-foot .caq-done { width: 100%; }
+}
+#ordCards .t-group { margin: 12px 4px 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+#ordCards .t-group:first-child { margin-top: 2px; }
+.ord-title-txt small { overflow: hidden; text-overflow: ellipsis; }
+.ord-table .ord-chk { width: 26px; height: 26px; border-radius: 50%; }

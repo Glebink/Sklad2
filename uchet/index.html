@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612200704">
-<link rel="stylesheet" href="../auth.css?v=2612200704">
+<link rel="stylesheet" href="style.css?v=2612200721">
+<link rel="stylesheet" href="../auth.css?v=2612200721">
 </head>
 <body class="app-uchet sheets">
 
@@ -136,6 +136,10 @@
 </section>
 <!-- Левый столбец во вкладке «Заказы» (только hleb): заказы деталей от ремонтников -->
 <section class="u-list" id="ordList">
+  <div class="t-tools t-tools-line">
+    <label class="t-search-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="ordSearchInput" placeholder="Поиск по заказам" title="Имя, деталь, код, ячейка" autocomplete="off"></label>
+  </div>
   <div class="t-cards" id="ordCards"></div>
 </section>
 <div class="ticket-empty" id="ordEmpty">Выберите заказ слева.</div>
@@ -297,27 +301,37 @@
 
 <!-- ===================== ЗАКАЗЫ РЕМОНТНИКОВ (только hleb) ===================== -->
 <div class="view" id="viewOrders">
-  <div class="section-head ord-head">
+  <!-- шапка заказа: имя и когда, ячейка, ⟳ (с «!» — ремонтник изменил список), «⋯» -->
+  <div class="ord-head">
     <button class="iconbtn inv-back" id="ordBackBtn" title="К списку заказов" aria-label="К списку заказов">‹</button>
-    <h2 class="section-title" id="ordTitle"></h2>
+    <div class="ord-title" id="ordTitle"></div>
     <!-- ячейка — номер коробки, куда сложен заказ (видит ремонтник) -->
     <label class="ord-cell"><span>Ячейка</span><input type="text" id="ordCellInput" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="—"></label>
+    <button class="iconbtn ord-refresh" id="ordRefreshBtn" title="Обновить; «!» — ремонтник изменил список" aria-label="Обновить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    <div class="menu-wrap ord-more-wrap">
+      <button type="button" class="iconbtn" id="ordMoreBtn" title="Ещё" aria-label="Ещё">⋯</button>
+      <div class="mod-panel ord-more-panel" id="ordMorePanel">
+        <button type="button" class="mod-item" data-st="cancel" id="ordCancelBtn">Отменить заказ</button>
+        <button type="button" class="mod-item ord-del-item" id="ordDelBtn">Удалить заказ</button>
+      </div>
+    </div>
   </div>
-  <div class="ord-status-btns" id="ordStatusBtns">
-    <button class="util ord-st-picking" data-st="picking"><svg class="st-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Сборка</button>
-    <button class="util ord-st-ready" data-st="ready">✓ Готово</button>
-    <button class="util ord-st-cancel" data-st="cancel">✕ Отмена</button>
+  <!-- статус шагами: Новый → Сборка → Готово («Отменить» — в «⋯») -->
+  <div class="ord-steps" id="ordStatusBtns">
+    <span class="ord-step" data-step="new">Новый</span>
+    <button type="button" class="ord-step" data-st="picking">Сборка</button>
+    <button type="button" class="ord-step" data-st="ready">Готово</button>
   </div>
+  <div class="ord-cancelled" id="ordCancelled" hidden>Заказ отменён</div>
   <div class="table-scroll">
   <table class="ord-table">
-    <thead><tr><th>Код</th><th>Наименование</th><th class="ord-num">Шт</th></tr></thead>
+    <thead><tr><th class="ord-chk-col" title="Собрано">✓</th><th>Код</th><th>Наименование</th><th class="ord-num">Шт</th></tr></thead>
     <tbody id="ordBody"></tbody>
   </table>
   </div>
   <div class="ord-foot">
-    <button class="util primary" id="ordToTicketBtn">Перенести в учёт</button>
-    <button class="util ord-refresh" id="ordRefreshBtn" title="Обновить; «!» — ремонтник изменил список" aria-label="Обновить"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <span class="ord-acc-state" id="ordAccState"></span>
+    <button type="button" class="caq-done" id="ordToTicketBtn">Перенести в учёт</button>
   </div>
 </div>
 
@@ -889,27 +903,27 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612200704"></script>
+<script src="../auth.js?v=2612200721"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612200704"></script>
-<script src="js/search.js?v=2612200704"></script>
-<script src="js/consumption.js?v=2612200704"></script>
-<script src="js/tickets.js?v=2612200704"></script>
-<script src="js/warehouse.js?v=2612200704"></script>
-<script src="js/tabs.js?v=2612200704"></script>
-<script src="js/stock-import.js?v=2612200704"></script>
-<script src="js/onec.js?v=2612200704"></script>
-<script src="js/ui.js?v=2612200704"></script>
-<script src="js/sync.js?v=2612200704"></script>
-<script src="js/inventory.js?v=2612200704"></script>
-<script src="js/orders.js?v=2612200704"></script>
-<script src="js/map.js?v=2612200704"></script>
+<script src="js/core.js?v=2612200721"></script>
+<script src="js/search.js?v=2612200721"></script>
+<script src="js/consumption.js?v=2612200721"></script>
+<script src="js/tickets.js?v=2612200721"></script>
+<script src="js/warehouse.js?v=2612200721"></script>
+<script src="js/tabs.js?v=2612200721"></script>
+<script src="js/stock-import.js?v=2612200721"></script>
+<script src="js/onec.js?v=2612200721"></script>
+<script src="js/ui.js?v=2612200721"></script>
+<script src="js/sync.js?v=2612200721"></script>
+<script src="js/inventory.js?v=2612200721"></script>
+<script src="js/orders.js?v=2612200721"></script>
+<script src="js/map.js?v=2612200721"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612200704"></script>
-<script src="js/qr.js?v=2612200704"></script>
-<script src="js/accounts.js?v=2612200704"></script>
-<script src="js/start.js?v=2612200704"></script>
+<script src="js/labels.js?v=2612200721"></script>
+<script src="js/qr.js?v=2612200721"></script>
+<script src="js/accounts.js?v=2612200721"></script>
+<script src="js/start.js?v=2612200721"></script>
 
 </body>
 </html>
