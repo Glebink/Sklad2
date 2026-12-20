@@ -176,6 +176,7 @@ function closeOcImport() {
   closeModal("ocImportOverlay");
 }
 document.getElementById("ocImportBtn").addEventListener("click", openOcImport);
+document.getElementById("ocImportMenuBtn").addEventListener("click", openOcImport);
 document.getElementById("ocImportClose").addEventListener("click", closeOcImport);
 document.getElementById("ocImportOverlay").addEventListener("click", (e) => {
   if (e.target.id === "ocImportOverlay") closeOcImport();

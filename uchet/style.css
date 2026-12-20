@@ -43,6 +43,8 @@
       color-scheme: dark;
   }
   input, select, textarea { color: var(--fg); background-color: var(--surface); }
+  /* кнопки и поля сами шрифт страницы не наследуют (браузер ставит свой — Arial) — везде IBM Plex */
+  button, input, select, textarea { font-family: inherit; }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
   * { box-sizing: border-box; }
   html, body { overflow-x: hidden; width: 100%; }
@@ -260,13 +262,13 @@
       font-size: 16px;
       padding: 8px 6px;
     }
-    .search-bar .search-count { min-width: 30px; font-size: 10px; padding: 0 2px; }
-    .search-bar .iconbtn.clear { width: 22px; height: 22px; font-size: 10px; flex: 0 0 auto; }
+    .search-bar .search-count { min-width: 30px; font-size: 11px; padding: 0 2px; }
+    .search-bar .iconbtn.clear { width: 26px; height: 26px; font-size: 12px; flex: 0 0 auto; }
     .search-bar .iconbtn.nav { width: 24px; height: 24px; font-size: 15px; flex: 0 0 auto; }
   }
   td { padding: 5px 8px; font-size: 15px; vertical-align: middle; }
   td.num { width: 44px; text-align: center; color:var(--muted); font-size: 13px; }
-  td.code { width: 130px; user-select: text; -webkit-user-select: text; font-size: 12px; color:var(--muted); font-family: monospace; white-space: nowrap; }
+  td.code { width: 130px; user-select: text; -webkit-user-select: text; font-size: 12px; color:var(--muted); font-family: var(--mono); white-space: nowrap; }
   .code-split { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.25; user-select: none; -webkit-user-select: none; }
   .code-split .code-line { user-select: none; -webkit-user-select: none; }
   .code-split .code-line + .code-line { border-top:1px solid var(--line-strong); margin-top: 2px; padding-top: 2px; }
@@ -394,7 +396,7 @@
   }
   .suggest-item:last-child { border-bottom:none; }
   .suggest-item:active, .suggest-item:hover { background:var(--suggest-hover); }
-  .suggest-item .code { font-family: monospace; font-size: 12px; color:var(--muted); }
+  .suggest-item .code { font-family: var(--mono); font-size: 12px; color:var(--muted); }
   /* Версия модели в конце строки подсказки — просто серый текст, без
      рамок и подложки. */
   .suggest-item .suggest-model {
@@ -415,7 +417,6 @@
   .suggest-empty { padding: 9px 12px; font-size: 13px; color:var(--muted); }
 
   .app-header .date-picker.hidden { visibility: hidden; }
-  .footer-note { font-size: 12px; color:var(--muted); margin-top: 10px; }
 
   /* ==================== Компактные таблицы на смартфоне ====================
      Сжимаем колонки так, чтобы вся таблица помещалась по ширине экрана
@@ -423,7 +424,7 @@
      ширине с шапкой (поиск / добавление) над ними. */
   @media (max-width: 480px) {
     td, th { padding: 4px 3px; font-size: 12.5px; }
-    thead th { font-size: 10px; padding: 8px 2px; white-space: nowrap; }
+    thead th { font-size: 11px; padding: 8px 2px; white-space: nowrap; }
     td.num { width: 14px; padding-left: 2px; padding-right: 2px; font-size: 10px; }
     td.code {
       width: 72px; font-size: 9.5px; white-space: nowrap;
@@ -544,7 +545,7 @@
   }
 
   .history-range { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-  .history-range input[type="date"] { flex: 1; padding: 7px; font-size: 13px; border:1px solid var(--border); border-radius:8px; margin-bottom: 0; }
+  .history-range input[type="date"] { flex: 1 1 0; min-width: 0; width: 0; padding: 7px; font-size: 13px; border:1px solid var(--border); border-radius:8px; margin-bottom: 0; }
   .history-range span { font-size: 12px; color:var(--muted); }
   .history-list { max-height: 320px; overflow-y: auto; text-align: left; border:1px solid var(--border); border-radius:8px; }
   .history-row { display: flex; justify-content: space-between; padding: 8px 10px; font-size: 14px; border-bottom:1px solid var(--line); }
@@ -623,7 +624,7 @@
     gap: 8px;
   }
   .cmp-code {
-    font-family: monospace;
+    font-family: var(--mono);
     font-size: 13px;
     font-weight: 700;
     color:var(--fg);
@@ -676,7 +677,7 @@
   .cmp-add.danger:active { background:var(--line-strong); }
   .main-name { line-height: 1.25; }
   .alt-name { color:var(--ok-ink); font-size: 13px; line-height: 1.25; margin-top: 2px; }
-  .alt-name .alt-code { font-family: monospace; font-size: 12px; opacity: 0.85; }
+  .alt-name .alt-code { font-family: var(--mono); font-size: 12px; opacity: 0.85; }
   .alt-link { cursor: pointer; }
   .alt-link:hover { opacity: 0.75; }
 
@@ -853,8 +854,7 @@
   .flex-1 { flex: 1; }
   .flex-1-0 { flex: 1; min-width: 0; }
   .readonly-field { background:var(--surface-2); }
-  .mono-field { font-family: monospace; }
-  .bg-neutral { background:var(--s-new-bg); }
+  .mono-field { font-family: var(--mono); }
   .bg-danger-soft { background:var(--s-rejected-bg); }
   .suggest-box-inset { left: 20px; right: 20px; }
   .flex-row { display: flex; gap: 10px; }
@@ -864,8 +864,6 @@
 
   .mt-10 { margin-top: 10px; }
   .mt-12 { margin-top: 12px; }
-  .mb-6  { margin-bottom: 6px; }
-  .mb-8  { margin-bottom: 8px; }
   .mb-10 { margin-bottom: 10px; }
   .modal-actions.stack { flex-direction: column; gap: 8px; }
   /* Сравнение остатков — строка фильтров и строка поиска */
@@ -920,7 +918,7 @@ button.iconbtn.profile-btn:active { background: var(--s-new-bg); }
 .t-card { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
 .t-card.sel { border: 2px solid var(--accent); }
 .t-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.t-row .mono { font-family: var(--mono, ui-monospace, monospace); font-weight: 500; }
+.t-row .mono { font-family: var(--mono); font-weight: 500; }
 .t-date, .t-sub { color: var(--muted); font-size: 13px; }
 
 .t-hit { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; }
@@ -2040,7 +2038,7 @@ html body { overflow-x: clip; }
 .cmp-table tr:last-child td { border-bottom: none; }
 .cmp-table th.num, .cmp-table td.num { text-align: center; width: 64px; font-variant-numeric: tabular-nums; color: var(--fg); font-size: 14px; }
 .cmp-table td.cmp-t-mine { font-weight: 700; }
-.cmp-t-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; white-space: nowrap; width: 1%; }
+.cmp-t-code { font-family: var(--mono); font-size: 13px; white-space: nowrap; width: 1%; }
 .cmp-sub { display: none; }
 .cmp-none { color: var(--muted); }
 .cmp-empty { text-align: center !important; color: var(--muted); padding: 18px; }
@@ -2053,7 +2051,7 @@ html body { overflow-x: clip; }
   .cmp-table th, .cmp-table td { padding: 4px 5px; }
   .cmp-table th.num, .cmp-table td.num { width: 46px; font-size: 13px; }
   .cmp-table th.cmp-h-code, .cmp-table td.cmp-t-code { display: none; }   /* код — мелко под названием */
-  .cmp-sub { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .cmp-sub { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
   #ocCompareOverlay .modal-actions button { font-size: 14px; padding-left: 6px; padding-right: 6px; }
 }
 .cmp-table th.cmp-sort { cursor: pointer; user-select: none; }
@@ -2326,11 +2324,11 @@ body.role-foreman #whPrintBtn { display: none !important; }
 .lbl-row { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .lbl-who { display: flex; align-items: baseline; gap: 8px; }
 .lbl-who b { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lbl-qr { padding: 0 5px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); font-size: 10px; font-weight: 700; }
+.lbl-qr { padding: 0 5px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 700; }
 .lbl-del { margin-left: auto; width: 28px; height: 28px; flex: none; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .lbl-cnts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .lbl-cnt { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 2px; border-radius: 10px; background: var(--seg-track); }
-.lbl-cnt span { flex-basis: 100%; order: -1; font-size: 10px; color: var(--muted); text-align: center; }
+.lbl-cnt span { flex-basis: 100%; order: -1; font-size: 11px; color: var(--muted); text-align: center; }
 .lbl-cnt { flex-wrap: wrap; }
 .lbl-cnt button { width: 30px; height: 30px; border: 0; border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 17px; cursor: pointer; }
 .lbl-cnt b { font-size: 15px; min-width: 22px; text-align: center; }
@@ -2463,3 +2461,16 @@ body.role-foreman #whPrintBtn { display: none !important; }
 .modal-overlay:not(.sheet) { padding-bottom: env(safe-area-inset-bottom); }
 @media (max-width: 899px) { body.sheets .modal-overlay { padding-bottom: 0; } }
 #ocCompareOverlay .acc-head { flex: 0 0 auto; }
+/* узкий телефон: «Остатки» — в «⋯», чтобы панель «1С» не переносилась на вторую строку */
+.oc-import-mi { display: none; }
+@media (max-width: 420px) { #ocImportBtn { display: none; } .oc-import-mi { display: block; } }
+/* «Перемещение» — в одном стиле с остальными окнами */
+.tr-box { max-width: 520px; text-align: left; }
+.tr-actions { display: flex; gap: 8px; margin-top: 12px; }
+.tr-actions > * { flex: 1 1 0 !important; width: auto !important; min-width: 0; height: 48px; margin: 0; border-radius: 12px; font-size: 16px; font-weight: 700; }
+/* iPhone: когда панели Safari сворачиваются, низ экрана выходит за «окно» fixed-элементов — там оставалась серая полоса.
+   Затемнение окна тянем тенью за свои края, а фон страницы задаём и у html. */
+html { background: var(--bg); }
+.modal-overlay.open { box-shadow: 0 0 0 100vmax var(--overlay); }
+.photo-view:not([hidden]) { box-shadow: 0 0 0 100vmax rgba(0,0,0,.92); }
+#ocTransferOverlay #ocTransferCopy { height: 48px; margin: 0; border-radius: 12px; font-size: 16px; font-weight: 700; }

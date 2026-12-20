@@ -14,10 +14,10 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612200630">
-<link rel="stylesheet" href="../auth.css?v=2612200630">
+<link rel="stylesheet" href="style.css?v=2612200652">
+<link rel="stylesheet" href="../auth.css?v=2612200652">
 </head>
-<body class="app-uchet">
+<body class="app-uchet sheets">
 
 <button id="backBtn" title="Вернуться на склад к этой позиции">←</button>
 <button id="topBtn" title="Наверх">↑</button>
@@ -273,6 +273,7 @@
     <div class="menu-wrap oc-more-wrap">
       <button type="button" class="iconbtn" id="ocMoreBtn" title="Ещё" aria-label="Ещё">⋯</button>
       <div class="mod-panel oc-more-panel" id="ocMorePanel">
+        <button type="button" class="mod-item oc-import-mi" id="ocImportMenuBtn">Загрузить остатки</button>
         <button type="button" class="mod-item" id="ocCompareBtn">Сравнить остатки</button>
         <button type="button" class="mod-item" id="ocTransferBtn">Перемещение</button>
       </div>
@@ -733,22 +734,16 @@
 
 <!-- Список на перемещение (что заказать со второго склада) -->
 <div class="modal-overlay" id="ocTransferOverlay">
-  <div class="modal-box wide">
-    <p class="modal-title">Список на перемещение</p>
-    <div class="footer-note mb-8">
-      Позиции, которые нужно привезти с «Бестужевской». Добавляются кнопкой «+»
-      из окна сравнения. Остаток на втором складе подставляется автоматически.
-    </div>
-    <div class="footer-note mb-6" id="ocTransferSummary"></div>
+  <div class="modal-box wide tr-box">
+    <div class="acc-head"><h3 class="modal-title">Перемещение</h3><button class="iconbtn acc-x" id="ocTransferClose" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <div class="nt-sub">Что привезти с «Бестужевской». Добавляется кнопкой «+» в «Сравнить остатки»; остаток на втором складе подставляется сам.</div>
+    <div class="nt-sub" id="ocTransferSummary"></div>
     <div id="ocTransferList" class="sync-history-list"></div>
-    <div class="modal-actions mt-10">
-      <button class="confirm-no" id="ocTransferClose">Закрыть</button>
-      <button class="confirm-no bg-neutral" id="ocTransferCopy">📋 Копировать</button>
-      <button class="confirm-yes accent" id="ocTransferPrint">🖨️ Печать</button>
+    <div class="tr-actions">
+      <button type="button" class="util" id="ocTransferCopy">Копировать</button>
+      <button type="button" class="caq-done" id="ocTransferPrint">Печать</button>
     </div>
-    <div class="modal-actions mt-6">
-      <button class="confirm-no bg-danger-soft full-w" id="ocTransferClear">Очистить список</button>
-    </div>
+    <button type="button" class="caq-del" id="ocTransferClear">Очистить список</button>
   </div>
 </div>
 
@@ -925,27 +920,27 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612200630"></script>
+<script src="../auth.js?v=2612200652"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612200630"></script>
-<script src="js/search.js?v=2612200630"></script>
-<script src="js/consumption.js?v=2612200630"></script>
-<script src="js/tickets.js?v=2612200630"></script>
-<script src="js/warehouse.js?v=2612200630"></script>
-<script src="js/tabs.js?v=2612200630"></script>
-<script src="js/stock-import.js?v=2612200630"></script>
-<script src="js/onec.js?v=2612200630"></script>
-<script src="js/ui.js?v=2612200630"></script>
-<script src="js/sync.js?v=2612200630"></script>
-<script src="js/inventory.js?v=2612200630"></script>
-<script src="js/orders.js?v=2612200630"></script>
-<script src="js/map.js?v=2612200630"></script>
+<script src="js/core.js?v=2612200652"></script>
+<script src="js/search.js?v=2612200652"></script>
+<script src="js/consumption.js?v=2612200652"></script>
+<script src="js/tickets.js?v=2612200652"></script>
+<script src="js/warehouse.js?v=2612200652"></script>
+<script src="js/tabs.js?v=2612200652"></script>
+<script src="js/stock-import.js?v=2612200652"></script>
+<script src="js/onec.js?v=2612200652"></script>
+<script src="js/ui.js?v=2612200652"></script>
+<script src="js/sync.js?v=2612200652"></script>
+<script src="js/inventory.js?v=2612200652"></script>
+<script src="js/orders.js?v=2612200652"></script>
+<script src="js/map.js?v=2612200652"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612200630"></script>
-<script src="js/qr.js?v=2612200630"></script>
-<script src="js/accounts.js?v=2612200630"></script>
-<script src="js/start.js?v=2612200630"></script>
+<script src="js/labels.js?v=2612200652"></script>
+<script src="js/qr.js?v=2612200652"></script>
+<script src="js/accounts.js?v=2612200652"></script>
+<script src="js/start.js?v=2612200652"></script>
 
 </body>
 </html>

@@ -253,3 +253,6 @@ body.zk-done #zkBody td.zk-issued-col::before { content: "выдано: "; font-
 .zk-step.zk-del { position: static; transform: none; color: var(--bad); }
 .zk-step:active { background: var(--line); }
 body.zk-editable .zk-view .table-scroll { width: 100%; }
+/* «Склад» у ремонтника: пустая .page сверху не держит отступ под нижнюю панель (был пустой зазор над поиском) — отступ у самого склада */
+body.zk-stock-mode .page { padding-bottom: 0; }
+body.has-tabbar.zk-stock-mode .zk-stock { padding-bottom: calc(var(--tabbar) + 16px); }

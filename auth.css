@@ -36,3 +36,4 @@
 .auth-btn { min-height: 48px; border: 0; border-radius: 12px; background: var(--accent, #2B4C9B); color: var(--accent-fg, #fff); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
 .auth-btn:disabled { opacity: .5; cursor: not-allowed; }
 
+.auth-gate { box-shadow: 0 0 0 100vmax var(--bg, #F3F4F6); }   /* без серой полосы внизу на iPhone */
