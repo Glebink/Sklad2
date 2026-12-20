@@ -13,7 +13,11 @@
 .auth-row + .auth-row { border-top: 1px solid var(--line, #DDE0E6); }
 .auth-row > span { flex: none; width: 64px; font-size: 15px; color: var(--muted, #5B6372); }
 .auth-input { flex: 1; min-width: 0; height: 48px; border: 0; padding: 0 8px 0 0; font: inherit; font-size: 16px; background: none; color: var(--fg, #161A22); outline: none; }
-.auth-row:focus-within { background: var(--surface-2, #F7F8FA); }
+/* автозаполнение браузера (iPhone, Chrome) красит поле в свой голубой — перекрашиваем в цвет карточки, строки одного цвета */
+.auth-input:-webkit-autofill, .auth-input:-webkit-autofill:hover, .auth-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px var(--surface, #fff) inset; box-shadow: 0 0 0 100px var(--surface, #fff) inset;
+  -webkit-text-fill-color: var(--fg, #161A22); caret-color: var(--fg, #161A22); transition: background-color 99999s; }
+.auth-input:autofill { background: var(--surface, #fff); }
 .auth-eye { flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--muted, #5B6372); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .auth-eye.on { color: var(--accent, #2B4C9B); }
 .auth-btn:focus-visible, .auth-eye:focus-visible { outline: 2px solid var(--accent, #2B4C9B); outline-offset: 2px; }
