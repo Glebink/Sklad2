@@ -573,7 +573,7 @@ let ocEditingTarget = null;
 function openOcEdit(section, index) {
   ocEditingTarget = { section, index };
   const item = index < 0 ? { code: "", name: "" } : onec[section][index];   // index < 0 — новая позиция
-  document.getElementById("ocEditTitle").textContent = index < 0 ? "Новая позиция 1C:" : "Изменить позицию 1C:";
+  document.getElementById("ocEditTitle").textContent = index < 0 ? "Новая позиция 1С" : "Позиция 1С";
   document.getElementById("ocEditQtyWrap").hidden = index >= 0;
   document.getElementById("ocEditQty").value = "";
   document.getElementById("ocEditCode").value = item.code || "";

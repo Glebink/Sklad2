@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612200652">
-<link rel="stylesheet" href="../auth.css?v=2612200652">
+<link rel="stylesheet" href="style.css?v=2612200704">
+<link rel="stylesheet" href="../auth.css?v=2612200704">
 </head>
 <body class="app-uchet sheets">
 
@@ -427,21 +427,18 @@
 
 <!-- Новая инвентаризация -->
 <div class="modal-overlay" id="invNewOverlay">
-  <div class="modal-box">
-    <p class="modal-title">Новая инвентаризация</p>
-    <p class="sync-status-line">Список и остатки берутся из «1С» на момент создания.</p>
-    <input type="date" id="invNewDate" class="full-w mb-10" title="Дата инвентаризации">
-    <div class="modal-actions">
-      <button class="confirm-no" id="invNewNo">Отмена</button>
-      <button class="confirm-yes accent" id="invNewYes">Создать</button>
-    </div>
+  <div class="modal-box wide uw-box">
+    <div class="acc-head"><h3 class="modal-title">Новая инвентаризация</h3><button type="button" class="iconbtn acc-x" id="invNewNo" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <div class="nt-sub">Список и остатки берутся из «1С» на момент создания.</div>
+    <input type="date" id="invNewDate" class="full-w uw-field" title="Дата инвентаризации">
+    <button type="button" class="caq-done" id="invNewYes">Создать</button>
   </div>
 </div>
 
 <!-- Итого по инвентаризации -->
 <div class="modal-overlay" id="invTotalOverlay">
-  <div class="modal-box wide inv-total-box">
-    <p class="modal-title" id="invTotalTitle">Итого</p>
+  <div class="modal-box wide uw-box inv-total-box">
+    <div class="acc-head"><h3 class="modal-title" id="invTotalTitle">Итого</h3><button type="button" class="iconbtn acc-x" id="invTotalClose" title="Закрыть" aria-label="Закрыть">✕</button></div>
     <div class="model-switch inv-mode-switch" id="invTotalMode" data-value="write">
       <button type="button" class="ms-opt" data-model="write">Списать</button>
       <button type="button" class="ms-opt" data-model="issue">Выдать</button>
@@ -449,34 +446,28 @@
     <label class="inv-threshold">Расхождение от <input type="number" id="invThreshold" min="1" value="1" inputmode="numeric"> шт.</label>
     <div class="sync-status-line" id="invTotalSummary"></div>
     <div class="inv-total-list" id="invTotalList"></div>
-    <div class="modal-actions inv-total-actions">
-      <button class="confirm-no" id="invTotalClose">Закрыть</button>
-      <button class="util" id="invExcelBtn">⬇ Excel</button>
-      <button class="confirm-yes accent" id="invToTicketBtn" title="Весь список «Списать» — новой заявкой в «Учёт»">В учёт</button>
+    <div class="tr-actions">
+      <button type="button" class="util" id="invExcelBtn">Excel</button>
+      <button type="button" class="caq-done" id="invToTicketBtn" title="Весь список «Списать» — новой заявкой в «Учёт»">В учёт</button>
     </div>
   </div>
 </div>
 
 <!-- Комментарий к заявке на учёт (hleb) -->
 <div class="modal-overlay" id="ticketNoteOverlay">
-  <div class="modal-box">
-    <p id="ticketNoteTitle">Комментарий к заявке</p>
-    <input type="text" id="ticketNoteInput" class="full-w" maxlength="60" placeholder="Комментарий (пусто — убрать)">
-    <div class="modal-actions">
-      <button class="confirm-no" id="ticketNoteCancel">Отмена</button>
-      <button class="confirm-yes accent" id="ticketNoteSave">Сохранить</button>
-    </div>
+  <div class="modal-box wide uw-box">
+    <div class="acc-head"><h3 class="modal-title" id="ticketNoteTitle">Комментарий к заявке</h3><button type="button" class="iconbtn acc-x" id="ticketNoteCancel" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <input type="text" id="ticketNoteInput" class="full-w uw-field" maxlength="60" placeholder="Комментарий (пусто — убрать)">
+    <button type="button" class="caq-done" id="ticketNoteSave">Сохранить</button>
   </div>
 </div>
 
 <!-- Модалка подтверждения удаления -->
 <div class="modal-overlay" id="confirmOverlay">
-  <div class="modal-box">
-    <p id="confirmText">Удалить позицию?</p>
-    <div class="modal-actions">
-      <button class="confirm-no" id="confirmNo">Отмена</button>
-      <button class="confirm-yes" id="confirmYes">Удалить</button>
-    </div>
+  <div class="modal-box wide uw-box uw-confirm">
+    <p id="confirmText" class="uw-text">Удалить позицию?</p>
+    <button type="button" class="caq-done uw-danger" id="confirmYes">Удалить</button>
+    <button type="button" class="uw-cancel" id="confirmNo">Отмена</button>
   </div>
 </div>
 
@@ -571,17 +562,14 @@
 
 <!-- Модалка истории по позиции -->
 <div class="modal-overlay" id="historyOverlay">
-  <div class="modal-box wide">
-    <p id="historyTitle" class="modal-title">История: —</p>
+  <div class="modal-box wide uw-box">
+    <div class="acc-head"><h3 class="modal-title" id="historyTitle">История: —</h3><button type="button" class="iconbtn acc-x" id="historyClose" title="Закрыть" aria-label="Закрыть">✕</button></div>
     <div class="history-range">
       <input type="date" id="historyFrom">
       <span>—</span>
       <input type="date" id="historyTo">
     </div>
     <div class="history-list" id="historyList"></div>
-    <div class="modal-actions mt-12">
-      <button class="confirm-no" id="historyClose">Закрыть</button>
-    </div>
   </div>
 </div>
 
@@ -660,72 +648,57 @@
 
 <!-- Модалка: добавить позицию 1C на склад -->
 <div class="modal-overlay" id="ocToWhOverlay">
-  <div class="modal-box">
-    <p>Добавить на склад:</p>
-    <div class="field-label">Код (из 1C, менять нельзя — по нему создаётся связь)</div>
-    <input type="text" id="ocToWhCode" readonly class="readonly-field mono-field">
-    <div class="field-label">Наименование на складе</div>
-    <input type="text" id="ocToWhName">
-    <div class="flex-row">
-      <div class="flex-1-0">
-        <div class="field-label">Модель</div>
-        <div class="model-switch" id="ocToWhModel" data-value="" data-multi="2" title="Можно выбрать несколько моделей; повторное нажатие снимает выбор">
-          <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
-          <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
-          <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
-        </div>
-      </div>
+  <div class="modal-box wide uw-box we-box">
+    <div class="acc-head"><h3 class="modal-title">Добавить на склад</h3><button type="button" class="iconbtn acc-x" id="ocToWhCancel" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <div class="we-gt">Основное</div>
+    <div class="we-grp">
+      <label class="wh-edit-row"><span class="field-label">Код 1С</span><input type="text" id="ocToWhCode" readonly class="readonly-field mono-field" title="Код из 1С не меняется — по нему склад связан с 1С"></label>
+      <label class="wh-edit-row"><span class="field-label">Название</span><input type="text" id="ocToWhName" autocomplete="off"></label>
     </div>
-    <div class="field-label">Категория</div>
-    <div class="model-switch cat-switch" id="ocToWhCat" data-value="">
-      <button type="button" class="ms-opt" data-model="scooter">Самок.</button>
-      <button type="button" class="ms-opt" data-model="tool">Инстр.</button>
+    <div class="we-gt">Модель <small>— можно несколько</small></div>
+    <div class="model-switch uw-seg" id="ocToWhModel" data-value="" data-multi="2">
+      <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
+      <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
+      <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
+    </div>
+    <div class="we-gt">Категория</div>
+    <div class="model-switch cat-switch uw-seg" id="ocToWhCat" data-value="">
+      <button type="button" class="ms-opt" data-model="scooter">Самокаты</button>
+      <button type="button" class="ms-opt" data-model="tool">Инструм.</button>
       <button type="button" class="ms-opt" data-model="cons">Расходн.</button>
       <button type="button" class="ms-opt" data-model="cloth">Одежда</button>
-      <button type="button" class="ms-opt" data-model="other">Остальн.</button>
+      <button type="button" class="ms-opt" data-model="other">Другое</button>
     </div>
-    <div class="modal-actions">
-      <button class="confirm-no" id="ocToWhCancel">Отмена</button>
-      <button class="confirm-yes accent" id="ocToWhSave">Добавить</button>
-    </div>
+    <button type="button" class="caq-done we-save" id="ocToWhSave">Добавить на склад</button>
   </div>
 </div>
 
 <!-- Модалка редактирования позиции 1C -->
 <div class="modal-overlay" id="ocEditOverlay">
-  <div class="modal-box">
-    <p id="ocEditTitle">Изменить позицию 1C:</p>
-    <div class="field-label">Код</div>
-    <input type="text" id="ocEditCode">
-    <div class="field-label">Наименование</div>
-    <input type="text" id="ocEditName">
-    <div class="flex-row">
-      <div class="flex-1-0">
-        <div class="field-label">Модель</div>
-        <div class="model-switch" id="ocEditModel" data-value="" data-multi="2" title="Можно выбрать несколько моделей; повторное нажатие снимает выбор">
-          <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
-          <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
-          <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
-        </div>
-      </div>
+  <div class="modal-box wide uw-box we-box">
+    <div class="acc-head"><h3 class="modal-title" id="ocEditTitle">Позиция 1С</h3><button type="button" class="iconbtn acc-x" id="ocEditCancel" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <div class="we-gt">Основное</div>
+    <div class="we-grp">
+      <label class="wh-edit-row"><span class="field-label">Код</span><input type="text" id="ocEditCode" autocomplete="off"></label>
+      <label class="wh-edit-row"><span class="field-label">Название</span><input type="text" id="ocEditName" autocomplete="off"></label>
+      <!-- только у новой позиции: остаток потом обновляет импорт -->
+      <label class="wh-edit-row" id="ocEditQtyWrap" hidden><span class="field-label">Остаток</span><input type="text" id="ocEditQty" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
     </div>
-    <div class="field-label">Категория</div>
-    <div class="model-switch cat-switch" id="ocEditCat" data-value="">
-      <button type="button" class="ms-opt" data-model="scooter">Самок.</button>
-      <button type="button" class="ms-opt" data-model="tool">Инстр.</button>
+    <div class="we-gt">Модель <small>— можно несколько</small></div>
+    <div class="model-switch uw-seg" id="ocEditModel" data-value="" data-multi="2">
+      <button type="button" class="ms-opt" data-model="YGW 4.0">4.0</button>
+      <button type="button" class="ms-opt" data-model="YGW 5.0">5.0</button>
+      <button type="button" class="ms-opt" data-model="9Bot">9Bot</button>
+    </div>
+    <div class="we-gt">Категория</div>
+    <div class="model-switch cat-switch uw-seg" id="ocEditCat" data-value="">
+      <button type="button" class="ms-opt" data-model="scooter">Самокаты</button>
+      <button type="button" class="ms-opt" data-model="tool">Инструм.</button>
       <button type="button" class="ms-opt" data-model="cons">Расходн.</button>
       <button type="button" class="ms-opt" data-model="cloth">Одежда</button>
-      <button type="button" class="ms-opt" data-model="other">Остальн.</button>
+      <button type="button" class="ms-opt" data-model="other">Другое</button>
     </div>
-    <!-- только у новой позиции: остаток потом обновляет импорт -->
-    <div id="ocEditQtyWrap" hidden>
-      <div class="field-label">Остаток</div>
-      <input type="text" id="ocEditQty" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0">
-    </div>
-    <div class="modal-actions">
-      <button class="confirm-no" id="ocEditCancel">Отмена</button>
-      <button class="confirm-yes accent" id="ocEditSave">Сохранить</button>
-    </div>
+    <button type="button" class="caq-done we-save" id="ocEditSave">Сохранить</button>
   </div>
 </div>
 
@@ -845,31 +818,27 @@
 
 <!-- Модалка: «?» у фото — что это за деталь (код и название подставятся со «Склада») -->
 <div class="modal-overlay" id="ordIdentOverlay">
-  <div class="modal-box wide">
-    <p class="modal-title" id="ordIdentTitle">Что это за деталь?</p>
+  <div class="modal-box wide uw-box">
+    <div class="acc-head"><h3 class="modal-title" id="ordIdentTitle">Что это за деталь?</h3><button type="button" class="iconbtn acc-x" id="ordIdentCancel" title="Закрыть" aria-label="Закрыть">✕</button></div>
     <div class="ord-ident-field">
       <input type="text" id="ordIdentName" class="full-w" placeholder="Название или код" autocomplete="off">
       <div class="suggest-box suggest-box-inset" id="ordIdentSuggest"></div>
     </div>
     <div class="ord-ident-code mono" id="ordIdentCode"></div>
     <div class="sync-help" id="ordIdentHelp">Пусто — фото снова «не уточнено» и в учёт не идёт.</div>
-    <div class="modal-actions">
-      <button class="confirm-no" id="ordIdentCancel">Отмена</button>
-      <button class="confirm-yes accent" id="ordIdentSave">Сохранить</button>
-    </div>
+    <button type="button" class="caq-done we-save" id="ordIdentSave">Сохранить</button>
   </div>
 </div>
 
 <!-- Модалка: правки ремонтника во время сборки (вкладка «Заказы») -->
 <div class="modal-overlay" id="ordChangesOverlay">
-  <div class="modal-box wide">
-    <p class="modal-title" id="ordChTitle"></p>
+  <div class="modal-box wide uw-box">
+    <div class="acc-head"><h3 class="modal-title" id="ordChTitle"></h3><button type="button" class="iconbtn acc-x" id="ordChClose" title="Закрыть" aria-label="Закрыть">✕</button></div>
     <ul class="ord-ch-list" id="ordChList"></ul>
-    <div class="modal-actions">
-      <button class="confirm-no bg-danger-soft" id="ordChReject">Отказать</button>
-      <button class="confirm-yes accent" id="ordChAccept">Принять</button>
+    <div class="tr-actions">
+      <button type="button" class="util uw-reject" id="ordChReject">Отказать</button>
+      <button type="button" class="caq-done" id="ordChAccept">Принять</button>
     </div>
-    <div class="modal-actions mt-6"><button class="confirm-no" id="ordChClose">Позже</button></div>
   </div>
 </div>
 
@@ -920,27 +889,27 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612200652"></script>
+<script src="../auth.js?v=2612200704"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612200652"></script>
-<script src="js/search.js?v=2612200652"></script>
-<script src="js/consumption.js?v=2612200652"></script>
-<script src="js/tickets.js?v=2612200652"></script>
-<script src="js/warehouse.js?v=2612200652"></script>
-<script src="js/tabs.js?v=2612200652"></script>
-<script src="js/stock-import.js?v=2612200652"></script>
-<script src="js/onec.js?v=2612200652"></script>
-<script src="js/ui.js?v=2612200652"></script>
-<script src="js/sync.js?v=2612200652"></script>
-<script src="js/inventory.js?v=2612200652"></script>
-<script src="js/orders.js?v=2612200652"></script>
-<script src="js/map.js?v=2612200652"></script>
+<script src="js/core.js?v=2612200704"></script>
+<script src="js/search.js?v=2612200704"></script>
+<script src="js/consumption.js?v=2612200704"></script>
+<script src="js/tickets.js?v=2612200704"></script>
+<script src="js/warehouse.js?v=2612200704"></script>
+<script src="js/tabs.js?v=2612200704"></script>
+<script src="js/stock-import.js?v=2612200704"></script>
+<script src="js/onec.js?v=2612200704"></script>
+<script src="js/ui.js?v=2612200704"></script>
+<script src="js/sync.js?v=2612200704"></script>
+<script src="js/inventory.js?v=2612200704"></script>
+<script src="js/orders.js?v=2612200704"></script>
+<script src="js/map.js?v=2612200704"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612200652"></script>
-<script src="js/qr.js?v=2612200652"></script>
-<script src="js/accounts.js?v=2612200652"></script>
-<script src="js/start.js?v=2612200652"></script>
+<script src="js/labels.js?v=2612200704"></script>
+<script src="js/qr.js?v=2612200704"></script>
+<script src="js/accounts.js?v=2612200704"></script>
+<script src="js/start.js?v=2612200704"></script>
 
 </body>
 </html>

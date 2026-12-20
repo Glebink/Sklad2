@@ -855,15 +855,12 @@
   .flex-1-0 { flex: 1; min-width: 0; }
   .readonly-field { background:var(--surface-2); }
   .mono-field { font-family: var(--mono); }
-  .bg-danger-soft { background:var(--s-rejected-bg); }
   .suggest-box-inset { left: 20px; right: 20px; }
   .flex-row { display: flex; gap: 10px; }
   .flex-row.gap-8 { gap: 8px; }
 
-  .mt-6  { margin-top: 6px; }
 
   .mt-10 { margin-top: 10px; }
-  .mt-12 { margin-top: 12px; }
   .mb-10 { margin-bottom: 10px; }
   .modal-actions.stack { flex-direction: column; gap: 8px; }
   /* Сравнение остатков — строка фильтров и строка поиска */
@@ -1276,8 +1273,6 @@ body.inv-mode.inv-search-collapsed #invSearchToggle { display: inline-flex !impo
 .inv-total-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .inv-total-table th, .inv-total-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 .inv-total-table td:nth-child(n+3), .inv-total-table th:nth-child(n+3) { text-align: right; white-space: nowrap; }
-.inv-total-actions { flex-wrap: wrap; }
-.inv-total-actions [hidden] { display: none; }
 
 /* Карточка заявки: кружок справа от номера — личная пометка по галочкам «учтено»
    (зелёный — отмечены все позиции, красный — не все; у пустой заявки нет) */
@@ -2383,14 +2378,14 @@ body.role-foreman #whPrintBtn { display: none !important; }
 .we-box .acc-head + .we-gt { margin-top: 4px; }
 .we-grp { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .we-grp [hidden] { display: none !important; }
-#whEditOverlay .wh-edit-row { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 4px 12px; box-sizing: border-box; }
-#whEditOverlay .we-grp > .wh-edit-row + .wh-edit-row, #whEditOverlay .we-grp > div > div > .wh-edit-row, #whEditOverlay #whEditGroupWrap + .wh-edit-row { border-top: 1px solid var(--line); }
-#whEditOverlay .wh-edit-row > .field-label { flex: 0 0 96px; margin: 0; font-size: 14px; color: var(--muted); text-align: left; }
-#whEditOverlay .wh-edit-row > input, #whEditOverlay .wh-edit-row > .wh-edit-cat-wrap, #whEditOverlay .wh-edit-row > .wh-edit-group, #whEditOverlay .we-dims { flex: 1 1 auto; min-width: 0; margin: 0; }
-#whEditOverlay .wh-edit-row > input { height: 38px; padding: 0 2px; border: 0; background: transparent; font-size: 16px; box-shadow: none; }
-#whEditOverlay .wh-edit-row > input:focus { outline: none; }
-#whEditOverlay .wh-edit-row .wh-edit-cat-btn { min-height: 38px; padding: 0 2px; border: 0; background: transparent; font-size: 16px; font-weight: 500; box-shadow: none; }
-#whEditOverlay .wh-edit-row select.wh-edit-group { height: 38px; padding: 0; border: 0; background: transparent; font-size: 16px; font-weight: 500; }
+.we-box .wh-edit-row { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 4px 12px; box-sizing: border-box; }
+.we-box .we-grp > .wh-edit-row + .wh-edit-row, .we-box .we-grp > div > div > .wh-edit-row, .we-box #whEditGroupWrap + .wh-edit-row { border-top: 1px solid var(--line); }
+.we-box .wh-edit-row > .field-label { flex: 0 0 96px; margin: 0; font-size: 14px; color: var(--muted); text-align: left; }
+.we-box .wh-edit-row > input, .we-box .wh-edit-row > .wh-edit-cat-wrap, .we-box .wh-edit-row > .wh-edit-group, .we-box .we-dims { flex: 1 1 auto; min-width: 0; margin: 0; }
+.we-box .wh-edit-row > input { height: 38px; padding: 0 2px; border: 0; background: transparent; font-size: 16px; box-shadow: none; }
+.we-box .wh-edit-row > input:focus { outline: none; }
+.we-box .wh-edit-row .wh-edit-cat-btn { min-height: 38px; padding: 0 2px; border: 0; background: transparent; font-size: 16px; font-weight: 500; box-shadow: none; }
+.we-box .wh-edit-row select.wh-edit-group { height: 38px; padding: 0; border: 0; background: transparent; font-size: 16px; font-weight: 500; }
 .we-dims { display: flex; gap: 6px; }
 .we-dims input { flex: 1 1 0; min-width: 0; height: 34px; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 8px;
   background: var(--surface-2); color: var(--fg); text-align: center; font: inherit; font-size: 15px; -moz-appearance: textfield; }
@@ -2474,3 +2469,19 @@ html { background: var(--bg); }
 .modal-overlay.open { box-shadow: 0 0 0 100vmax var(--overlay); }
 .photo-view:not([hidden]) { box-shadow: 0 0 0 100vmax rgba(0,0,0,.92); }
 #ocTransferOverlay #ocTransferCopy { height: 48px; margin: 0; border-radius: 12px; font-size: 16px; font-weight: 700; }
+
+/* ==================== Окна в едином стиле (20.12) ====================
+   Заголовок и ✕ сверху, одна большая кнопка снизу; подтверждение — текст, красная кнопка и «Отмена» текстом. */
+.uw-box { max-width: 460px; text-align: left; }
+.uw-field { margin: 4px 0 12px; }
+.uw-confirm { text-align: center; }
+.uw-text { margin: 6px 4px 16px; font-size: 16px; line-height: 1.4; text-align: center !important; }
+.caq-done.uw-danger { background: var(--danger); color: #fff; }
+.uw-cancel { display: block; width: 100%; margin-top: 8px; padding: 10px; border: 0; background: none; color: var(--fg); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.we-gt small { font-weight: 500; }
+.uw-seg { height: 40px; }
+.uw-seg .ms-opt { font-size: 13px; }
+.uw-box .tr-actions { margin-top: 14px; }
+.uw-box .tr-actions .util { height: 48px; margin: 0; border-radius: 12px; font-size: 16px; font-weight: 700; }
+.uw-box .tr-actions .uw-reject { color: var(--danger); }
+#ocToWhCode { color: var(--muted); font-family: var(--mono); }

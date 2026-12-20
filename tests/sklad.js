@@ -302,7 +302,7 @@ module.exports = {
     await p.click("#tabOneCBtn"); await quiet(p, 150);
     const n0 = await p.evaluate(() => onec.parts.length);
     await p.click("#ocAddBtn"); await quiet(p, 100);
-    eq(await p.textContent("#ocEditTitle"), "Новая позиция 1C:", "окно новой позиции");
+    eq(await p.textContent("#ocEditTitle"), "Новая позиция 1С", "окно новой позиции");
     eq(await p.isVisible("#ocEditQty"), true, "поле остатка");
     await p.fill("#ocEditCode", "111"); await p.fill("#ocEditName", "Дубль");
     await p.click("#ocEditSave"); await quiet(p, 100);   // alert «код уже есть» принимается сам
