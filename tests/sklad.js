@@ -174,9 +174,9 @@ module.exports = {
     const kv = (k) => (s.db.sklad_kv.find((r) => r.key === k) || {}).value;
     const onec0 = JSON.stringify(kv("potreblenie_onec_v1"));
     await p.click("#ocImportBtn");
-    eq(await p.$$eval("#ocImportOverlay .field-label", (a) => a.map((e) => e.textContent)),
-      ["Склад «Ферма» — мой (обновит остатки в 1С)", "Склад «Бестужевская» (сохранится отдельно)", "Склад «ЦС» — Центральный (сохранится отдельно)"], "три склада");
-    eq(await p.isVisible("#ocImportHint"), false, "пояснений нет");
+    eq(await p.$$eval("#ocImportOverlay .oi-card b", (a) => a.map((e) => e.textContent)), ["Ферма", "Бестужевская", "ЦС — Центральный"], "три склада карточками");
+    eq(await p.textContent("#ocImportFileBestInfo"), "ещё не загружен", "Бестужевская ещё не загружена");
+    eq(await p.isDisabled("#ocImportRun"), true, "без файла «Загрузить» неактивна");
     // только Бестужевская — без «Фермы»
     await p.setInputFiles("#ocImportFileBest", file([["B1", "Болт", 5], ["B2", "Гайка", 0]]));
     await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileBestInfo").textContent));
@@ -185,7 +185,7 @@ module.exports = {
     eq(await p.evaluate(() => bestStock.rows.map((r) => r.code + ":" + r.qty)), ["B1:5", "B2:0"], "Бестужевская сохранена отдельно");
     // только ЦС
     await p.click("#ocImportBtn");
-    eq(await p.textContent("#ocImportFileBestInfo").then((t) => /Загружено 2 позиций/.test(t)), true, "видно, что Бестужевская загружена");
+    assert(/^2 поз\. · \d\d\.\d\d \d\d:\d\d$/.test(await p.textContent("#ocImportFileBestInfo")), "видно, что Бестужевская загружена и когда");
     await p.setInputFiles("#ocImportFileCs", file([["C1", "Шайба", 7]]));
     await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileCsInfo").textContent));
     await p.click("#ocImportRun"); await quiet(p, 150);
@@ -205,7 +205,7 @@ module.exports = {
     s.seed("potreblenie_best_stock_v1", { savedAt: Date.now(), rows: [{ code: "763KG50-01-0", name: "x", qty: 50 }, { code: "S9", name: "Ролик 9", qty: 12 }] });
     s.seed("potreblenie_cs_stock_v1", { savedAt: Date.now(), rows: [{ code: "763KG50-01-0", name: "x", qty: 5000 }] });
     const d = await device(s), p = await d.open("/uchet/#onec"); await sync(p);
-    await p.click("#ocImportBtn"); await p.click("#ocCompareBtn"); await quiet(p, 150);
+    await p.click("#ocMoreBtn"); await p.click("#ocCompareBtn"); await quiet(p, 150);
     eq(await p.$$eval("#ocCompareOverlay .cmp-table th", (a) => a.map((e) => e.textContent)), ["Код", "Наименование", "Ферма ↑", "Бестуж", "ЦС", ""], "столбцы как в наброске");
     const row = (code) => p.$$eval("#ocCompareList tr", (a, c) => { const tr = a.find((t) => t.cells[0].textContent === c); return tr ? Array.from(tr.cells).slice(0, 5).map((td) => (td.firstChild ? td.firstChild.textContent : "").trim()) : null; }, code);
     eq(await row("763KG50-01-0"), ["763KG50-01-0", "Боковой светоотр. (оранжевый)", "907", "50", "5000"], "три склада в строке");
@@ -317,14 +317,14 @@ module.exports = {
     await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
     await quiet(p, 100);
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 200);
-    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Категория", "Модель", "Узел 5.0", "В коробке", "Размер Д/Ш/В"], "категория, модель и узел — подпись слева");
+    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Код", "Название", "Категория", "Модель", "Узел 5.0", "Слова поиска", "В коробке", "Размер, мм"], "группы: подпись слева");
     const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
     assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
     await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await quiet(p, 200);
     await p.mouse.click(5, 5); await quiet(p, 100);
     eq(await p.isVisible("#whEditOverlay .modal-box"), true, "нажатие мимо окна его не закрывает");
     await p.click("#whEditCancel"); await quiet(p, 150);
-    eq(await p.isVisible("#whEditOverlay .modal-box"), false, "«Отмена» закрывает");
+    eq(await p.isVisible("#whEditOverlay .modal-box"), false, "✕ закрывает");
     eq(await p.evaluate(() => pageYOffset), 400, "страница под окном не прокрутилась");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
@@ -435,7 +435,7 @@ module.exports = {
       await p.evaluate((c) => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === c)), code); await quiet(p, 150);
       eq(await p.isVisible("#whEditBox"), true, "поле «В коробке» есть");
       const lab = await p.$$eval("#whEditOverlay .field-label", (a) => a.filter((e) => e.offsetParent).map((e) => e.textContent.trim()));
-      assert(lab.indexOf("В коробке") === lab.findIndex((x) => /^Ключевые/.test(x)) + 1, "сразу после ключевых слов: " + lab.join(" | "));
+      assert(lab.indexOf("В коробке") === lab.findIndex((x) => /^Слова поиска/.test(x)) + 1, "сразу после слов поиска: " + lab.join(" | "));
       await p.fill("#whEditBox", code === "333" ? "50" : "12"); await p.click("#whEditSave"); await quiet(p, 200);
     }
     eq(await p.evaluate(() => ["333", "111"].map((c) => warehouse.parts.find((x) => x.code === c).box)), [50, 12], "сохранено числом");

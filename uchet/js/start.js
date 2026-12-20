@@ -113,37 +113,6 @@ if (isShift()) {
   }, 60000);
 }
 
-/* ==================== Поля количества: авто-ширина + курсор в конец ====================
-   Ширина поля растёт вслед за введённым числом (не обрезает 1000+), а при
-   тапе по уже заполненному полю курсор сразу встаёт после последней цифры. */
-const QTY_INPUT_SELECTOR = ".countInput";
-function autoSizeQtyInput(input) {
-  const len = String(input.value || "").length;
-  input.style.width = Math.max(len + 1.4, 2.4) + "ch";
-}
-document.addEventListener("input", (e) => {
-  const input = e.target.closest(QTY_INPUT_SELECTOR);
-  if (!input) return;
-  autoSizeQtyInput(input);
-});
-document.addEventListener("focus", (e) => {
-  const input = e.target.closest(QTY_INPUT_SELECTOR);
-  if (!input) return;
-  autoSizeQtyInput(input);
-  const end = input.value.length;
-  setTimeout(() => { try { input.setSelectionRange(end, end); } catch (err) {} }, 0);
-}, true);
-document.querySelectorAll(QTY_INPUT_SELECTOR).forEach(autoSizeQtyInput);
-new MutationObserver((mutations) => {
-  mutations.forEach((m) => {
-    m.addedNodes.forEach((node) => {
-      if (node.nodeType !== 1) return;
-      if (node.matches && node.matches(QTY_INPUT_SELECTOR)) autoSizeQtyInput(node);
-      if (node.querySelectorAll) node.querySelectorAll(QTY_INPUT_SELECTOR).forEach(autoSizeQtyInput);
-    });
-  });
-}).observe(document.body, { childList: true, subtree: true });
-
 /* ==================== Копирование кода товара по одному тапу ====================
    Один тап (или клик на ПК) на код детали/расходника сразу копирует его
    в буфер обмена — без выделения и без "—" у пустых значений. */

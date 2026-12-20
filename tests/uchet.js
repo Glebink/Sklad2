@@ -123,8 +123,15 @@ module.exports = {
     const today = await p.evaluate(() => currentDate);
     const y = await p.evaluate(() => { const t = new Date(todayStr() + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); });
     await p.evaluate(() => selectTicket(null));
-    await p.click("#ticketNewBtn"); await p.fill("#newTicketDate", y); await quiet(p, 100);
-    assert((await p.textContent("#newTicketText")).includes("№ 1 "), "задним числом — № 1: " + await p.textContent("#newTicketText"));
+    await p.click("#ticketNewBtn");
+    assert(await p.isHidden("#newTicketDate"), "календарь скрыт, пока не выбрана «Другая дата»");
+    await p.click('#newTicketSeg [data-d="1"]');
+    const tm = await p.evaluate(() => mskDateStr(1));
+    eq(await p.inputValue("#newTicketDate"), tm, "«Завтра» — дата завтра");
+    assert((await p.textContent("#newTicketText")).startsWith("Заявка №2 · "), "завтра — №2: " + await p.textContent("#newTicketText"));
+    await p.click('#newTicketSeg [data-d="other"]'); assert(await p.isVisible("#newTicketDate"), "«Другая дата» — календарь");
+    await p.fill("#newTicketDate", y); await quiet(p, 100);
+    assert((await p.textContent("#newTicketText")).startsWith("Заявка №1 · "), "задним числом — №1: " + await p.textContent("#newTicketText"));
     await p.click("#newTicketYes"); await quiet(p, 200);
     eq(await p.evaluate(() => ticketNumberMap()), { [y]: 1, [today]: 2 }, "номера по дате");
     eq(await p.$$eval("#ticketCards .t-card", (a) => a.map((c) => c.dataset.key)), [today, y], "сверху — сегодняшняя");
@@ -334,6 +341,44 @@ module.exports = {
     eq(await p.$$eval("#body-parts .code-text.code-copied", (a) => a.map((x) => x.dataset.code)), ["531SQ40-01-0"], "подсвечен только нажатый");
     const clip = await p.evaluate(() => navigator.clipboard.readText().catch(() => null));
     if (clip !== null) eq(clip, "531SQ40-01-0", "в буфере — один код");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "учёт на ПК: − / + — сразу на 1, число — окно количества; «Добавить / Списать» больше нет"() {
+    const s = seededServer(), d = await device(s, { width: 1280, height: 800 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
+    await addItem(p, "Болт М6", 3);
+    const n = () => p.evaluate(() => counts[countKey("parts", sections.parts[0])]);
+    await p.click("#body-parts .btn.plus"); await quiet(p, 100); eq(await n(), 4, "+ — на 1 больше");
+    await p.click("#body-parts .btn.minus"); await p.click("#body-parts .btn.minus"); await p.click("#body-parts .btn.minus"); await quiet(p, 100);
+    eq(await n(), 1, "− — на 1 меньше");
+    eq(await p.isVisible("#caQtySheet .modal-box"), false, "окна нет");
+    await p.click("#body-parts .ca-num"); await quiet(p, 150);
+    eq(await p.isVisible("#caQtySheet .modal-box"), true, "клик по числу — окно количества");
+    await p.fill("#caqVal", "7"); await p.click("#caqDone"); await quiet(p, 150); eq(await n(), 7, "из окна — 7");
+    eq(await p.$("#qtyAdjustOverlay"), null, "старого окна «Добавить / Списать» нет");
+    await p.evaluate(() => { counts[countKey("parts", sections.parts[0])] = 1; renderSection("parts"); });
+    await p.click("#body-parts .btn.minus"); await quiet(p, 150);   // подтверждение принимается само (helpers)
+    eq(await p.evaluate(() => sections.parts.length), 0, "− на 1 штуке — позиция убрана после подтверждения");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "история сохранений: лента по дням, фильтры, подробности по нажатию"() {
+    const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
+    await addItem(p, "Болт М6", 3);
+    await p.evaluate(() => addSyncHistoryEntry("local", ["Учёт за " + formatShort(currentDate) + ":", "  + Болт М6 (111) (3)", "Склад:", "  ~ Болт М6 (111)  10 → 7", "  − Гайка"], "ok"));
+    await p.click("#syncHistoryBtn"); await quiet(p, 200);
+    eq(await p.textContent("#syncHistoryList .sh-day"), "Сегодня", "день — «Сегодня»");
+    const t = await p.textContent("#syncHistoryList .sh-ev b");
+    assert(/^Учёт \d\d\.\d\d: \+1 · Склад: −1, кол-во 1$/.test(t), "заголовок по разделам: " + t);
+    eq(await p.isVisible("#syncHistoryList .sh-ev .sync-history-body"), false, "подробности свёрнуты");
+    await p.click("#syncHistoryList .sh-ev"); eq(await p.isVisible("#syncHistoryList .sh-ev .sync-history-body"), true, "нажатие — подробности");
+    await p.click('#syncHistoryFilter [data-model="−"]'); await quiet(p, 100);
+    eq(await p.textContent("#syncHistoryList .sh-ev b"), "Склад: −1", "фильтр «Удаления»");
+    await p.click('#syncHistoryFilter [data-model=""]'); await quiet(p, 100);
+    assert((await p.textContent("#syncHistoryList .sh-ev b")).includes("кол-во 1"), "«Все» — снова всё");
+    await p.click("#syncHistoryClose"); eq(await p.isVisible("#syncHistoryOverlay .modal-box"), false, "✕ закрывает");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 };

@@ -633,10 +633,10 @@ module.exports = {
     await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 200);
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 150);
     const lab = await p.$$eval("#whEditOverlay .field-label", (a) => a.filter((e) => e.offsetParent).map((e) => e.textContent.trim()));
-    eq(lab.indexOf("Размер Д/Ш/В"), lab.indexOf("В коробке") + 1, "сразу после «В коробке»");
-    await p.fill("#whEditDims", "400/300"); await p.click("#whEditSave"); await quiet(p, 150);
+    eq(lab.indexOf("Размер, мм"), lab.indexOf("В коробке") + 1, "сразу после «В коробке»");
+    await p.fill("#whEditDimL", "400"); await p.fill("#whEditDimW", "300"); await p.click("#whEditSave"); await quiet(p, 150);
     eq(await p.evaluate(() => "dims" in warehouse.parts.find((x) => x.code === "333")), false, "два числа — не сохранилось");
-    await p.fill("#whEditBox", "20"); await p.fill("#whEditDims", "400 / 300 / 250"); await p.click("#whEditSave"); await quiet(p, 200);
+    await p.fill("#whEditBox", "20"); await p.fill("#whEditDimH", "250"); await p.click("#whEditSave"); await quiet(p, 200);
     eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").dims), [400, 300, 250], "размер сохранён");
     await sync(p); eq(s.kv("potreblenie_warehouse_v1").parts.find((x) => x.code === "333").dims, [400, 300, 250], "ушло на сервер");
     // карта: коробка с деталью — размер Ш×Д×В и количество «В коробке»

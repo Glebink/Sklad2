@@ -72,8 +72,9 @@ function renderSection(section) {
     tr.dataset.index = i;          // индекс в массиве: строки идут не по нему
     tr.classList.toggle("ca-done", isChecked);
     const chk = `<td class="check"><button class="chk-toggle${isChecked ? " on" : ""}" data-section="${section}" data-index="${i}" title="Отметить как учтено">${isChecked ? "✓" : ""}</button></td>`;
-    const qty = `<input type="number" min="0" value="${counts[key]}" class="countInput" data-section="${section}" data-index="${i}"${!canEditCurrent() ? " readonly" : ""}>`;
-    const pm = (t) => `<button class="btn ${t}" data-section="${section}" data-index="${i}" title="Указать количество">${t === "minus" ? "–" : "+"}</button>`;
+    // ПК: − / + меняют на 1 сразу; клик по числу — окно количества (то же, что на телефоне)
+    const qty = `<button type="button" class="ca-num" data-section="${section}" data-index="${i}" title="Указать количество"${!canEditCurrent() ? " disabled" : ""}>${counts[key]}</button>`;
+    const pm = (t) => `<button class="btn ${t}" data-section="${section}" data-index="${i}" title="${t === "minus" ? "Меньше на 1" : "Больше на 1"}">${t === "minus" ? "–" : "+"}</button>`;
     const del = `<button class="ca-del-badge" data-section="${section}" data-index="${i}" title="Удалить строку">🗑</button>`;
     // ПК: ✓ · Код (клик — копия) · Наименование · 1С · − Шт + · 🗑 (видна при наведении)
     if (caPcView()) tr.innerHTML = chk
@@ -172,110 +173,28 @@ function handleCountClick(e) {
 }
 document.getElementById("body-parts").addEventListener("click", handleCountClick);
 
-/* ==================== Учёт: «–»/«+» открывают окно ввода количества ==================== */
-function setupQtyButtons(tbody) {
-  tbody.addEventListener("click", (e) => {
-    const btn = e.target.closest(".btn.plus, .btn.minus");
-    if (!btn) return;
-    if (!canEditCurrent()) return;
-    openQtyAdjust(btn.dataset.section, Number(btn.dataset.index), btn.classList.contains("plus") ? "plus" : "minus");
-  });
-}
-setupQtyButtons(document.getElementById("body-parts"));
-
-function handleCountEdit(e) {
-  const input = e.target.closest(".countInput");
-  if (!input) return;
-  if (!canEditCurrent()) { renderSection(input.dataset.section); return; }
-  const section = input.dataset.section;
-  const index = parseInt(input.dataset.index, 10);
-  const item = itemAt(section, index);
+/* ==================== Учёт на ПК: «–»/«+» — на 1 сразу, число — окно количества ====================
+   «–» на 1 штуке спрашивает, убрать ли позицию. */
+document.getElementById("body-parts").addEventListener("click", (e) => {
+  const num = e.target.closest(".ca-num");
+  if (num) { openCaQty(num.dataset.section, Number(num.dataset.index)); return; }
+  const btn = e.target.closest(".btn.plus, .btn.minus");
+  if (!btn || !canEditCurrent()) return;
+  const section = btn.dataset.section, index = Number(btn.dataset.index), item = itemAt(section, index);
   if (!item) return;
-  const key = countKey(section, item);
-  const raw = input.value.trim();
-  let val = parseInt(raw, 10);
-  if (raw === "" || isNaN(val) || val <= 0) {
-    // Стёрли количество (или поставили 0) — позиция целиком удаляется
-    // из списка, как и при списании кнопкой «–» до нуля.
+  const key = countKey(section, item), cur = counts[key] || 0;
+  if (btn.classList.contains("minus") && cur <= 1) {
+    if (!confirm("Убрать «" + item.name + "» из заявки?")) return;
     pushHistory();
     sections[section].splice(index, 1);
-    delete counts[key];
-    delete checked[key];
+    delete counts[key]; delete checked[key];
     selectedCA[section].delete(key);
-    persistCurrent();
-    renderSection(section);
-    return;
-  }
-  pushHistory();
-  counts[key] = val;
-  persistCurrent();
-  renderSection(section);
-}
-document.getElementById("body-parts").addEventListener("change", handleCountEdit);
-document.getElementById("body-parts").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && e.target.classList.contains("countInput")) e.target.blur();
-});
-
-/* ==================== Учёт: списать / добавить количество через модалку ====================
-   Кнопки «–» и «+» открывают модалку, где вводится, сколько списать или добавить.
-   Если после списания количество становится 0 или меньше — позиция удаляется из списка. */
-let pendingQtyAdjust = null; // { section, index, mode: 'plus'|'minus' }
-const qtyAdjustInput = document.getElementById("qtyAdjustInput");
-
-function openQtyAdjust(section, index, mode) {
-  const item = itemAt(section, index);
-  if (!item || !canEditCurrent()) return;
-  const key = countKey(section, item);
-  const current = counts[key] || 0;
-  pendingQtyAdjust = { section, index, mode };
-  document.getElementById("qtyAdjustTitle").textContent = (mode === "plus" ? "Добавить: " : "Списать: ") + item.name;
-  document.getElementById("qtyAdjustInfo").textContent = "Сейчас в учёте: " + current + " шт."
-    + (mode === "minus" ? " Если списать всё (или больше) — позиция будет удалена из списка." : "");
-  document.getElementById("qtyAdjustConfirm").textContent = mode === "plus" ? "Добавить" : "Списать";
-  document.getElementById("qtyAdjustConfirm").style.background = mode === "plus" ? "var(--accent)" : "var(--danger)";
-  qtyAdjustInput.value = "";
-  openModal("qtyAdjustOverlay");
-  // фокус сразу, в рамках нажатия: иначе iOS не показывает клавиатуру
-  qtyAdjustInput.focus();
-  setTimeout(() => qtyAdjustInput.focus(), 60);
-}
-function closeQtyAdjust() {
-  pendingQtyAdjust = null;
-  closeModal("qtyAdjustOverlay");
-}
-document.getElementById("qtyAdjustCancel").addEventListener("click", closeQtyAdjust);
-document.getElementById("qtyAdjustOverlay").addEventListener("click", (e) => {
-  if (e.target.id === "qtyAdjustOverlay") closeQtyAdjust();
-});
-function applyQtyAdjust() {
-  if (!pendingQtyAdjust) return;
-  const { section, index, mode } = pendingQtyAdjust;
-  const item = itemAt(section, index);
-  if (!item) { closeQtyAdjust(); return; }
-  const key = countKey(section, item);
-  const val = parseInt(qtyAdjustInput.value, 10);
-  if (isNaN(val) || val <= 0) { qtyAdjustInput.focus(); return; }
-  pushHistory();
-  if (mode === "plus") {
-    counts[key] = (counts[key] || 0) + val;
   } else {
-    const newVal = (counts[key] || 0) - val;
-    if (newVal <= 0) {
-      sections[section].splice(index, 1);
-      delete counts[key];
-      delete checked[key];
-      selectedCA[section].delete(key);
-    } else {
-      counts[key] = newVal;
-    }
+    pushHistory();
+    counts[key] = cur + (btn.classList.contains("plus") ? 1 : -1);
   }
   persistCurrent();
   renderSection(section);
-  closeQtyAdjust();
-}
-document.getElementById("qtyAdjustConfirm").addEventListener("click", applyQtyAdjust);
-qtyAdjustInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") applyQtyAdjust();
 });
 
 let pendingDelete = null; // { kind: 'reset'|'warehouse'|'onec'|'ticket', section, index }

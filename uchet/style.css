@@ -622,36 +622,6 @@
   .sync-help { font-size: 12px; color:var(--muted); text-align: left; line-height: 1.5; margin-top: 10px; }
   .sync-help a { color:var(--accent); }
   .sync-help ol { margin: 4px 0; padding-left: 18px; }
-  .sync-history-list {
-    max-height: 55vh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    text-align: left;
-    border:1px solid var(--border);
-    border-radius:8px;
-  }
-  .sync-history-empty { padding: 14px 10px; font-size: 13px; color:var(--muted); }
-  .sync-history-entry { position: relative; padding: 8px 22px 8px 10px; border-bottom:1px solid var(--border); }
-  .sync-history-entry:last-child { border-bottom:none; }
-  /* Маленькая точка в правом нижнем углу записи: зелёная — сохранилось,
-     красная — попытка не удалась (данные никуда не делись, ждут повтора). */
-  .sync-history-dot {
-    position: absolute;
-    right: 8px; bottom: 8px;
-    width: 8px; height: 8px;
-    border-radius:50%;
-  }
-  .sync-history-dot.ok { background:var(--ok); }
-  .sync-history-dot.err { background:var(--danger); }
-  /* Янтарная — данные с сервера были устаревшими и намеренно не применены */
-  .sync-history-dot.warn { background:var(--warn); }
-  /* Синяя — обычное сохранение на самом устройстве (без сервера) */
-  .sync-history-dot.local { background:var(--accent); }
-  .sync-history-head {
-    display: flex; justify-content: space-between; align-items: baseline;
-    font-size: 13px; gap: 8px; margin-bottom: 4px;
-  }
-  .sync-history-head span { color:var(--muted); font-size: 12px; }
   /* ==================== Карточка позиции (сравнение / перемещение) ====
      По наброску: код слева сверху, версия модели справа сверху, название
      по центру, снизу два блока с остатками и кнопка действия. */
@@ -719,10 +689,6 @@
   .cmp-add.added { background:var(--ok); }
   .cmp-add.danger { background:var(--s-new-bg); color:var(--muted); font-size: 15px; }
   .cmp-add.danger:active { background:var(--line-strong); }
-  .sync-history-body {
-    margin: 0; font-family: inherit; white-space: pre-wrap; word-break: break-word;
-    font-size: 12px; color:var(--fg); line-height: 1.5;
-  }
   .main-name { line-height: 1.25; }
   .alt-name { color:var(--ok-ink); font-size: 13px; line-height: 1.25; margin-top: 2px; }
   .alt-name .alt-code { font-family: monospace; font-size: 12px; opacity: 0.85; }
@@ -905,7 +871,6 @@
   .mono-field { font-family: monospace; }
   .bg-neutral { background:var(--s-new-bg); }
   .bg-danger-soft { background:var(--s-rejected-bg); }
-  .file-input { width: 100%; font-size: 13px; }
   .suggest-box-inset { left: 20px; right: 20px; }
   .flex-row { display: flex; gap: 10px; }
   .flex-row.gap-8 { gap: 8px; }
@@ -1030,7 +995,6 @@ body.no-ticket .sticky-top { display: none; }
 
 /* Режим сменщика: только добавление и просмотр */
 body.shift-ro .ca-del-badge, body.shift-ro #undoBtn, body.shift-ro #redoBtn, body.role-shift:not(.role-foreman) #tabWarehouseBtn, body.role-shift #tabOneCBtn, body.role-shift #backupSaveBtn, body.role-shift #backupLoadBtn, body.role-shift .shift-hide { display: none !important; }
-body.shift-ro .countInput { pointer-events: none; }
 body.shift-ro .btn.plus, body.shift-ro .btn.minus { display: none !important; }
 
 /* Поле количества в блоке добавления: компактное (оно text, а не number, поэтому общие правила
@@ -1094,7 +1058,6 @@ body:not(.ca-search-collapsed) .ca-search-toggle, body:not([data-tab="consumptio
 }
 
 /* История сохранений: аккаунт рядом с цветной точкой; кнопка истории в списке заявок */
-.sync-history-by { position: absolute; right: 22px; bottom: 5px; font-size: 12px; color: var(--muted); }
 .u-list .t-tools .history-btn { margin-left: auto; margin-right: 8px; }
 
 /* Вложенный выбор в меню разделов: Учёт потребления → Учёт / Склад / 1С */
@@ -1200,37 +1163,6 @@ td.wh-empty { text-align: center; color: var(--muted); padding: 18px 8px; }
 .t-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
 .t-foot .t-author { margin-top: 0; }
 
-/* ==================== «Учёт»: колонка «Шт» (все правила здесь) ====================
-   Сверху число во весь прямоугольник, под ним «–» и «+» в один ряд с перегородкой. */
-td.count-merged { width: 84px; padding: 0; vertical-align: middle; }
-.count-tier { display: flex; align-items: center; justify-content: center; }
-.count-tier + .count-tier { border-top: 1px solid var(--border); }
-td.count-merged .count-tier-num { padding: 0; }
-td.count-merged .count-tier-num input.countInput {
-  display: block; width: 100% !important; min-width: 0; height: 32px; margin: 0; padding: 0 2px;
-  border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  text-align: center; font-weight: 700; font-size: 20px !important;
-}
-td.count-merged .count-tier-num input.countInput:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* Остаток 1С — маленьким тусклым числом в правом верхнем углу поля количества. Поле по-прежнему
-   на весь прямоугольник (тап в любом месте — правка количества): подпись нажатия не перехватывает. */
-td.count-merged .count-tier-num.has-stock { position: relative; }
-.count-tier-num .count-stock {
-  position: absolute; top: 1px; right: 3px; line-height: 1;
-  pointer-events: none; white-space: nowrap; font-size: 10px; font-weight: 500; color: var(--muted);
-}
-.count-tier-pm { display: flex; align-items: stretch; }
-td.count-merged .count-tier-pm .btn { flex: 1 1 50%; width: 50%; height: auto; padding: 3px 0; border-radius: 0; font-size: 16px; line-height: 1; }
-.count-tier-pm .btn.plus { border-right: 0; }
-.count-tier-pm .btn.minus { border-right: 1px solid var(--border); }
-body.shift-ro .count-tier-pm { display: none !important; }
-@media (max-width: 899px) {
-  td.count-merged { width: 61px; padding-left: 1px; padding-right: 1px; }
-  td.count-merged .count-tier-num input.countInput { font-size: 18px !important; }
-  .count-tier-num .count-stock { font-size: 9px; right: 2px; }
-  td.count-merged .count-tier-pm .btn { padding: 6px 0; font-size: 17px; }
-}
-
 /* Телефон: таблицы «Склада» и «1С» строго по ширине экрана, без прокрутки влево-вправо.
    Ширины колонок фиксированы, длинные слова в названии переносятся. */
 @media (max-width: 899px) {
@@ -1289,8 +1221,6 @@ a.tab-btn { display: block; box-sizing: border-box; text-decoration: none; color
 
 .u-list .tool-btn[hidden] { display: none; }
 
-.model-switch.hist-filter { height: auto; min-height: 40px; }
-.model-switch.hist-filter .ms-opt { white-space: normal; line-height: 1.15; padding: 4px 4px; }
 /* Лупа: размер иконки фиксированный — Safari ужимал svg во flex-кнопке до точки */
 .ca-search-toggle { padding: 0; }
 .ca-search-toggle svg { display: block; flex: 0 0 20px; width: 20px; height: 20px; min-width: 20px; min-height: 20px; }
@@ -1368,7 +1298,6 @@ body.inv-mode.inv-search-collapsed #invSearchToggle { display: inline-flex !impo
 
 /* Карточка заявки: кружок справа от номера — личная пометка по галочкам «учтено»
    (зелёный — отмечены все позиции, красный — не все; у пустой заявки нет) */
-.t-num { display: inline-flex; align-items: center; gap: 7px; flex: none; }
 
 /* ==================== Заказы ремонтников (только hleb) ====================
    Раскладка как у инвентаризации: слева список заказов, справа выбранный; на телефоне — два экрана. */
@@ -1694,13 +1623,6 @@ button.pf-row[aria-expanded="true"] .pf-chev { transform: rotate(90deg); }
 .wh-ph-img { flex: 1 1 0; min-width: 0; border-radius: 8px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: zoom-in; }
 .wh-ph-img img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 @media (min-width: 900px) { .wh-ph-grid { grid-template-columns: minmax(0, 1fr) 70px 80px 48px; grid-template-rows: 44px 110px; } }
-/* фото в окне правки позиции */
-.wh-edit-photo { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-.wh-edit-photo .util { flex: none; width: auto; height: 36px; padding: 0 12px; margin-top: 0; }
-.wh-edit-photo-prev { width: 96px; height: 72px; border-radius: 8px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
-  overflow: hidden; cursor: zoom-in; }
-.wh-edit-photo-prev[hidden] { display: none; }
-.wh-edit-photo-prev img { max-width: 100%; max-height: 100%; object-fit: contain; }
 /* «Склад»: каждая позиция — отдельная карточка, между карточками — зазор (проще отличать одну от другой) */
 #viewWarehouse table { border-collapse: separate; border-spacing: 0 8px; margin-top: -8px; }
 #viewWarehouse tbody { background: transparent; outline: none; }
@@ -1726,12 +1648,6 @@ button.pf-row[aria-expanded="true"] .pf-chev { transform: rotate(90deg); }
 /* «1С»: на телефоне «+ Позиция» — просто «+», чтобы рядом с «Импортом» влезало в строку */
 @media (max-width: 600px) { .oc-add-txt { display: none; } button.util.oc-add-btn { min-width: 36px; font-size: 18px; font-weight: 700; padding-left: 10px; padding-right: 10px; } }
 /* окно правки позиции «Склада»: категория и узлы — подпись слева, поле справа (компактно) */
-#whEditOverlay .wh-edit-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-#whEditOverlay .wh-edit-row > .field-label { flex: 0 0 84px; margin: 0; text-align: left; }
-#whEditOverlay .wh-edit-row > .wh-edit-cat-wrap, #whEditOverlay .wh-edit-row > .wh-edit-group { flex: 1 1 auto; min-width: 0; margin: 0; }
-#whEditOverlay .wh-edit-row .wh-edit-cat-btn { min-height: 40px; font-size: 16px; }
-#whEditOverlay .wh-edit-row select.wh-edit-group { height: 40px; padding: 0 10px; line-height: normal; font-weight: 700; }
-#whEditGroupWrap { margin-bottom: 4px; }
 /* код в карточке «Склада» (и у ремонтника): несколько кодов — в строку через «/», каждый копируется отдельно;
    не влезает — шрифт мельче по ширине ячейки (--n — длина в знаках, моноширинный знак ≈ 0,62 em), не меньше 8 px */
 .wh-ph-code, .zk-ph-code { container-type: inline-size; }
@@ -1750,10 +1666,6 @@ button.pf-row[aria-expanded="true"] .pf-chev { transform: rotate(90deg); }
 .wh-edit-model-wrap:has(#whEditModel.open) .wh-edit-cat-btn::after { transform: rotate(-135deg); margin-top: 4px; }
 /* модели в карточке — по одной; не влезают в строку (три) — переносятся */
 .wh-ph-model, .zk-ph-model { flex-wrap: wrap; align-content: center; gap: 0 5px; line-height: 1.15; text-align: center; }
-/* окно правки позиции «Склада» — светлее фона, в одном стиле с подсказками при добавлении деталей в «Учёте» */
-#whEditOverlay .modal-box { background: var(--suggest-bg); border: 1px solid var(--line-strong); }
-#whEditOverlay .modal-box input[type="text"], #whEditOverlay .modal-box select, #whEditOverlay .wh-edit-cat-btn, #whEditOverlay .modal-actions .confirm-no { background: var(--surface); }
-#whEditPhotoWrap { margin-top: 10px; }
 /* «Склад»: строка фильтров (категория, узел, ✎, ↶ ↷) прилипает под строкой поиска, как и она.
    body — overflow-x: clip, а не hidden: hidden делает body прокручиваемым блоком, и sticky не работает. */
 html body { overflow-x: clip; }
@@ -1780,7 +1692,6 @@ html body { overflow-x: clip; }
 .ord-note-open:hover { background: #FFF1E8; }
 @media (prefers-reduced-motion: reduce) { .ord-note, .ord-note.show, .ord-note-bell { animation: none; transition: opacity .2s; transform: none; } }
 /* «В коробке: N» (поле box) — пока только на ПК: своя ячейка между кодом и моделью; фото — под моделью, остатком и ⋮, как у всех */
-#whEditOverlay .wh-edit-row > #whEditBox { flex: 1 1 auto; min-width: 0; height: 40px; margin: 0; }
 .wh-ph-box { display: none; }
 @media (min-width: 900px) {
   .wh-ph-grid.has-box { grid-template-columns: minmax(0, 1fr) auto 70px 80px 48px; }
@@ -2290,9 +2201,10 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
   #body-parts td.ca-step .btn.minus { border-radius: 10px 0 0 10px; }
   #body-parts td.ca-step .btn.plus { border-radius: 0 10px 10px 0; }
   #body-parts td.ca-step .btn:hover { background: var(--surface-2); color: var(--fg); }
-  #body-parts td.ca-step .countInput { display: inline-block; vertical-align: middle; width: 48px; height: 34px; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--line-strong); border-left: 0; border-right: 0; border-radius: 0;
-    background: var(--surface); color: var(--fg); text-align: center; font-size: 16px; font-weight: 700; -moz-appearance: textfield; }
-  #body-parts td.ca-step .countInput::-webkit-inner-spin-button, #body-parts td.ca-step .countInput::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #body-parts td.ca-step .ca-num { display: inline-block; vertical-align: middle; min-width: 48px; height: 34px; margin: 0; padding: 0 6px; box-sizing: border-box; border: 1px solid var(--line-strong); border-left: 0; border-right: 0; border-radius: 0;
+    background: var(--surface); color: var(--fg); text-align: center; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+  #body-parts td.ca-step .ca-num:hover { background: var(--surface-2); }
+  #body-parts td.ca-step .ca-num:disabled { cursor: default; background: var(--surface); }
   #body-parts td.ca-del-col { text-align: center; }
   #body-parts td.ca-del-col .ca-del-badge { position: static; transform: none; width: 28px; height: 28px; opacity: 0; transition: opacity .12s; }
   #body-parts tr:hover td.ca-del-col .ca-del-badge, #body-parts td.ca-del-col .ca-del-badge:focus-visible { opacity: .75; }
@@ -2474,3 +2386,87 @@ body.role-foreman #whPrintBtn { display: none !important; }
 .menu-panel.list.wh-menu-panel .mi { width: 20px; text-align: center; }
 .menu-panel.list.wh-menu-panel .wh-del { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; color: var(--danger); background: none; }
 .menu-panel.list.wh-menu-panel .wh-del:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+
+/* ==================== Новая заявка (20.12): Сегодня / Завтра / Другая дата ==================== */
+.nt-box { max-width: 420px; }
+.nt-date { margin-bottom: 8px; }
+.nt-sub { font-size: 13px; color: var(--muted); margin: 2px 2px 12px; }
+.nt-box #newTicketNote { margin-bottom: 12px; }
+
+/* ==================== Окно «Деталь» (правка позиции склада, 20.12) ====================
+   Группы как в настройках iPhone: подпись слева, поле справа, строки через тонкую линию. */
+.we-box { max-width: 480px; background: var(--suggest-bg); }
+.we-gt { margin: 12px 4px 5px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.we-box .acc-head + .we-gt { margin-top: 4px; }
+.we-grp { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.we-grp [hidden] { display: none !important; }
+#whEditOverlay .wh-edit-row { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 4px 12px; box-sizing: border-box; }
+#whEditOverlay .we-grp > .wh-edit-row + .wh-edit-row, #whEditOverlay .we-grp > div > div > .wh-edit-row, #whEditOverlay #whEditGroupWrap + .wh-edit-row { border-top: 1px solid var(--line); }
+#whEditOverlay .wh-edit-row > .field-label { flex: 0 0 96px; margin: 0; font-size: 14px; color: var(--muted); text-align: left; }
+#whEditOverlay .wh-edit-row > input, #whEditOverlay .wh-edit-row > .wh-edit-cat-wrap, #whEditOverlay .wh-edit-row > .wh-edit-group, #whEditOverlay .we-dims { flex: 1 1 auto; min-width: 0; margin: 0; }
+#whEditOverlay .wh-edit-row > input { height: 38px; padding: 0 2px; border: 0; background: transparent; font-size: 16px; box-shadow: none; }
+#whEditOverlay .wh-edit-row > input:focus { outline: none; }
+#whEditOverlay .wh-edit-row .wh-edit-cat-btn { min-height: 38px; padding: 0 2px; border: 0; background: transparent; font-size: 16px; font-weight: 500; box-shadow: none; }
+#whEditOverlay .wh-edit-row select.wh-edit-group { height: 38px; padding: 0; border: 0; background: transparent; font-size: 16px; font-weight: 500; }
+.we-dims { display: flex; gap: 6px; }
+.we-dims input { flex: 1 1 0; min-width: 0; height: 34px; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--surface-2); color: var(--fg); text-align: center; font: inherit; font-size: 15px; -moz-appearance: textfield; }
+.we-dims input::-webkit-inner-spin-button, .we-dims input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#whEditOverlay #whEditSuggestBox:not(.open) { display: none; }
+/* фото — две плитки 96×96: пустая — «+» пунктиром, с фото — картинка, ✕ в углу, «Заменить» снизу */
+.we-photos { display: flex; gap: 10px; }
+.wh-edit-photo { position: relative; width: 96px; height: 96px; border-radius: 12px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+.wh-edit-photo.empty { border: 1.5px dashed var(--line-strong); }
+.wh-edit-photo-prev { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #fff; cursor: zoom-in; }
+.wh-edit-photo-prev[hidden] { display: none; }
+.wh-edit-photo-prev img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.wh-edit-photo .wep-add { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; border: 0; background: rgba(22,26,34,.55); color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.wh-edit-photo.empty .wep-add { top: 0; height: auto; background: none; color: var(--muted); font-size: 30px; font-weight: 400; }
+.wh-edit-photo .wep-del { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgba(22,26,34,.6); color: #fff; font-size: 12px; cursor: pointer; }
+.wh-edit-photo .wep-del[hidden] { display: none; }
+.we-save { margin-top: 16px; }
+
+/* ==================== Остатки 1С (импорт, 20.12): карточка на склад ==================== */
+.oi-box { max-width: 460px; }
+.oi-card { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.oi-txt { flex: 1 1 auto; min-width: 0; }
+.oi-txt b { display: block; font-size: 15px; }
+.oi-txt small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.oi-txt small.oi-ok { color: var(--ok); font-weight: 600; }
+.oi-txt small.oi-bad { color: var(--danger); }
+.oi-file { flex: none; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; font-size: 13px; white-space: nowrap; }
+.oi-card:active .oi-file { opacity: .75; }
+.oi-note { margin: 6px 2px 12px; }
+.caq-done:disabled { opacity: .45; cursor: default; }
+.oc-more-wrap { position: relative; }
+.oc-more-panel { min-width: 200px; }
+
+/* ==================== История сохранений (20.12): лента по дням ====================
+   Запись: время · что изменилось (по разделам) · кто и где; нажатие — подробности по позициям. */
+.sh-box { max-width: 520px; }
+.sh-chips { display: flex; gap: 6px; margin-bottom: 6px; overflow-x: auto; }
+.sh-chips button { flex: none; padding: 6px 11px; border: 0; border-radius: 14px; background: var(--seg-track); color: var(--fg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sh-chips button.on { background: var(--fg); color: var(--bg); }
+.sync-history-list { max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch; text-align: left; }
+.sync-history-empty { padding: 14px 4px; font-size: 13px; color: var(--muted); }
+.sh-day { margin: 12px 4px 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.sh-ev { display: flex; align-items: flex-start; gap: 10px; width: 100%; margin-bottom: 6px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.sh-t { flex: 0 0 40px; padding-top: 1px; font-size: 12px; color: var(--muted); }
+.sh-main { flex: 1 1 auto; min-width: 0; }
+.sh-main b { display: block; font-size: 14px; line-height: 1.3; word-break: break-word; }
+.sh-main small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.sh-ev .sync-history-body { display: none; margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); font-family: inherit; font-size: 12px; line-height: 1.5;
+  color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+.sh-ev.open .sync-history-body { display: block; }
+.sync-history-dot { flex: none; width: 16px; text-align: center; color: var(--muted); font-size: 16px; line-height: 18px; transition: transform .15s; }
+.sh-ev.open .sync-history-dot { transform: rotate(90deg); }
+.sh-ev.err { border-color: var(--danger); }
+.sh-ev.err .sync-history-dot { color: var(--danger); font-weight: 700; transform: none; }
+.sh-ev.err small { color: var(--danger); }
+.sh-ev.warn .sync-history-dot { color: var(--warn); transform: none; }
+.nt-box, .we-box, .oi-box, .sh-box { text-align: left; }
+.nt-seg { display: flex; gap: 2px; height: 40px; margin-bottom: 8px; padding: 2px; box-sizing: border-box; border-radius: 10px; background: var(--seg-track); }
+.nt-seg[hidden] { display: none; }
+.nt-seg .ms-opt { flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0 2px; font-weight: 600; cursor: pointer; border: 0; border-radius: 8px; background: transparent; color: var(--muted); box-shadow: none; font-size: 14px; }
+.nt-seg .ms-opt.active { background: var(--seg-on); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }

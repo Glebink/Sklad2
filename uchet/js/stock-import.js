@@ -148,17 +148,28 @@ function findOcItemByName(name) {
   return i === -1 ? null : { section: "parts", index: i };
 }
 function stockInfo(st) {
-  if (!st || !st.rows) return "";
-  const d = new Date(st.savedAt);
-  return `Загружено ${st.rows.length} позиций (${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}).`;
+  if (!st || !st.rows) return "ещё не загружен";
+  const d = new Date(st.savedAt), p2 = (n) => String(n).padStart(2, "0");
+  return `${st.rows.length} поз. · ${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+// что загружено сейчас: «Ферма» — позиций во вкладке «1С», два других склада — сколько и когда
+function ocImportInfo(id) {
+  if (id === "ocImportFile") return "мой склад · в 1С " + onec.parts.length + " поз.";
+  return stockInfo(id === "ocImportFileBest" ? bestStock : csStock);
+}
+const OC_IMPORT_FILES = ["ocImportFile", "ocImportFileBest", "ocImportFileCs"];
+function ocImportRunState() {
+  document.getElementById("ocImportRun").disabled = !(ocImportFileRows || ocImportFileRowsBest || ocImportFileRowsCs);
 }
 function openOcImport() {
-  ["ocImportFile", "ocImportFileBest", "ocImportFileCs"].forEach((id) => { document.getElementById(id).value = ""; });
+  document.getElementById("ocMorePanel").classList.remove("open");
   ocImportFileRows = ocImportFileRowsBest = ocImportFileRowsCs = null;
-  document.getElementById("ocImportFileInfo").textContent = "";
-  // что уже загружено по второму и третьему складу и когда
-  document.getElementById("ocImportFileBestInfo").textContent = stockInfo(bestStock);
-  document.getElementById("ocImportFileCsInfo").textContent = stockInfo(csStock);
+  OC_IMPORT_FILES.forEach((id) => {
+    document.getElementById(id).value = "";
+    const info = document.getElementById(id + "Info");
+    info.textContent = ocImportInfo(id); info.className = "";
+  });
+  ocImportRunState();
   openModal("ocImportOverlay");
 }
 function closeOcImport() {
@@ -169,24 +180,29 @@ document.getElementById("ocImportClose").addEventListener("click", closeOcImport
 document.getElementById("ocImportOverlay").addEventListener("click", (e) => {
   if (e.target.id === "ocImportOverlay") closeOcImport();
 });
-// Файлы трёх складов: читаются при выборе, а применяются только по «Импортировать» —
+// «⋯» вкладки «1С»
+document.getElementById("ocMoreBtn").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("ocMorePanel").classList.toggle("open"); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".oc-more-wrap")) document.getElementById("ocMorePanel").classList.remove("open"); });
+// Файлы трёх складов: читаются при выборе, а применяются только по «Загрузить выбранные» —
 // любой склад можно загрузить отдельно, без остальных.
 let ocImportFileRows = null, ocImportFileRowsBest = null, ocImportFileRowsCs = null;
 function bindStockFile(inputId, infoId, set) {
   document.getElementById(inputId).addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
     const info = document.getElementById(infoId);
-    set(null);
-    if (!file) { info.textContent = ""; return; }
+    set(null); ocImportRunState();
+    info.className = "";
+    if (!file) { info.textContent = ocImportInfo(inputId); return; }
     info.textContent = "Читаю файл…";
     try {
       const rows = await parseXlsxFile(file);
-      set(rows);
+      set(rows); ocImportRunState();
       const withQty = rows.filter((r) => r.qty > 0).length;
-      info.textContent = `Файл прочитан: ${rows.length} строк (с остатком — ${withQty}). Нажмите «Импортировать».`;
+      info.textContent = `Файл прочитан: ${rows.length} строк, с остатком ${withQty}`;
+      info.className = "oi-ok";
     } catch (err) {
       info.textContent = "Не удалось прочитать файл: " + err.message;
-      alert("Не удалось прочитать файл .xlsx: " + err.message);
+      info.className = "oi-bad";
     }
   });
 }
@@ -270,6 +286,7 @@ function transferAsText() {
   ).join("\n");
 }
 document.getElementById("ocTransferBtn").addEventListener("click", () => {
+  document.getElementById("ocMorePanel").classList.remove("open");
   openModal("ocTransferOverlay");
   renderTransferList();
 });
@@ -432,6 +449,7 @@ function isInTransfer(r) {
   );
 }
 document.getElementById("ocCompareBtn").addEventListener("click", () => {
+  document.getElementById("ocMorePanel").classList.remove("open");
   document.getElementById("ocCompareSearch").value = "";
   document.getElementById("ocCompareLimit").value = ocCmp.limit === "" || ocCmp.limit == null ? "" : ocCmp.limit;
   openModal("ocCompareOverlay");

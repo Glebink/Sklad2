@@ -570,6 +570,7 @@ function normKeys(s) {
     .filter((k) => k && !seen.has(k.toLowerCase()) && seen.add(k.toLowerCase())).join(", ");
 }
 let whEditingTarget = null;
+const WH_DIM_IDS = ["whEditDimL", "whEditDimW", "whEditDimH"];
 /* фото в окне правки — два места: 1 — деталь на самокате (photo), 2 — сама деталь (photo2). Путь в бакете part_photos;
    «Загрузить» — сжатие до 1200 px, файл в «wh/…»; «Убрать» — только ссылка (файл остаётся: фото каталога может быть у нескольких позиций) */
 let whEditPhotos = ["", ""];
@@ -580,7 +581,8 @@ function whEditPhotoShow() {
     img.removeAttribute("src");
     if (ph) { img.dataset.partPhoto = ph; fillPartPhotos(prev, window.Auth && Auth.sb); } else delete img.dataset.partPhoto;
     row.querySelector(".wep-del").hidden = !ph;
-    row.querySelector(".wep-add").textContent = ph ? "Заменить" : "Загрузить";
+    row.querySelector(".wep-add").textContent = ph ? "Заменить" : "+";
+    row.classList.toggle("empty", !ph);
   });
 }
 document.getElementById("whEditPhotoWrap").addEventListener("click", (e) => {
@@ -597,7 +599,7 @@ document.getElementById("whEditPhotoWrap").addEventListener("change", async (e) 
   const k = +row.dataset.slot, btn = row.querySelector(".wep-add");
   e.target.value = "";
   if (!f) return;
-  btn.disabled = true; btn.textContent = "Загружаю…";
+  btn.disabled = true; btn.textContent = "…";
   try {
     const blob = await shrinkImage(f, 1200);
     const path = "wh/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
@@ -622,9 +624,9 @@ function openWhEdit(section, index) {
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
   document.getElementById("whEditBox").value = item.box || "";
-  document.getElementById("whEditBoxWrap").hidden = !canEditKeys();
-  document.getElementById("whEditDims").value = Array.isArray(item.dims) ? item.dims.join("/") : "";
-  document.getElementById("whEditDimsWrap").hidden = !canEditKeys();
+  const dm = Array.isArray(item.dims) ? item.dims : [];
+  WH_DIM_IDS.forEach((id, k) => { document.getElementById(id).value = dm[k] || ""; });
+  document.getElementById("whEditBoxGrp").hidden = !canEditKeys();
   document.getElementById("whEditPhotoWrap").hidden = !canEditKeys();
   whEditPhotos = [item.photo || "", item.photo2 || ""];
   whEditPhotoShow();
@@ -659,12 +661,12 @@ document.getElementById("whEditSave").addEventListener("click", () => {
     }
   }
 
-  // размер коробки: три числа (мм) через «/», «x» или пробел
+  // размер коробки: три поля Д / Ш / В (мм) — заполнены все три или ни одного
   let dims = null;
-  const dimsRaw = canEditKeys() ? document.getElementById("whEditDims").value.trim() : "";
-  if (dimsRaw) {
-    const n = dimsRaw.split(/[\/xх×*\s]+/i).filter(Boolean).map((v) => Math.round(Number(v.replace(",", "."))));
-    if (n.length !== 3 || !n.every((v) => v > 0)) { alert("Размер Д/Ш/В — три числа в мм через «/», например 500/310/250."); return; }
+  const dimsRaw = canEditKeys() ? WH_DIM_IDS.map((id) => String(document.getElementById(id).value).trim()) : [];
+  if (dimsRaw.some(Boolean)) {
+    const n = dimsRaw.map((v) => Math.round(Number(v.replace(",", "."))));
+    if (!n.every((v) => v > 0)) { alert("Размер коробки — заполните все три поля: длина, ширина, высота в мм."); return; }
     dims = n;
   }
   pushWhHistory();

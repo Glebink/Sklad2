@@ -154,20 +154,35 @@ document.getElementById("ticketNewBtn").addEventListener("click", () => {
   const own = shiftTodayTicket();
   if (own) { selectTicket(own); alert("На сегодня заявка уже есть. Добавляйте позиции в неё."); return; }
   const hleb = MY_LOGIN === "hleb";
-  const note = document.getElementById("newTicketNote"), date = document.getElementById("newTicketDate");
+  const note = document.getElementById("newTicketNote");
   note.value = "";
   note.hidden = !hleb;
-  date.value = todayStr();
-  date.hidden = !hleb;            // дату заявки выбирает только hleb, у остальных — сегодня
-  updateNewTicketText();
+  document.getElementById("newTicketSeg").hidden = !hleb;   // дату выбирает только hleb, у остальных — сегодня
+  setNewTicketDay("0");
   openModal("newTicketOverlay");
 });
+/* Дата новой заявки: «Сегодня» / «Завтра» / «Другая дата» (тогда появляется календарь). */
+function setNewTicketDay(d) {
+  const date = document.getElementById("newTicketDate");
+  document.querySelectorAll("#newTicketSeg .ms-opt").forEach((b) => b.classList.toggle("active", b.dataset.d === d));
+  date.hidden = d !== "other";
+  if (d !== "other") date.value = mskDateStr(Number(d));
+  updateNewTicketText();
+}
+const WEEKDAYS = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 function updateNewTicketText() {
   const d = document.getElementById("newTicketDate").value || todayStr();
-  document.getElementById("newTicketText").textContent =
-    // номер — по дате: после всех заявок этой даты и раньше
-    "Создать новую заявку на учёт № " + (ticketKeys().filter((k) => k.slice(0, 10) <= d).length + 1) + " за " + formatFull(d) + "?";
+  const t = new Date(d + "T12:00");
+  // номер — по дате: после всех заявок этой даты и раньше
+  const n = ticketKeys().filter((k) => k.slice(0, 10) <= d).length + 1;
+  document.getElementById("newTicketText").textContent = "Заявка №" + n + " · " + WEEKDAYS[t.getDay()] + ", " + t.getDate() + " " + MONTHS_FULL_GEN[t.getMonth()]
+    + (d.slice(0, 4) !== todayStr().slice(0, 4) ? " " + d.slice(0, 4) : "");
 }
+document.getElementById("newTicketSeg").addEventListener("click", (e) => {
+  const b = e.target.closest(".ms-opt"); if (!b) return;
+  setNewTicketDay(b.dataset.d);
+  if (b.dataset.d === "other") { const i = document.getElementById("newTicketDate"); try { i.showPicker(); } catch (er) { i.focus(); } }
+});
 document.getElementById("newTicketDate").addEventListener("input", updateNewTicketText);
 document.getElementById("newTicketNo").addEventListener("click", () => closeModal("newTicketOverlay"));
 document.getElementById("newTicketOverlay").addEventListener("click", (e) => {

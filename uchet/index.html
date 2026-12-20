@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612200505">
-<link rel="stylesheet" href="../auth.css?v=2612200505">
+<link rel="stylesheet" href="style.css?v=2612200533">
+<link rel="stylesheet" href="../auth.css?v=2612200533">
 </head>
 <body class="app-uchet">
 
@@ -268,7 +268,15 @@
     <button class="iconbtn" id="ocRedoBtn" disabled title="Повторить действие">↷</button>
     <span class="oc-filter-label" id="ocFilterLabel"></span>
     <button class="util oc-add-btn" id="ocAddBtn" title="Добавить позицию в 1С вручную" aria-label="Добавить позицию">+<span class="oc-add-txt"> Позиция</span></button>
-    <button class="util" id="ocImportBtn" title="Импорт остатков из Excel">⬆ Импорт</button>
+    <button class="util" id="ocImportBtn" title="Загрузить остатки складов из Excel">⬆ Остатки</button>
+    <!-- «⋯» вкладки «1С»: сравнение остатков трёх складов и список на перемещение -->
+    <div class="menu-wrap oc-more-wrap">
+      <button type="button" class="iconbtn" id="ocMoreBtn" title="Ещё" aria-label="Ещё">⋯</button>
+      <div class="mod-panel oc-more-panel" id="ocMorePanel">
+        <button type="button" class="mod-item" id="ocCompareBtn">Сравнить остатки</button>
+        <button type="button" class="mod-item" id="ocTransferBtn">Перемещение</button>
+      </div>
+    </div>
     <div class="spacer"></div>
   </div>
   <div class="table-scroll">
@@ -399,16 +407,20 @@
 
 <div id="printArea"></div>
 
-<!-- Подтверждение создания заявки на учёт -->
-<div class="modal-overlay" id="newTicketOverlay">
-  <div class="modal-box">
-    <p id="newTicketText">Создать заявку на учёт?</p>
-    <input type="date" id="newTicketDate" class="full-w mb-10" title="Дата заявки" hidden>
-    <input type="text" id="newTicketNote" class="full-w" maxlength="60" placeholder="Комментарий (необязательно)" hidden>
-    <div class="modal-actions">
-      <button class="confirm-no" id="newTicketNo">Отмена</button>
-      <button class="confirm-yes accent" id="newTicketYes">Создать</button>
+<!-- Новая заявка на учёт — окно снизу (телефон) / по центру (ПК) -->
+<div class="modal-overlay sheet" id="newTicketOverlay">
+  <div class="modal-box wide nt-box">
+    <div class="acc-head"><h3 class="modal-title">Новая заявка</h3><button class="iconbtn acc-x" id="newTicketNo" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <!-- дату выбирает только hleb; у остальных — всегда сегодня -->
+    <div class="nt-seg" id="newTicketSeg" hidden>
+      <button type="button" class="ms-opt" data-d="0">Сегодня</button>
+      <button type="button" class="ms-opt" data-d="1">Завтра</button>
+      <button type="button" class="ms-opt" data-d="other">Другая дата</button>
     </div>
+    <input type="date" id="newTicketDate" class="full-w nt-date" title="Дата заявки" hidden>
+    <div class="nt-sub" id="newTicketText"></div>
+    <input type="text" id="newTicketNote" class="full-w" maxlength="60" placeholder="Комментарий (необязательно)" hidden>
+    <button type="button" class="caq-done" id="newTicketYes">Создать</button>
   </div>
 </div>
 
@@ -556,18 +568,6 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="qtyAdjustOverlay">
-  <div class="modal-box">
-    <p id="qtyAdjustTitle" class="modal-title">Списать</p>
-    <div class="sync-status-line mb-10" id="qtyAdjustInfo"></div>
-    <input type="number" id="qtyAdjustInput" min="1" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" placeholder="Количество" autocomplete="off">
-    <div class="modal-actions">
-      <button class="confirm-no" id="qtyAdjustCancel">Отмена</button>
-      <button class="confirm-yes accent" id="qtyAdjustConfirm">Применить</button>
-    </div>
-  </div>
-</div>
-
 <!-- Модалка истории по позиции -->
 <div class="modal-overlay" id="historyOverlay">
   <div class="modal-box wide">
@@ -584,79 +584,76 @@
   </div>
 </div>
 
-<!-- Модалка редактирования позиции склада -->
-<div class="modal-overlay" id="whEditOverlay">
-  <div class="modal-box">
-    <p>Изменить позицию на складе:</p>
-    <div class="field-label">Код</div>
-    <input type="text" id="whEditCode">
-    <div class="field-label">Наименование</div>
-    <input type="text" id="whEditName">
+<!-- Окно «Деталь» (правка позиции склада): группы Основное / Где искать / Коробка / Фото -->
+<div class="modal-overlay sheet" id="whEditOverlay">
+  <div class="modal-box wide we-box">
+    <div class="acc-head"><h3 class="modal-title">Деталь</h3><button class="iconbtn acc-x" id="whEditCancel" title="Закрыть без сохранения" aria-label="Закрыть">✕</button></div>
+    <div class="we-gt">Основное</div>
+    <div class="we-grp">
+      <label class="wh-edit-row"><span class="field-label">Код</span><input type="text" id="whEditCode" autocomplete="off"></label>
+      <label class="wh-edit-row"><span class="field-label">Название</span><input type="text" id="whEditName" autocomplete="off"></label>
+    </div>
     <div class="suggest-box suggest-box-inset" id="whEditSuggestBox"></div>
     <input type="number" id="whEditQty" min="0" hidden>
-    <!-- компактно: «Категория [список]», «Модель» с переключателем, «Узел 4.0 / 5.0 [список]» — подпись слева, поле справа -->
-    <div class="wh-edit-row">
-      <div class="field-label">Категория</div>
-      <!-- категория — раскрывающейся кнопкой со стрелкой -->
-      <div class="menu-wrap wh-edit-cat-wrap">
-        <button type="button" class="util wh-edit-cat-btn" id="whEditCatBtn"><span id="whEditCatLabel">—</span></button>
-        <div class="menu-panel list" id="whEditCat" data-value="">
-          <button type="button" class="util ms-opt" data-model="scooter">Самокаты</button>
-          <button type="button" class="util ms-opt" data-model="tool">Инструменты</button>
-          <button type="button" class="util ms-opt" data-model="cons">Расходники</button>
-          <button type="button" class="util ms-opt" data-model="cloth">Одежда</button>
-          <button type="button" class="util ms-opt" data-model="other">Остальное</button>
+    <div class="we-gt">Где искать</div>
+    <div class="we-grp">
+      <div class="wh-edit-row">
+        <span class="field-label">Категория</span>
+        <div class="menu-wrap wh-edit-cat-wrap">
+          <button type="button" class="util wh-edit-cat-btn" id="whEditCatBtn"><span id="whEditCatLabel">—</span></button>
+          <div class="menu-panel list" id="whEditCat" data-value="">
+            <button type="button" class="util ms-opt" data-model="scooter">Самокаты</button>
+            <button type="button" class="util ms-opt" data-model="tool">Инструменты</button>
+            <button type="button" class="util ms-opt" data-model="cons">Расходники</button>
+            <button type="button" class="util ms-opt" data-model="cloth">Одежда</button>
+            <button type="button" class="util ms-opt" data-model="other">Остальное</button>
+          </div>
+        </div>
+      </div>
+      <!-- модель — списком, можно отметить сколько угодно (повторное нажатие снимает) -->
+      <div class="wh-edit-row">
+        <span class="field-label">Модель</span>
+        <div class="menu-wrap wh-edit-cat-wrap wh-edit-model-wrap">
+          <button type="button" class="util wh-edit-cat-btn" id="whEditModelBtn"><span id="whEditModelLabel">—</span></button>
+          <div class="menu-panel list model-switch wh-edit-model-panel" id="whEditModel" data-value="" data-multi="1">
+            <button type="button" class="util ms-opt" data-model="YGW 4.0">4.0</button>
+            <button type="button" class="util ms-opt" data-model="YGW 5.0">5.0</button>
+            <button type="button" class="util ms-opt" data-model="9Bot">9Bot</button>
+          </div>
+        </div>
+      </div>
+      <div id="whEditGroupWrap" hidden><div id="whEditGroups"></div></div>
+      <label class="wh-edit-row" id="whEditKeysWrap"><span class="field-label">Слова поиска</span><input type="text" id="whEditKeys" autocomplete="off" placeholder="шина, покрышка…"></label>
+    </div>
+    <!-- коробка (не обязательно): на ПК — «В коробке: N» в карточке; по размеру коробка встаёт на карту склада -->
+    <div id="whEditBoxGrp">
+      <div class="we-gt">Коробка</div>
+      <div class="we-grp">
+        <label class="wh-edit-row" id="whEditBoxWrap"><span class="field-label">В коробке</span><input type="number" id="whEditBox" inputmode="numeric" min="1" step="1" autocomplete="off" placeholder="шт."></label>
+        <div class="wh-edit-row" id="whEditDimsWrap"><span class="field-label">Размер, мм</span>
+          <div class="we-dims"><input type="number" id="whEditDimL" inputmode="numeric" min="1" placeholder="Д" aria-label="Длина, мм"><input type="number" id="whEditDimW" inputmode="numeric" min="1" placeholder="Ш" aria-label="Ширина, мм"><input type="number" id="whEditDimH" inputmode="numeric" min="1" placeholder="В" aria-label="Высота, мм"></div>
         </div>
       </div>
     </div>
-    <!-- модель — раскрывающимся списком, можно отметить сколько угодно (повторное нажатие снимает) -->
-    <div class="wh-edit-row">
-      <div class="field-label">Модель</div>
-      <div class="menu-wrap wh-edit-cat-wrap wh-edit-model-wrap">
-        <button type="button" class="util wh-edit-cat-btn" id="whEditModelBtn"><span id="whEditModelLabel">—</span></button>
-        <div class="menu-panel list model-switch wh-edit-model-panel" id="whEditModel" data-value="" data-multi="1">
-          <button type="button" class="util ms-opt" data-model="YGW 4.0">4.0</button>
-          <button type="button" class="util ms-opt" data-model="YGW 5.0">5.0</button>
-          <button type="button" class="util ms-opt" data-model="9Bot">9Bot</button>
-        </div>
-      </div>
-    </div>
-    <div id="whEditGroupWrap" hidden>
-      <div id="whEditGroups"></div>
-    </div>
-    <div id="whEditKeysWrap">
-      <div class="field-label">Ключевые слова для поиска (через запятую)</div>
-      <input type="text" id="whEditKeys" autocomplete="off" placeholder="шина, покрышка, резина передняя">
-    </div>
-    <!-- стандартное количество в коробке (не обязательно): на ПК — ячейка «В коробке: N» в карточке -->
-    <div class="wh-edit-row" id="whEditBoxWrap">
-      <div class="field-label">В коробке</div>
-      <input type="number" id="whEditBox" inputmode="numeric" min="1" step="1" autocomplete="off" placeholder="шт., не обязательно">
-    </div>
-    <!-- размер коробки (не обязательно): длина/ширина/высота, мм — по нему коробка этой детали встаёт на карту склада -->
-    <div class="wh-edit-row" id="whEditDimsWrap">
-      <div class="field-label">Размер Д/Ш/В</div>
-      <input type="text" id="whEditDims" inputmode="numeric" autocomplete="off" placeholder="мм: 500/310/250">
-    </div>
-    <!-- фото детали (только hleb): показывается в строке «Склада» и у ремонтников -->
+    <!-- фото (только hleb): 1 — деталь на самокате, 2 — сама деталь; видно в строке «Склада» и у ремонтников -->
     <div id="whEditPhotoWrap">
-      <div class="wh-edit-photo" data-slot="0">
-        <span class="wh-edit-photo-prev" hidden><img alt=""></span>
-        <button type="button" class="util wep-add">Загрузить</button>
-        <button type="button" class="util wep-del" hidden>Убрать</button>
-        <input type="file" accept="image/*" hidden>
-      </div>
-      <div class="wh-edit-photo" data-slot="1">
-        <span class="wh-edit-photo-prev" hidden><img alt=""></span>
-        <button type="button" class="util wep-add">Загрузить</button>
-        <button type="button" class="util wep-del" hidden>Убрать</button>
-        <input type="file" accept="image/*" hidden>
+      <div class="we-gt">Фото</div>
+      <div class="we-photos">
+        <div class="wh-edit-photo" data-slot="0">
+          <span class="wh-edit-photo-prev" hidden><img alt=""></span>
+          <button type="button" class="wep-del" hidden title="Убрать фото" aria-label="Убрать фото">✕</button>
+          <button type="button" class="wep-add">+</button>
+          <input type="file" accept="image/*" hidden>
+        </div>
+        <div class="wh-edit-photo" data-slot="1">
+          <span class="wh-edit-photo-prev" hidden><img alt=""></span>
+          <button type="button" class="wep-del" hidden title="Убрать фото" aria-label="Убрать фото">✕</button>
+          <button type="button" class="wep-add">+</button>
+          <input type="file" accept="image/*" hidden>
+        </div>
       </div>
     </div>
-    <div class="modal-actions">
-      <button class="confirm-no" id="whEditCancel">Отмена</button>
-      <button class="confirm-yes accent" id="whEditSave">Сохранить</button>
-    </div>
+    <button type="button" class="caq-done we-save" id="whEditSave">Сохранить</button>
   </div>
 </div>
 
@@ -796,26 +793,15 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="ocImportOverlay">
-  <div class="modal-box wide">
-    <p class="modal-title">Импорт остатков в 1С</p>
-    <div class="field-label">Склад «Ферма» — мой (обновит остатки в 1С)</div>
-    <input type="file" id="ocImportFile" accept=".xlsx" class="file-input">
-    <div class="footer-note mb-10" id="ocImportFileInfo"></div>
-
-    <div class="field-label">Склад «Бестужевская» (сохранится отдельно)</div>
-    <input type="file" id="ocImportFileBest" accept=".xlsx" class="file-input">
-    <div class="footer-note mb-10" id="ocImportFileBestInfo"></div>
-
-    <div class="field-label">Склад «ЦС» — Центральный (сохранится отдельно)</div>
-    <input type="file" id="ocImportFileCs" accept=".xlsx" class="file-input">
-    <div class="footer-note mb-6" id="ocImportFileCsInfo"></div>
-    <button class="util full-w mb-8" id="ocCompareBtn">⚖️ Сравнить остатки</button>
-    <button class="util full-w mb-8" id="ocTransferBtn">🚚 Перемещение</button>
-    <div class="modal-actions mt-10">
-      <button class="confirm-no" id="ocImportClose">Отмена</button>
-      <button class="confirm-yes accent" id="ocImportRun">Импортировать</button>
-    </div>
+<div class="modal-overlay sheet" id="ocImportOverlay">
+  <div class="modal-box wide oi-box">
+    <div class="acc-head"><h3 class="modal-title">Остатки 1С</h3><button class="iconbtn acc-x" id="ocImportClose" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <!-- карточка склада: название, что загружено (или что выбран файл), кнопка «Файл…»; применяется всё по «Загрузить» -->
+    <label class="oi-card"><div class="oi-txt"><b>Ферма</b><small id="ocImportFileInfo"></small></div><span class="oi-file">Файл…</span><input type="file" id="ocImportFile" accept=".xlsx" hidden></label>
+    <label class="oi-card"><div class="oi-txt"><b>Бестужевская</b><small id="ocImportFileBestInfo"></small></div><span class="oi-file">Файл…</span><input type="file" id="ocImportFileBest" accept=".xlsx" hidden></label>
+    <label class="oi-card"><div class="oi-txt"><b>ЦС — Центральный</b><small id="ocImportFileCsInfo"></small></div><span class="oi-file">Файл…</span><input type="file" id="ocImportFileCs" accept=".xlsx" hidden></label>
+    <div class="nt-sub oi-note">Excel (.xlsx) из 1С. «Ферма» обновит остатки во вкладке «1С», два других склада сохраняются отдельно — для сравнения.</div>
+    <button type="button" class="caq-done" id="ocImportRun" disabled>Загрузить выбранные</button>
   </div>
 </div>
 
@@ -925,44 +911,42 @@
   </div>
 </div>
 
-<!-- Модалка: история сохранений (когда и что синхронизировалось) -->
-<div class="modal-overlay" id="syncHistoryOverlay">
-  <div class="modal-box wide">
-    <p class="modal-title">История сохранений</p>
-    <div class="model-switch hist-filter mb-8" id="syncHistoryFilter" data-value="">
-      <button type="button" class="ms-opt" data-model="+">Добавление</button>
-      <button type="button" class="ms-opt" data-model="−">Удаление</button>
-      <button type="button" class="ms-opt" data-model="~">Изменение кол‑ва</button>
+<!-- История сохранений: лента по дням, фильтр действий, подробности — по нажатию на запись -->
+<div class="modal-overlay sheet" id="syncHistoryOverlay">
+  <div class="modal-box wide sh-box">
+    <div class="acc-head"><h3 class="modal-title">История сохранений</h3><button class="iconbtn acc-x" id="syncHistoryClose" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <div class="sh-chips" id="syncHistoryFilter">
+      <button type="button" class="on" data-model="">Все</button>
+      <button type="button" data-model="+">Добавления</button>
+      <button type="button" data-model="−">Удаления</button>
+      <button type="button" data-model="~">Количество</button>
     </div>
     <div id="syncHistoryList" class="sync-history-list"></div>
-    <div class="modal-actions mt-10">
-      <button class="confirm-yes accent full-w" id="syncHistoryClose">Закрыть</button>
-    </div>
   </div>
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../auth.js?v=2612200505"></script>
+<script src="../auth.js?v=2612200533"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612200505"></script>
-<script src="js/search.js?v=2612200505"></script>
-<script src="js/consumption.js?v=2612200505"></script>
-<script src="js/tickets.js?v=2612200505"></script>
-<script src="js/warehouse.js?v=2612200505"></script>
-<script src="js/tabs.js?v=2612200505"></script>
-<script src="js/stock-import.js?v=2612200505"></script>
-<script src="js/onec.js?v=2612200505"></script>
-<script src="js/ui.js?v=2612200505"></script>
-<script src="js/sync.js?v=2612200505"></script>
-<script src="js/inventory.js?v=2612200505"></script>
-<script src="js/orders.js?v=2612200505"></script>
-<script src="js/map.js?v=2612200505"></script>
+<script src="js/core.js?v=2612200533"></script>
+<script src="js/search.js?v=2612200533"></script>
+<script src="js/consumption.js?v=2612200533"></script>
+<script src="js/tickets.js?v=2612200533"></script>
+<script src="js/warehouse.js?v=2612200533"></script>
+<script src="js/tabs.js?v=2612200533"></script>
+<script src="js/stock-import.js?v=2612200533"></script>
+<script src="js/onec.js?v=2612200533"></script>
+<script src="js/ui.js?v=2612200533"></script>
+<script src="js/sync.js?v=2612200533"></script>
+<script src="js/inventory.js?v=2612200533"></script>
+<script src="js/orders.js?v=2612200533"></script>
+<script src="js/map.js?v=2612200533"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612200505"></script>
-<script src="js/qr.js?v=2612200505"></script>
-<script src="js/accounts.js?v=2612200505"></script>
-<script src="js/start.js?v=2612200505"></script>
+<script src="js/labels.js?v=2612200533"></script>
+<script src="js/qr.js?v=2612200533"></script>
+<script src="js/accounts.js?v=2612200533"></script>
+<script src="js/start.js?v=2612200533"></script>
 
 </body>
 </html>

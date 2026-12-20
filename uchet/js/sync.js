@@ -410,6 +410,28 @@ function filterHistoryLines(lines, f) {
   });
   return out;
 }
+// Заголовок записи — по разделам: «Учёт 20.12: +1, −2, кол-во 3 · Склад: +4». Без разделов — первая строка.
+function historyTitle(lines) {
+  const parts = []; let cur = null, free = null;
+  (lines || []).forEach((l) => {
+    const t = l.trim();
+    if (/^[+−~] /.test(t)) { if (cur) cur.n[t[0]]++; }
+    else if (/:$/.test(t)) { cur = { name: t.slice(0, -1).replace(/^Учёт за /, "Учёт "), n: { "+": 0, "−": 0, "~": 0 } }; parts.push(cur); }
+    else if (free === null && !t.startsWith("…")) free = t;
+  });
+  const sec = parts.map((p) => {
+    const c = [p.n["+"] && "+" + p.n["+"], p.n["−"] && "−" + p.n["−"], p.n["~"] && "кол-во " + p.n["~"]].filter(Boolean);
+    return p.name + (c.length ? ": " + c.join(", ") : "");
+  });
+  return sec.length ? sec.join(" · ") : (free || "Без изменений");
+}
+// День записи: «Сегодня», «Вчера» или «18 декабря»
+function historyDay(ts) {
+  const d = new Date(ts), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  return same(d, t) ? "Сегодня" : same(d, y) ? "Вчера" : d.getDate() + " " + MONTHS_FULL_GEN[d.getMonth()];
+}
+const HIST_WHERE = { local: "на устройстве", pull: "с сервера", push: "на сервер" };
 function renderSyncHistory() {
   const box = document.getElementById("syncHistoryList");
   if (!box) return;
@@ -420,36 +442,29 @@ function renderSyncHistory() {
   const f = syncHistoryFilter;
   const list = f ? syncHistory.map((e) => Object.assign({}, e, { lines: filterHistoryLines(e.lines, f) })).filter((e) => e.lines.length) : syncHistory;
   if (!list.length) { box.innerHTML = "<div class=\"sync-history-empty\">Таких действий в истории нет.</div>"; return; }
+  let day = null;
   box.innerHTML = list.map((entry) => {
-    const isLocal = entry.kind === "local";
-    const failed = entry.status === "failed";
-    const skipped = entry.status === "skipped";
-    const kindLabel = isLocal
-      ? "✎ сохранено на устройстве"
-      : failed
-        ? (entry.kind === "pull" ? "⚠ не удалось загрузить" : "⚠ не удалось сохранить")
-        : skipped
-          ? "⊘ пропущено (данные защищены)"
-          : (entry.kind === "pull" ? "⇩ загружено с сервера" : "⇧ сохранено на сервер");
-    const body = entry.lines && entry.lines.length
-      ? entry.lines.map((l) => escapeHtml(l)).join("\n")
-      : "(первая запись — состояние на момент подключения синхронизации)";
-    // Маленькая точка в углу записи: зелёная — сохранилось, красная — не
-    // долетело (данные при этом никуда не делись, просто ждут следующей
-    // попытки — см. logSyncFailure).
-    const dotTitle = isLocal ? "Сохранено на этом устройстве"
-                   : failed ? "Не удалось отправить"
-                   : skipped ? "Устаревшие данные с сервера не применены"
-                   : "Сохранено";
-    const dotClass = isLocal ? "local" : failed ? "err" : skipped ? "warn" : "ok";
-    return "<div class=\"sync-history-entry\">"
-      + "<div class=\"sync-history-head\"><b>" + formatHistoryTime(entry.time) + "</b><span>" + kindLabel + "</span></div>"
-      + "<pre class=\"sync-history-body\">" + body + "</pre>"
-      + (entry.by ? `<span class="sync-history-by">${escapeHtml(authorLabel(entry.by))}</span>` : "")
-      + `<span class="sync-history-dot ${dotClass}" title="${dotTitle}"></span>`
-      + "</div>";
+    const failed = entry.status === "failed", skipped = entry.status === "skipped";
+    // справа: ✓ — сохранено, ⚠ — не долетело (данные ждут следующей попытки, см. logSyncFailure), ⊘ — устаревшее с сервера не применено
+    const where = failed ? (entry.kind === "pull" ? "не удалось загрузить" : "не удалось сохранить")
+                : skipped ? "пропущено — данные защищены" : (HIST_WHERE[entry.kind] || "");
+    const st = failed ? "err" : skipped ? "warn" : entry.kind === "local" ? "local" : "ok";
+    const title = historyTitle(entry.lines);
+    const det = (entry.lines || []).length === 1 && entry.lines[0].trim() === title ? [] : (entry.lines || []);   // одна строка = заголовок — раскрывать нечего
+    const d = historyDay(entry.time), head = d !== day ? `<div class="sh-day">${d}</div>` : "";
+    day = d;
+    return head + `<button type="button" class="sync-history-entry sh-ev ${st}">`
+      + `<span class="sh-t mono">${formatHistoryTime(entry.time).slice(6)}</span>`
+      + `<span class="sh-main"><b>${escapeHtml(title)}</b>`
+      + `<small>${entry.by ? escapeHtml(authorLabel(entry.by)) + " · " : ""}${where}</small>`
+      + (det.length ? `<pre class="sync-history-body">${det.map((l) => escapeHtml(l)).join("\n")}</pre>` : "")
+      + `</span><span class="sync-history-dot ${st}" aria-hidden="true">${failed ? "!" : skipped ? "⊘" : det.length ? "›" : ""}</span>`
+      + `</button>`;
   }).join("");
 }
+document.getElementById("syncHistoryList").addEventListener("click", (e) => {
+  const ev = e.target.closest(".sh-ev"); if (ev && ev.querySelector(".sync-history-body")) ev.classList.toggle("open");
+});
 
 /* ==================== Журнал локальных сохранений ====================
    В историю попадают не только обмены с сервером, но и обычная работа на
@@ -1167,18 +1182,16 @@ document.getElementById("syncLogoutBtn").addEventListener("click", () => {
   closeSyncModal();
   if (window.Auth) Auth.logout();
 });
-// Выбор действия; повторное нажатие на выбранное снимает выбор (снова вся история).
-// Перехват на погружении (capture) — раньше общего обработчика .model-switch, который выбор не снимает.
+// Фильтр действий: «Все» / «Добавления» / «Удаления» / «Количество»
 document.getElementById("syncHistoryFilter").addEventListener("click", (e) => {
-  const btn = e.target.closest(".ms-opt");
+  const btn = e.target.closest("button");
   if (!btn) return;
   e.preventDefault(); e.stopPropagation();
-  const m = btn.dataset.model || "";
-  syncHistoryFilter = syncHistoryFilter === m ? "" : m;
-  setModelSwitch(e.currentTarget, syncHistoryFilter);
+  syncHistoryFilter = btn.dataset.model || "";
+  e.currentTarget.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
   renderSyncHistory();
   document.getElementById("syncHistoryList").scrollTop = 0;
-}, true);
+});
 document.getElementById("syncHistoryBtn").addEventListener("click", () => {
   renderSyncHistory();
   openModal("syncHistoryOverlay");
