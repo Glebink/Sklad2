@@ -26,3 +26,15 @@
   } catch (e) {}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();
+
+/* (тот же общий файл всех приложений) Поля поиска: при возврате в поле с текстом курсор — в конец строки
+   (на телефоне палец ставит его куда попало, обычно в середину слова). Только в момент входа в поле —
+   следующими нажатиями курсор можно поставить куда угодно. */
+(function () {
+  var SEL = 'input[type="search"], input[id$="SearchInput"], #zkStockSearch, #newItemName';
+  document.addEventListener("focusin", function (e) {
+    var el = e.target;
+    if (!el || !el.matches || !el.matches(SEL) || !el.value) return;
+    setTimeout(function () { try { var n = el.value.length; el.setSelectionRange(n, n); } catch (er) {} }, 0);
+  });
+})();

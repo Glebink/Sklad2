@@ -491,6 +491,10 @@ module.exports = {
     eq([await p.isVisible("#whSearchPrev"), await p.isVisible("#whSearchCount")], [false, false], "пустое поле — без стрелок и счётчика");
     await p.fill("#whSearchInput", "мотор"); await quiet(p, 150);
     eq([await p.isVisible("#whSearchPrev"), await p.isVisible("#whSearchNext"), await p.isVisible("#whSearchClear")], [true, true, true], "при поиске — ‹ › и ✕");
+    // вернулись в поле с текстом — курсор в конце строки (не там, куда ткнули)
+    await p.click("#whTitle"); await p.click("#whSearchInput", { position: { x: 14, y: 10 } }); await quiet(p, 50);
+    eq(await p.$eval("#whSearchInput", (e) => [e.selectionStart, e.value.length]), [5, 5], "курсор — в конец");
+    await p.keyboard.press("Escape");
     await p.fill("#whSearchInput", ""); await quiet(p, 100);
     const q333 = await p.$eval('#wh-body-parts tr[data-key="code::333"] .wh-ph-qty', (e) => e.className);
     assert(/\blow\b/.test(q333), "склад: 12 при коробке 20 — жёлтый: " + q333);
