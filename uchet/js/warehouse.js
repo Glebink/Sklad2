@@ -108,7 +108,7 @@ function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
       <div class="wh-ph-code">${cardCodeHtml(item.code)}${whCatOf(item) === "scooter" && item.code ? `<button class="wh-qr" data-section="${section}" data-index="${i}" title="QR детали" aria-label="QR детали">${WH_QR_ICON}</button>` : ""}</div>
       ${item.box ? `<div class="wh-ph-box" title="Стандартно в коробке">В коробке: <b>${escapeHtml(String(item.box))}</b></div>` : ""}
       <div class="wh-ph-model">${models}</div>
-      <div class="wh-ph-qty${q === 0 ? " zero" : ""}" title="Остаток 1С">${q === null ? "—" : q}</div>
+      <div class="wh-ph-qty${q === null ? "" : qtyLevelCls(q, item.box)}" title="Остаток 1С${item.box && q !== null && q > 0 && q < item.box ? " — меньше коробки" : ""}">${q === null ? "—" : q}</div>
       <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
       <div class="wh-ph-name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}</div>
       ${photos.length ? `<div class="wh-ph-photo">${photos.map((ph) => `<span class="wh-ph-img" data-photo="${escapeHtml(ph)}" title="Фото на весь экран"><img data-part-photo="${escapeHtml(ph)}" alt="" loading="lazy"></span>`).join("")}</div>` : ""}

@@ -480,4 +480,24 @@ module.exports = {
     assert(await bg("#wh-body-parts tr.row-current td") !== plain, "найденная карточка подсвечена");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
+
+  async "склад и 1С: поиск в строке управления, стрелки — только при поиске, остаток цветом"() {
+    const s = seededServer();
+    const wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value;
+    wh.parts.forEach((x) => { if (x.code === "333") { x.box = 20; x.cat = "scooter"; } });   // в 1С 12 — меньше коробки
+    const d = await device(s, { width: 1280, height: 800 }), p = await d.open("/uchet/#warehouse"); await sync(p); await quiet(p, 200);
+    eq(await p.$eval("#whSearchBar", (e) => e.parentElement.matches("#viewWarehouse .section-head")), true, "поиск «Склада» — в строке управления");
+    eq(await p.$eval("#ocSearchBar", (e) => e.parentElement.matches("#viewOneC .section-head")), true, "поиск «1С» — тоже");
+    eq([await p.isVisible("#whSearchPrev"), await p.isVisible("#whSearchCount")], [false, false], "пустое поле — без стрелок и счётчика");
+    await p.fill("#whSearchInput", "мотор"); await quiet(p, 150);
+    eq([await p.isVisible("#whSearchPrev"), await p.isVisible("#whSearchNext"), await p.isVisible("#whSearchClear")], [true, true, true], "при поиске — ‹ › и ✕");
+    await p.fill("#whSearchInput", ""); await quiet(p, 100);
+    const q333 = await p.$eval('#wh-body-parts tr[data-key="code::333"] .wh-ph-qty', (e) => e.className);
+    assert(/\blow\b/.test(q333), "склад: 12 при коробке 20 — жёлтый: " + q333);
+    await p.evaluate(() => switchTab("onec")); await quiet(p, 200);
+    assert(/\blow\b/.test(await p.$eval('#oc-body-parts tr[data-key*="::333::"] .wh-oc-qty', (e) => e.className)), "1С: меньше коробки — жёлтый");
+    await p.evaluate(() => { onec.parts.find((x) => x.code === "333").qty = 0; renderOneCAll(); }); await quiet(p, 150);
+    assert(/\bzero\b/.test(await p.$eval('#oc-body-parts tr[data-key*="::333::"] .wh-oc-qty', (e) => e.className)), "1С: 0 — красный");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
 };

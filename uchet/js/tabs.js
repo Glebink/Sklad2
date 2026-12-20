@@ -198,6 +198,14 @@ SEARCH_TABS.forEach(({ key, bodyPrefix, getStore }) => {
   applySearchFns[key] = apply;
   input.addEventListener("input", apply);
 });
+/* «Склад» и «1С»: строка поиска — в одной строке с управлением (категория, ↶ ↷, печать / «+ Позиция», «⋯»).
+   Счётчик и стрелки ‹ › видны, только когда в поле что-то набрано (CSS: :placeholder-shown). */
+[["wh", "#viewWarehouse .section-head"], ["oc", "#viewOneC .section-head"]].forEach(([k, sel]) => {
+  const bar = searchBars[k], head = document.querySelector(sel);
+  if (!bar || !head) return;
+  bar.classList.add("in-head");
+  head.insertBefore(bar, head.firstChild);
+});
 /* Поиск по заявке в «Учёте» свёрнут до одной кнопки с лупой; по нажатию раскрывается вся строка,
    а когда поле пустое и фокус ушёл — снова сворачивается. */
 (function () {

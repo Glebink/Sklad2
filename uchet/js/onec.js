@@ -120,7 +120,7 @@ function buildWarehouseIndex() {
   const map = {};
   warehouse.parts.forEach((it, index) => {
     codeVariants(it.code).forEach((c) => {
-      (map[c] = map[c] || []).push({ name: it.name, ocName: it.ocName || "", qty: it.qty || 0, code: it.code, model: it.model || "", model2: it.model2 || "", model3: it.model3 || "", keys: it.keys || "", section: "parts", index });
+      (map[c] = map[c] || []).push({ name: it.name, ocName: it.ocName || "", qty: it.qty || 0, code: it.code, model: it.model || "", model2: it.model2 || "", model3: it.model3 || "", keys: it.keys || "", box: it.box || 0, section: "parts", index });
     });
   });
   return map;
@@ -193,6 +193,11 @@ function syncModelByCode(code, models, names) {
 }
 /* Позиция склада для кода 1С. name — название позиции 1С: для кодов-заглушек
    (и если на складе несколько позиций с этим кодом) сверяется и оно. */
+// Цвет остатка: 0 — красный, меньше одной коробки («В коробке» со «Склада») — жёлтый
+function qtyLevelCls(q, box) {
+  q = Number(q) || 0;
+  return q <= 0 ? " zero" : (box && q < Number(box) ? " low" : "");
+}
 function warehouseInfoFor(code, name) {
   const pick = (list) => {
     if (!list || !list.length) return null;
@@ -404,7 +409,7 @@ function renderOcRows(section) {
         <div class="main-name">${escapeHtml(item.name)}</div>
         ${altNameHtml(item.code, whInfo, true)}
         <span class="oc-side">
-        <span class="wh-corner">${modelBadgesHtml(ocModelsOf(item), true)}<span class="wh-oc-qty" title="Остаток 1С">${item.qty || 0}</span></span>
+        <span class="wh-corner">${modelBadgesHtml(ocModelsOf(item), true)}<span class="wh-oc-qty${qtyLevelCls(item.qty, whInfo && whInfo.box)}" title="Остаток 1С">${item.qty || 0}</span></span>
         <span class="oc-btns">
         ${whInfo ? "" : `<button class="oc-addwh oc-addwh-badge" data-section="${section}" data-index="${i}" title="Добавить эту позицию на склад">+</button>`}
         <div class="menu-wrap oc-menu-wrap">

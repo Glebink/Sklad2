@@ -1,0 +1,115 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="file:///home/claude/sklad2/lib/fonts/fonts.css"><style>
+:root{--bg:#F3F4F6;--s:#fff;--s2:#F7F8FA;--fg:#161A22;--mu:#5B6372;--ln:#E3E6EB;--lns:#C9CED8;--ac:#2B4C9B;--acs:#E6ECF8;--aci:#1C3577;--ok:#2E9E4F;--oks:#E3F4E8;--wa:#C98A0B;--was:#FBF1DC;--tr:#E3E5EA;--bad:#D64535}
+*{box-sizing:border-box}body{margin:0;font-family:'IBM Plex Sans',system-ui;color:var(--fg);background:#888}
+.mono{font-family:'IBM Plex Mono'}
+.pc{width:1280px;height:760px;background:var(--bg);position:relative;overflow:hidden;margin-bottom:20px}
+.ph{width:390px;height:760px;background:var(--bg);position:relative;overflow:hidden;display:inline-block;vertical-align:top;margin-right:12px}
+.top{display:flex;align-items:center;gap:14px;padding:10px 16px;height:60px}
+.top .t{font-weight:700;font-size:18px}.seg{display:inline-flex;background:var(--tr);border-radius:12px;padding:3px;gap:2px}
+.seg span{padding:7px 14px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mu)}.seg .on{background:#fff;color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ava{width:36px;height:36px;border-radius:50%;background:var(--acs);color:var(--aci);display:flex;align-items:center;justify-content:center;font-weight:700;margin-left:auto}
+.side{position:absolute;left:16px;top:66px;width:300px;bottom:0}
+.main{position:absolute;left:340px;right:16px;top:66px;bottom:0}
+.search{display:flex;gap:8px;align-items:center;margin-bottom:10px}.search .f{flex:1;height:40px;border-radius:10px;background:var(--tr);display:flex;align-items:center;padding:0 12px;color:#8b93a3;font-size:14px}
+.plus{width:40px;height:40px;border-radius:50%;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
+.grp{font-size:12px;font-weight:700;color:var(--mu);margin:12px 4px 6px}
+.card{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.card.sel{border:2px solid var(--ac);padding:9px 11px}
+.card .ci{width:34px;height:34px;border-radius:50%;background:var(--acs);color:var(--aci);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.card b{display:block;font-size:15px}.card small{font-size:12px;color:var(--mu)}
+.pill{margin-left:auto;padding:4px 9px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap}
+.p-new{background:var(--acs);color:var(--aci)}.p-pick{background:var(--was);color:#8A5D00}.p-done{background:var(--oks);color:#1E6B35}.p-ch{background:var(--wa);color:#fff}
+.hd{display:flex;align-items:center;gap:10px;margin-bottom:12px}.hd h2{margin:0;font-size:20px}.hd .sub{color:var(--mu);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;background:#fff;border:1px solid var(--ln);font-size:14px}
+.chip i{font-style:normal;color:var(--mu)}
+.dots{width:36px;height:36px;border-radius:10px;border:1px solid var(--ln);background:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.steps{display:flex;background:var(--tr);border-radius:12px;padding:3px;gap:3px;margin-bottom:12px}
+.steps span{flex:1;text-align:center;padding:9px 0;border-radius:9px;font-weight:600;font-size:14px;color:var(--mu)}.steps .on{background:#fff;color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}.steps .past{color:var(--ok)}
+table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--ln);border-radius:12px;overflow:hidden;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mu);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--ln)}td{padding:10px;border-bottom:1px solid var(--ln)}tr:last-child td{border-bottom:0}
+.ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--lns);display:inline-block}.ck.on{background:var(--ok);border-color:var(--ok);color:#fff;text-align:center;line-height:20px;font-size:14px}
+tr.done td{background:#F2FAF4}
+.q{font-weight:700;font-size:18px;text-align:right}.oc{color:var(--mu);text-align:right;font-size:13px}
+.foot{display:flex;align-items:center;gap:12px;margin-top:12px}.foot .h{color:var(--mu);font-size:13px;flex:1}
+.btn{background:var(--ac);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;text-align:center}
+.btn.ghost{background:#fff;color:var(--fg);border:1px solid var(--ln)}
+.tab{position:absolute;left:0;right:0;bottom:0;height:60px;background:#fff;border-top:1px solid var(--ln);display:flex}
+.tab span{flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--mu);padding-top:34px}.tab .on{color:var(--ac)}
+.pr{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.pr .nm{flex:1}.pr .nm b{display:block;font-size:15px;font-weight:600}.pr .nm small{font-family:'IBM Plex Mono';font-size:12px;color:var(--mu)}
+.pr .qq{text-align:right}.pr .qq b{font-size:20px;display:block}.pr .qq small{font-size:11px;color:var(--mu)}
+.pr.done{background:#F2FAF4}
+.sticky{position:absolute;left:16px;right:16px;bottom:76px}
+.back{width:36px;height:36px;border-radius:10px;background:var(--tr);display:flex;align-items:center;justify-content:center;font-size:18px}
+.lbl{position:absolute;top:-1px;left:0;background:#161A22;color:#fff;font-size:13px;padding:3px 8px;border-radius:0 0 8px 0;z-index:9}
+/* база знаний */
+.fic{width:34px;height:34px;border-radius:9px;background:var(--acs);color:var(--aci);display:flex;align-items:center;justify-content:center;flex:none;font-size:16px}
+.fr{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.ft{width:36px;height:40px;border-radius:7px;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;flex:none}
+.fr .n{flex:1}.fr .n b{display:block;font-size:15px;font-weight:600}.fr .n small{color:var(--mu);font-size:12px}
+.drop{border:1.5px dashed var(--lns);border-radius:12px;padding:16px;text-align:center;color:var(--mu);font-size:13px}
+/* карта */
+.mtool{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.view{background:#fff;border:1px solid var(--ln);border-radius:12px;position:relative;overflow:hidden}
+.panel{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:14px}
+.panel h3{margin:0 0 10px;font-size:18px}.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--ln);font-size:14px}.kv i{font-style:normal;color:var(--mu)}
+.sheet{position:absolute;left:0;right:0;bottom:60px;background:#fff;border-radius:18px 18px 0 0;padding:10px 16px 14px;box-shadow:0 -6px 20px rgba(0,0,0,.12)}
+.gr{width:36px;height:4px;border-radius:2px;background:var(--lns);margin:0 auto 10px}
+
+.tb{display:flex;align-items:center;gap:8px;margin-bottom:10px}.tb .f{flex:1;min-width:240px;max-width:360px;white-space:nowrap;height:38px;border-radius:10px;background:var(--tr);display:flex;align-items:center;padding:0 12px;color:#8b93a3;font-size:14px}
+.chips{display:flex;gap:6px;overflow:hidden}.chips span{padding:7px 11px;border-radius:16px;background:var(--tr);font-size:13px;font-weight:600;white-space:nowrap}.chips span i{font-style:normal;color:var(--mu);font-weight:500;margin-left:4px}.chips .on{background:var(--fg);color:#fff}.chips .on i{color:#c9ced8}
+.ib{width:36px;height:36px;border-radius:10px;border:1px solid var(--ln);background:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+.bt{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--ln);background:#fff;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap}
+.bt.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.badge{background:var(--ac);color:#fff;border-radius:9px;font-size:11px;padding:1px 6px}
+.th{width:36px;height:36px;border-radius:8px;background:#fff;border:1px solid var(--ln);display:inline-flex;align-items:center;justify-content:center;font-size:16px;vertical-align:middle;margin-right:8px;overflow:hidden}
+.mch{display:inline-block;padding:2px 7px;border-radius:6px;background:var(--acs);color:var(--aci);font-size:12px;font-weight:700;margin-right:3px}
+.kw{display:block;color:var(--ok);font-size:12px}
+.qr{display:inline-block;width:16px;height:16px;border:1.5px solid var(--mu);border-radius:3px;vertical-align:-3px;margin-left:6px}
+.info{font-size:13px;color:var(--mu);margin:0 2px 10px}
+.wc{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
+.wc .m{flex:1;min-width:0}.wc .m b{display:block;font-size:15px;font-weight:600}.wc .m .c{font-family:'IBM Plex Mono';font-size:12px;color:var(--mu)}
+.wc .q{text-align:right}.wc .q b{font-size:20px;display:block}.wc .q small{font-size:11px;color:var(--mu)}
+.n0{color:var(--bad);font-weight:700}.n1{color:var(--wa);font-weight:700}
+.tbar{position:absolute;left:16px;right:16px;bottom:16px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.onwh{color:var(--ok);font-size:12px;font-weight:700}
+.addwh{font-size:12px;font-weight:700;color:var(--aci);background:var(--acs);border-radius:8px;padding:5px 8px}
+</style></head><body>
+<div class="pc" id="w_pc"><div class="lbl">Склад — ПК</div><div class="top"><span class="t">Учёт ▾</span><div class="seg"><span class="">Учёт</span><span class="">Заказы</span><span class="on">Склад</span><span class="">1С</span><span class="">Ещё ▾</span></div><div class="ava">H</div></div><div style="position:absolute;left:24px;right:24px;top:70px;max-width:1100px;margin:0 auto">
+<div class="tb"><div class="f">Поиск по названию, коду, словам</div><div class="chips"><span class="on">Самокаты<i>412</i></span><span class="">Инструменты<i>96</i></span><span class="">Расходники<i>188</i></span><span class="">Одежда<i>23</i></span><span class="">Остальное<i>61</i></span></div><span style="flex:1"></span><div class="ib">↶</div><div class="ib">↷</div><div class="bt">🖨︎ Печать <span class="badge">3</span></div><div class="ib">⋯</div></div>
+<table><tr><th style="width:230px">Код</th><th>Наименование</th><th style="width:90px">Модель</th><th style="width:90px;text-align:right">В коробке</th><th style="width:70px;text-align:right">1С</th><th style="width:44px"></th></tr>
+<tr><td class="mono"><b>333</b><span class="qr"></span></td><td><span class="th">⚙︎</span>Мотор-колесо<span class="kw" style="display:inline;margin-left:8px">мотор, колесо</span></td><td><span class="mch">5.0</span></td><td style="text-align:right">20</td><td class="q">12</td><td><div class="ib" style="width:30px;height:30px">⋮</div></td></tr>
+<tr><td class="mono"><b>2B09BJ50-01-0</b><span class="qr"></span></td><td><span class="th">💡︎</span>Фара передняя (Head light)</td><td><span class="mch">5.0</span></td><td style="text-align:right;color:#5B6372">—</td><td class="q n0">0</td><td><div class="ib" style="width:30px;height:30px">⋮</div></td></tr>
+<tr><td class="mono"><b>425XH22-03-0</b><span class="qr"></span></td><td><span class="th">⚙︎</span>Заглушка грипс<span class="kw" style="display:inline;margin-left:8px">заглушка</span></td><td><span class="mch">5.0</span></td><td style="text-align:right">50</td><td class="q">6045</td><td><div class="ib" style="width:30px;height:30px">⋮</div></td></tr>
+<tr><td class="mono"><b>214ST36-01-0-01</b><span class="qr"></span></td><td><span class="th">⚙︎</span>Уплотнительная резинка разъёма контроллера</td><td><span class="mch">4.0</span></td><td style="text-align:right">100</td><td class="q n1">3</td><td><div class="ib" style="width:30px;height:30px">⋮</div></td></tr>
+</table><div class="info" style="margin-top:10px">412 позиций · 1С — остатки «Фермы» на 20.12 09:10 · красным — нет на складе, жёлтым — меньше коробки</div></div></div><div class="ph" id="w_ph"><div class="lbl">Склад — телефон</div><div class="top"><span class="t">Учёт ▾</span><div class="ava">H</div></div><div style="padding:0 16px"><div class="tb"><div class="f" style="max-width:none">Поиск</div><div class="ib">🖨︎</div><div class="ib">⋯</div></div><div style="overflow:hidden;margin-bottom:10px"><div class="chips"><span class="on">Самокаты<i>412</i></span><span class="">Инструменты<i>96</i></span><span class="">Расходники<i>188</i></span><span class="">Одежда<i>23</i></span><span class="">Остальное<i>61</i></span></div></div>
+<div class="wc"><span class="th">⚙︎</span><div class="m"><b>Мотор-колесо</b><span class="c">333</span> <span class="mch">5.0</span></div><div class="q"><b>12</b><small>в кор. 20</small></div><div class="ib" style="width:30px;height:30px">⋮</div></div>
+<div class="wc"><span class="th">💡︎</span><div class="m"><b>Фара передняя (Head light)</b><span class="c">2B09BJ50-01-0</span></div><div class="q"><b class="n0">0</b><small>1С</small></div><div class="ib" style="width:30px;height:30px">⋮</div></div>
+<div class="wc"><span class="th">⚙︎</span><div class="m"><b>Заглушка грипс</b><span class="c">425XH22-03-0</span> <span class="mch">5.0</span></div><div class="q"><b>6045</b><small>в кор. 50</small></div><div class="ib" style="width:30px;height:30px">⋮</div></div>
+<div class="wc"><span class="th">⚙︎</span><div class="m"><b>Уплотнительная резинка</b><span class="c">214ST36-01-0-01</span> <span class="mch">4.0</span></div><div class="q"><b class="n1">3</b><small>в кор. 100</small></div><div class="ib" style="width:30px;height:30px">⋮</div></div>
+</div><div class="tab"><span>Учёт</span><span>Заказы</span><span class="on">Склад</span><span>1С</span><span>Ещё</span></div></div><br><div class="pc" id="o_pc"><div class="lbl">1С — ПК</div><div class="top"><span class="t">Учёт ▾</span><div class="seg"><span class="">Учёт</span><span class="">Заказы</span><span class="">Склад</span><span class="on">1С</span><span class="">Ещё ▾</span></div><div class="ava">H</div></div><div style="position:absolute;left:24px;right:24px;top:70px;max-width:1100px;margin:0 auto">
+<div class="tb"><div class="f">Поиск по 1С</div><div class="chips"><span class="on">Все<i>1047</i></span><span class="">Самокаты<i>412</i></span><span class="">Инструменты<i>96</i></span><span class="">Не на складе<i>318</i></span></div><span style="flex:1"></span><div class="ib">↶</div><div class="ib">↷</div><div class="bt">+ Позиция</div><div class="bt">↑ Остатки</div><div class="ib">⋯</div></div>
+<div class="info">«Ферма» · 1047 позиций · загружено 20.12 в 09:10 · Бестужевская — 18.12 · ЦС — ещё не загружен</div>
+<table><tr><th style="width:190px">Код</th><th>Наименование</th><th style="width:90px">Модель</th><th style="width:130px">Склад</th><th style="width:80px;text-align:right">Остаток</th><th style="width:44px"></th></tr>
+<tr><td class="mono"><b>32486568</b></td><td>GLANZEN Светодиодный прожектор на штативе</td><td></td><td><span class="addwh">+ на склад</span></td><td class="q n0">0</td><td><div class="ib" style="width:30px;height:30px">⋮</div></td></tr>
+<tr><td class="mono"><b>333</b></td><td>Мотор-колесо</td><td><span class="mch">5.0</span></td><td><span class="onwh">✓ на складе</span></td><td class="q">12</td><td><div class="ib" style="width:30px;height:30px">⋮</div></td></tr>
+<tr><td class="mono"><b>15536423</b></td><td>ЭРА Изолента 19мм × 20м красная</td><td></td><td><span class="onwh">✓ на складе</span></td><td class="q">24</td><td><div class="ib" style="width:30px;height:30px">⋮</div></td></tr>
+<tr><td class="mono"><b>43114884</b></td><td>Solution print Пластик для 3D принтера зелёный</td><td></td><td><span class="addwh">+ на склад</span></td><td class="q">2</td><td><div class="ib" style="width:30px;height:30px">⋮</div></td></tr>
+</table></div></div><div class="ph" id="o_ph"><div class="lbl">1С — телефон</div><div class="top"><span class="t">Учёт ▾</span><div class="ava">H</div></div><div style="padding:0 16px"><div class="tb"><div class="f" style="max-width:none">Поиск по 1С</div><div class="ib">+</div><div class="ib">⋯</div></div><div style="overflow:hidden;margin-bottom:6px"><div class="chips"><span class="on">Все<i>1047</i></span><span class="">Самокаты<i>412</i></span><span class="">Инструменты<i>96</i></span><span class="">Не на складе<i>318</i></span></div></div><div class="info">«Ферма» · 1047 поз. · 20.12 09:10</div>
+<div class="wc"><div class="m"><b>GLANZEN Светодиодный прожектор на штативе</b><span class="c">32486568</span> <span class="addwh">+ на склад</span></div><div class="q"><b class="n0">0</b></div><div class="ib" style="width:30px;height:30px">⋮</div></div>
+<div class="wc"><div class="m"><b>Мотор-колесо</b><span class="c">333</span> <span class="mch">5.0</span> <span class="onwh">✓ склад</span></div><div class="q"><b>12</b></div><div class="ib" style="width:30px;height:30px">⋮</div></div>
+<div class="wc"><div class="m"><b>ЭРА Изолента 19мм × 20м красная</b><span class="c">15536423</span> <span class="onwh">✓ склад</span></div><div class="q"><b>24</b></div><div class="ib" style="width:30px;height:30px">⋮</div></div>
+</div><div class="tab"><span>Учёт</span><span>Заказы</span><span>Склад</span><span class="on">1С</span><span>Ещё</span></div></div><br><div class="pc" id="c_pc"><div class="lbl">Сравнение остатков — ПК</div><div class="top"><span class="t">Учёт ▾</span><div class="seg"><span class="">Учёт</span><span class="">Заказы</span><span class="">Склад</span><span class="on">1С</span><span class="">Ещё ▾</span></div><div class="ava">H</div></div><div style="position:absolute;inset:0;background:rgba(22,26,34,.45)"></div><div style="position:absolute;left:140px;right:140px;top:30px;bottom:30px;background:var(--bg);border-radius:16px;padding:16px 20px">
+<div class="hd"><h2>Сравнение остатков</h2><div class="dots" style="margin-left:auto">✕</div></div>
+<div class="tb"><div class="f">Поиск по названию или коду</div><div class="chips"><span class="on">Все<i>1047</i></span><span class="">Мало на Ферме<i>86</i></span><span class="">Есть только на Бестужевской<i>41</i></span><span class="">В перемещении<i>3</i></span></div></div>
+<table><tr><th>Наименование</th><th style="width:90px;text-align:right">Ферма</th><th style="width:110px;text-align:right">Бестужевская</th><th style="width:70px;text-align:right">ЦС</th><th style="width:140px"></th></tr>
+<tr><td>Барабан передний (Wind 25)<span class="kw" style="color:#5B6372;font-family:'IBM Plex Mono'">523TZ80-07-0</span></td><td class="q n0" style="font-size:16px">0</td><td class="q" style="font-size:16px">14</td><td class="oc">—</td><td><span class="bt" style="height:32px;justify-content:center">+ В перемещение</span></td></tr>
+<tr><td>Бокорезы<span class="kw" style="color:#5B6372;font-family:'IBM Plex Mono'">910KN71-01-0</span></td><td class="q n0" style="font-size:16px">0</td><td class="q" style="font-size:16px">242</td><td class="oc">—</td><td><span class="bt p" style="height:32px;justify-content:center">✓ 5 шт</span></td></tr>
+<tr><td>Ботинки СОЮЗ ПЛЮС, 45<span class="kw" style="color:#5B6372;font-family:'IBM Plex Mono'">Б061026</span></td><td class="q n1" style="font-size:16px">1</td><td class="q" style="font-size:16px">2</td><td class="oc">—</td><td><span class="bt" style="height:32px;justify-content:center">+ В перемещение</span></td></tr>
+</table>
+<div class="tbar"><b>Перемещение</b><span style="color:#5B6372;font-size:14px">3 позиции · 27 шт. с Бестужевской</span><span style="flex:1"></span><div class="bt">Копировать</div><div class="bt p">Открыть список ›</div></div></div></div><div class="ph" id="c_ph"><div class="lbl">Сравнение — телефон</div><div style="padding:56px 16px 0"><div class="hd"><h2 style="font-size:18px">Сравнение остатков</h2><div class="dots" style="margin-left:auto">✕</div></div><div class="tb"><div class="f" style="max-width:none">Поиск</div></div><div style="overflow:hidden;margin-bottom:8px"><div class="chips"><span class="on">Все<i>1047</i></span><span class="">Мало на Ферме<i>86</i></span><span class="">Есть только на Бестужевской<i>41</i></span><span class="">В перемещении<i>3</i></span></div></div>
+<div class="wc"><div class="m"><b>Барабан передний (Wind 25)</b><span class="c">523TZ80-07-0</span><div style="font-size:13px;margin-top:4px">Ферма <span class="n0">0</span> · Бест. <strong>14</strong> · ЦС —</div></div><div class="plus" style="width:36px;height:36px">+</div></div>
+<div class="wc"><div class="m"><b>Бокорезы</b><span class="c">910KN71-01-0</span><div style="font-size:13px;margin-top:4px">Ферма <span class="n0">0</span> · Бест. <strong>242</strong> · ЦС —</div></div><span class="badge" style="font-size:13px;padding:6px 9px">✓ 5</span></div>
+<div class="wc"><div class="m"><b>Ботинки СОЮЗ ПЛЮС, 45</b><span class="c">Б061026</span><div style="font-size:13px;margin-top:4px">Ферма <span class="n1">1</span> · Бест. <strong>2</strong> · ЦС —</div></div><div class="plus" style="width:36px;height:36px">+</div></div>
+</div><div class="tbar" style="left:12px;right:12px"><div><b>Перемещение</b><div style="color:#5B6372;font-size:12px">3 поз. · 27 шт.</div></div><span style="flex:1"></span><div class="bt p">Список ›</div></div></div>
+</body></html>

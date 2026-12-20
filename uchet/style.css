@@ -2521,3 +2521,20 @@ span.ord-step { cursor: default; }
 #viewMap .map-menu { position: absolute; top: 100%; margin-top: 6px; z-index: 300; }
 #viewMap .map-vseg button { font-size: 14px; height: 30px; padding: 0 14px; }
 @media (max-width: 899px) { #viewMap .map-vseg button { height: 34px; } }
+
+/* ==================== «Склад» и «1С» (20.12): поиск в строке управления, цвет остатка ==================== */
+.section-head > .search-bar.in-head { order: -1; flex: 1 1 260px; min-width: 150px; max-width: 420px; width: auto; margin: 0; padding: 0; gap: 4px; }
+.search-bar.in-head .search-icon { display: none; }
+.search-bar.in-head input[type="text"] { height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: var(--seg-track); font-size: 15px; }
+.search-bar.in-head:has(input:placeholder-shown) .search-count,
+.search-bar.in-head:has(input:placeholder-shown) .iconbtn.nav,
+.search-bar.in-head:has(input:placeholder-shown) .iconbtn.clear { display: none; }
+#viewOneC .section-head { position: sticky; top: var(--sticky-bottom, 0px); z-index: 140; background: var(--bg); padding: 8px 0; }
+#viewWarehouse .section-head, #viewOneC .section-head { margin-top: 2px; }
+#viewOneC .section-head > .search-bar.in-head { flex-basis: 170px; }
+.wh-ph-qty.low, .wh-oc-qty.low { color: var(--warn) !important; }
+.wh-oc-qty.zero { color: var(--bad) !important; }
+@media (max-width: 899px) {
+  .section-head > .search-bar.in-head { flex: 1 1 100%; max-width: none; }   /* телефон: поиск — во всю ширину, кнопки под ним */
+}
+@media (max-width: 899px) { #viewOneC .section-head > .search-bar.in-head { flex-basis: 100%; } }
