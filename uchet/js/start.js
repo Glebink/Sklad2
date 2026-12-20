@@ -37,7 +37,7 @@ setProfileAva(MY_LOGIN);
 updateModelsBtn();
 (function () {
   const h = (location.hash || "").replace("#", "");
-  if ((h === "warehouse" || h === "onec" || h === "inv" || h === "orders" || h === "map") && (!isShift() || (ROLE === "foreman" && (h === "warehouse" || h === "orders")))) switchTab(h);
+  if ((h === "warehouse" || h === "onec" || h === "inv" || h === "orders" || h === "map") && !isShift()) switchTab(h);
   else if (h) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
 })();
 renderOneCAll();

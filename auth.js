@@ -140,7 +140,7 @@
   var ACCESS_DEF = { repair: { zakaz: true, sklad: true }, mover: { nomera: true }, foreman: { nomera: true, zakaz: true, sklad: true }, boss: { sklad: true } };
   function access(c) {
     if (!c) return { crew: false, staff: false, nomera: false, zakaz: false, sklad: false };
-    var crew = c.role === 'repair' || c.role === 'mover', staff = c.role === 'foreman' || c.role === 'boss';
+    var crew = c.role === 'repair' || c.role === 'mover' || c.role === 'foreman', staff = c.role === 'boss';   // бригадир — как ремонтник (свои заказы, склад, номера)
     var def = ACCESS_DEF[c.role] || {};
     var f = function (k) { return (crew || staff) && (typeof c[k] === 'boolean' ? c[k] : !!def[k]); };
     return { crew: crew, staff: staff, nomera: c.role === 'requester' || f('nomera'), zakaz: f('zakaz'), sklad: crew ? f('zakaz') && f('sklad') : f('sklad') };

@@ -352,28 +352,31 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
-  async "бригадир: учёт, «Заказы» и «Номера», доступ как у hleb к заказам"() {
+  async "бригадир — как ремонтник: свой заказ, «Склад», «Номера»; учёт, чужие заказы и база знаний закрыты"() {
     const s = seededServer();
     s.seed("potreblenie_catalog_v1", { parts: STOCK.map((x) => ({ code: x.code, name: x.name, model: x.model || "", ocqty: x.qty })), consumables: [] });
     s.db.parts_orders.push({ id: "o1", author: "ivan", items: [{ code: "111", name: "Болт М6", qty: 2 }], status: "new", created_at: "2026-01-01T10:00:00Z", sent_at: "2026-01-01T10:01:00Z", accounted_at: null, updated_at: "2026-01-01T10:01:00Z" });
-    const f = await device(s, { login: "brig", role: "foreman" }), u = await f.open("/uchet/"); await quiet(u, 300);
-    assert(u.url().includes("/uchet/"), "бригадира не переадресует");
-    eq(await u.evaluate(() => ["tabOrdersBtn", "tabWarehouseBtn", "tabOneCBtn", "tabInvBtn", "tabMapBtn"].map((id) => { const e = document.getElementById(id); return !e.hidden && getComputedStyle(e).display !== "none"; })), [true, true, false, false, false], "вкладки: «Заказы» и «Склад» есть, «1С», инвентаризации и карты нет");
-    eq(await u.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "в меню есть «Номера»");
-    // учёт как у сменщика: склад — каталог с сервера, правок нет
-    await u.evaluate(() => document.getElementById("tabWarehouseBtn").click()); await quiet(u, 300);
-    eq(await u.$$eval("#wh-body-parts .wh-card, #wh-body-parts tr", (c) => c.length) > 0, true, "склад показан из каталога");
-    eq(await u.$$eval(".wh-menu-btn", (b) => b.filter((x) => getComputedStyle(x).display !== "none").length), 0, "на «Складе» нет кнопок правки");
-    eq(await u.evaluate(() => isShift() && warehouse.parts.length), 4, "данные склада — из каталога");
-    await u.waitForTimeout(450); await u.evaluate(() => document.getElementById("tabOrdersBtn").click()); await quiet(u, 400);
-    eq(await u.$$eval("#ordCards .t-card", (c) => c.length), 1, "бригадир видит заказ ремонтника");
-    const k = await f.open("/baza/"); eq(await k.evaluate(() => !document.getElementById("modNomeraLink").hidden), true, "в «Базе знаний» есть пункт «Номера»");
-    const n = await f.open("/nomera/"); eq(await n.isVisible("#nmCaret"), true, "в «Номерах» есть меню разделов");
+    const f = await device(s, { login: "brig", role: "foreman", width: 390, touch: true });
+    const u = await f.open("/uchet/"); await quiet(u, 300);
+    assert(u.url().includes("/zakaz/"), "учёт бригадиру закрыт — в его заявки");
+    const k = await f.open("/baza/"); await quiet(k, 300);
+    assert(k.url().includes("/zakaz/"), "база знаний закрыта");
+    const p = await f.open("/zakaz/"); await quiet(p, 300);
+    eq(await p.$$eval("#zkList .zk-card, #zkList [data-id]", (a) => a.length), 0, "чужой заказ ремонтника не виден");
+    await p.tap("#zkNewBtn"); await quiet(p, 200);
+    await p.fill("#newItemName", "болт"); await quiet(p, 100);
+    await p.tap("#addSuggestBox .suggest-item"); await p.fill("#newItemQty", "3"); await p.tap("#addItemBtn");
+    await p.waitForTimeout(800);
+    const mine = s.db.parts_orders.find((o) => o.author === "brig");
+    assert(mine, "бригадир создал свой заказ");
+    eq(mine.items, [{ code: "111", name: "Болт М6", qty: 3 }], "позиции заказа");
+    await p.tap("#zkSendBtn"); await quiet(p, 200);
+    assert(s.db.parts_orders.find((o) => o.author === "brig").sent_at, "отправлен — hleb увидит в «Заказах»");
+    eq(await p.$$eval("#crewTabbar [data-tab], #crewTabbar a", (a) => a.filter((x) => !x.hidden).length), 3, "внизу: Заявки, Склад, Номера");
+    const n = await f.open("/nomera/"); await quiet(n, 300);
     await n.fill("#nmManualInput", "HC777B"); await n.click("#nmManualBtn"); await n.click('#nmOpts [data-p="front"]'); await n.click("#nmPickYes"); await quiet(n, 150);
-    eq(s.db.plate_jobs.length, 1, "бригадир добавляет самокат");
-    const r = await device(s, { login: "ivan", role: "repair" }); const z = await r.open("/nomera/"); await quiet(z, 300);
-    assert(z.url().includes("/zakaz/"), "ремонтник по-прежнему в заявках");
-    eq(f.errors, [], "ошибки страницы"); await f.close(); await r.close();
+    eq(s.db.plate_jobs.length, 1, "бригадир добавляет самокат в «Номерах»");
+    eq(f.errors, [], "ошибки страницы"); await f.close();
   },
 
   async "заказы у hleb: группы по статусу, поиск, отмена через «⋯»"() {

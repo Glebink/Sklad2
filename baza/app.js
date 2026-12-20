@@ -26,7 +26,7 @@ let MY_LOGIN = "", ROLE = null;
 let query = "";
 try { localStorage.setItem("sklad2_last_module", "baza"); } catch (e) {}
 try { const c = window.Auth && Auth.cachedRole(); if (c) { ROLE = c.role; MY_LOGIN = c.login || ""; } } catch (e) {}
-if (ROLE === "repair" || ROLE === "mover") location.replace(Auth.crewHome(Auth.cachedRole()));   // «парням» — «Заказ» или «Номера»
+if (Auth.access(Auth.cachedRole()).crew) location.replace(Auth.crewHome(Auth.cachedRole()));   // ремонтникам, муверам, бригадирам — «Заказ» или «Номера»
 try { currentId = sessionStorage.getItem("sklad2_kb_sel") || null; } catch (e) {}
 
 function isAdmin() { return MY_LOGIN === "hleb"; }
@@ -45,7 +45,7 @@ function applyRole() {
   document.body.classList.toggle("kb-admin", isAdmin());
   $("kbNewBtn").hidden = !isAdmin();
   const a = window.Auth ? Auth.access(Object.assign({}, Auth.cachedRole(), { role: ROLE })) : {};
-  const nl = $("modNomeraLink"); if (nl) nl.hidden = !(isAdmin() || (a.staff && a.nomera));   // бригадир / начальник — если включены «Номера»
+  const nl = $("modNomeraLink"); if (nl) nl.hidden = !(isAdmin() || (a.staff && a.nomera));   // начальник — если включены «Номера»
   $("kbAddFileBtn").hidden = !isAdmin();
   $("kbCellMoreBtn").hidden = !isAdmin();
   $("kbDrop").hidden = !isAdmin();
@@ -371,7 +371,7 @@ if (window.Auth) {
     onLogin: async () => {
       try {
         const r = await Auth.loadRole();
-        if (r) { if (r.role === "repair" || r.role === "mover") { location.replace(Auth.crewHome(r)); return; } ROLE = r.role; MY_LOGIN = r.login; applyRole(); setProfileAva(); }
+        if (r) { if (Auth.access(r).crew) { location.replace(Auth.crewHome(r)); return; } ROLE = r.role; MY_LOGIN = r.login; applyRole(); setProfileAva(); }
       } catch (e) {}
       await refresh();
       renderList();

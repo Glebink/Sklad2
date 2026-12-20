@@ -15,10 +15,10 @@ function makeServer() {
   const ROLES = { hleb: "requester", sklad: "shift", boss: "boss" };
   const profOf = (l) => db.profiles.find((p) => p.login === l);
   const roleOf = (l) => (profOf(l) || {}).role || ROLES[l] || "repair";
-  const isCrew = (l) => roleOf(l) === "repair" || roleOf(l) === "mover";
+  const isCrew = (l) => ["repair", "mover", "foreman"].includes(roleOf(l));   // бригадир — как ремонтник
   const flag = (l, k) => { const p = profOf(l); return p ? !!p[k] : !!startFlags(roleOf(l))[k]; };
   const crewZakaz = (l) => isCrew(l) && flag(l, "zakaz");
-  const isHleb = (l) => l === "hleb" || ((roleOf(l) === "foreman" || roleOf(l) === "boss") && flag(l, "zakaz"));   // бригадир / начальник с «Заказами» — как hleb в заказах (app_orders_staff)
+  const isHleb = (l) => l === "hleb" || (roleOf(l) === "boss" && flag(l, "zakaz"));   // начальник с «Заказами» — как hleb в заказах (app_orders_staff)
   const ordSee = (r, login) => r.author === login || (isHleb(login) && !!r.sent_at);
   const ordEdit = (r, login) => isCrew(login) ? r.author === login && (r.status === "new" || r.status === "picking") && !r.accounted_at : isHleb(login) && !!r.sent_at;
   function ordersQuery(q, login) {

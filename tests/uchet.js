@@ -316,7 +316,7 @@ module.exports = {
   async "название раздела со стрелкой: меню у всех, у кого в нём несколько разделов"() {
     const s = seededServer();
     const arrow = (p) => p.evaluate(() => { const c = document.querySelector("#modMenuBtn .brand-caret"); if (!c) return null; const r = c.getBoundingClientRect(); return { shown: getComputedStyle(c).display !== "none" && r.width > 8, over: document.documentElement.scrollWidth - innerWidth }; });
-    for (const [login, role, url] of [["hleb", "requester", "/uchet/"], ["boss", "boss", "/uchet/"], ["sklad", "shift", "/uchet/"], ["brig", "foreman", "/uchet/"], ["hleb", "requester", "/baza/"], ["brig", "foreman", "/nomera/"], ["hleb", "requester", "/nomera/"]]) {
+    for (const [login, role, url] of [["hleb", "requester", "/uchet/"], ["boss", "boss", "/uchet/"], ["sklad", "shift", "/uchet/"], ["hleb", "requester", "/baza/"], ["hleb", "requester", "/nomera/"]]) {
       const d = await device(s, { login, role, width: 360, height: 700, touch: true }), p = await d.open(url); await quiet(p, 300);
       const a = await arrow(p);
       assert(a && a.shown, `${role} ${url}: стрелки у названия нет`);

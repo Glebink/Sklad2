@@ -19,7 +19,7 @@ module.exports = {
     eq([await sw("ivan", "nomera"), await sw("ivan", "zakaz"), await sw("ivan", "sklad")], ["off", "on", "on"], "ремонтник: «Заказ» и «Склад»");
     eq([await sw("brig", "nomera"), await sw("brig", "zakaz"), await sw("brig", "sklad")], ["on", "on", "on"], "бригадир: всё включено, можно менять");
     eq([await sw("boss", "nomera"), await sw("boss", "zakaz"), await sw("boss", "sklad"), await p.textContent(row("boss") + " .acc-tcell")], ["off", "off", "on", "Начальник"], "начальник: только «Склад», должность не меняется");
-    eq(await p.$$eval(`${row("brig")} [data-sw="photos"], ${row("boss")} [data-sw="photos"]`, (a) => a.length), 0, "бригадиру и начальнику «Фото» не нужно");
+    eq([await p.$$eval(`${row("brig")} [data-sw="photos"]`, (a) => a.length), await p.$$eval(`${row("boss")} [data-sw="photos"]`, (a) => a.length)], [1, 0], "бригадиру «Фото» есть (заказы как у ремонтника), начальнику не нужно");
     eq(await p.$$eval('#accList .acc-prow[data-login="hleb"] [data-sw], #accList .acc-prow[data-login="hleb"] [data-act]', (a) => a.length), 0, "служебные — без переключателей");
     // новый электронщик: стартовый набор по должности
     eq(await p.isVisible("#accNewForm"), false, "форма нового аккаунта свёрнута");
@@ -137,20 +137,20 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
-  async "аккаунты: бригадиру и начальнику hleb включает «Заказы», «Склад», «Номера»"() {
+  async "аккаунты: бригадиру и начальнику hleb включает разделы; бригадир — как ремонтник"() {
     const s = seededServer(), d = await device(s, { width: 1280, height: 900 }), p = await d.open("/uchet/"); await sync(p);
     await p.click("#profileBtn"); await quiet(p, 100); await p.click("#accountsOpenBtn"); await quiet(p, 200);
-    const tg = async (l, k) => { await p.click(`#accList .acc-row[data-login="${l}"] .acc-switch.c-${k}`); await quiet(p, 150); };
-    await tg("brig", "zakaz"); await tg("brig", "sklad"); await tg("boss", "nomera"); await tg("boss", "zakaz");
+    const tg = async (l, k) => { await p.click(`#accList .acc-row[data-login="${l}"] .acc-switch.c-${k}`); await quiet(p, 150); await p.waitForFunction(() => !document.querySelector("#accList .busy"), null, { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(200); };
+    await tg("brig", "sklad"); await tg("brig", "zakaz"); await tg("boss", "nomera"); await tg("boss", "zakaz");   // у бригадира, как у ремонтника, «Склад» — только при «Заказе»
     const prof = (l) => s.db.profiles.find((x) => x.login === l);
     eq([prof("brig").zakaz, prof("brig").sklad, prof("boss").nomera, prof("boss").zakaz], [false, false, true, true], "переключатели сохранены");
     s.db.parts_orders.push({ id: "o1", author: "ivan", items: [{ code: "111", name: "Болт М6", qty: 1 }], status: "new", created_at: "2026-01-01T10:00:00Z", sent_at: "2026-01-01T10:01:00Z", accounted_at: null, updated_at: "2026-01-01T10:01:00Z" });
     const tabs = (q) => q.evaluate(() => ["tabOrdersBtn", "tabWarehouseBtn", "modNomeraLink"].map((id) => !document.getElementById(id).hidden));
     const f = await device(s, { login: "brig", role: "foreman", width: 390, touch: true }), u = await f.open("/uchet/"); await quiet(u, 300);
-    eq(await tabs(u), [false, false, true], "бригадир: без «Заказов» и «Склада», «Номера» есть");
-    eq(s.handle({ op: "query", login: "brig", args: { table: "parts_orders", op: "select", filters: [] } }).data, [], "сервер: заказы бригадиру не видны");
+    assert(u.url().includes("/nomera/"), "бригадир без «Заказа» — из учёта в «Номера»");
+    eq(s.handle({ op: "query", login: "brig", args: { table: "parts_orders", op: "select", filters: [] } }).data, [], "сервер: чужие заказы бригадиру не видны");
     const z = await f.open("/zakaz/"); await quiet(z, 300);
-    assert(z.url().includes("/uchet/"), "бригадира из приложения ремонтника — в учёт");
+    assert(z.url().includes("/nomera/"), "«Заказ» выключен — из приложения ремонтника тоже в «Номера»");
     eq(f.errors, [], "ошибки у бригадира"); await f.close();
     const b = await device(s, { login: "boss", role: "boss", width: 390, touch: true }), v = await b.open("/uchet/"); await quiet(v, 300);
     eq(await tabs(v), [true, true, true], "начальник: «Заказы», «Склад», «Номера»");
