@@ -194,6 +194,15 @@ module.exports = {
     eq(kv("potreblenie_best_stock_v1").rows.length, 2, "Бестужевская на сервере");
     eq(kv("potreblenie_cs_stock_v1").rows.map((r) => r.code), ["C1"], "ЦС на сервере");
     eq(JSON.stringify(kv("potreblenie_onec_v1")), onec0, "1С («Ферма») не тронута");
+    // «Ферма»: после загрузки видно, когда; время уходит на сервер вместе с 1С
+    await p.click("#ocImportBtn");
+    eq(await p.textContent("#ocImportFileInfo"), "мой склад · в 1С " + await p.evaluate(() => onec.parts.length) + " поз.", "до импорта — без времени");
+    await p.setInputFiles("#ocImportFile", file([["111", "Болт М6", 9]]));
+    await p.waitForFunction(() => /Файл прочитан/.test(document.getElementById("ocImportFileInfo").textContent));
+    await p.click("#ocImportRun"); await quiet(p, 150);
+    await p.click("#ocImportBtn");
+    assert(/^мой склад · \d+ поз\. · \d\d\.\d\d \d\d:\d\d$/.test(await p.textContent("#ocImportFileInfo")), "время загрузки «Фермы»: " + await p.textContent("#ocImportFileInfo"));
+    await sync(p); assert(kv("potreblenie_onec_v1").importedAt > 0, "время — на сервере");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

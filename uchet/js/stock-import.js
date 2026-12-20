@@ -152,9 +152,9 @@ function stockInfo(st) {
   const d = new Date(st.savedAt), p2 = (n) => String(n).padStart(2, "0");
   return `${st.rows.length} поз. · ${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 }
-// что загружено сейчас: «Ферма» — позиций во вкладке «1С», два других склада — сколько и когда
+// что загружено сейчас и когда: «Ферма» — позиций во вкладке «1С» (время — с первого импорта после 20.12), два других склада — из своих выгрузок
 function ocImportInfo(id) {
-  if (id === "ocImportFile") return "мой склад · в 1С " + onec.parts.length + " поз.";
+  if (id === "ocImportFile") return "мой склад · " + (onec.importedAt ? stockInfo({ savedAt: onec.importedAt, rows: onec.parts }) : "в 1С " + onec.parts.length + " поз.");
   return stockInfo(id === "ocImportFileBest" ? bestStock : csStock);
 }
 const OC_IMPORT_FILES = ["ocImportFile", "ocImportFileBest", "ocImportFileCs"];
@@ -605,6 +605,7 @@ function importFermaRows(rows) {
     }
   });
   zeroed.forEach((z) => { onec[z.section][z.index].qty = 0; });
+  onec.importedAt = Date.now();   // когда загружены остатки «Фермы» — видно в окне «Остатки 1С» (уходит на сервер вместе с 1С)
   saveOneC();
   renderOneCAll();
   return `«Ферма»: обновлено ${updated}, добавлено ${added}` + (zeroed.length ? `, обнулено ${zeroed.length}` : "") + ".";
