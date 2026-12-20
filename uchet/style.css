@@ -2439,7 +2439,8 @@ body.role-foreman #whPrintBtn { display: none !important; }
 .oi-note { margin: 6px 2px 12px; }
 .caq-done:disabled { opacity: .45; cursor: default; }
 .oc-more-wrap { position: relative; }
-.oc-more-panel { min-width: 200px; }
+.oc-more-panel { min-width: 200px; }   /* позицию поправляет JS, чтобы меню не уходило за край экрана */
+#ocImportBtn svg { vertical-align: -2px; margin-right: 4px; }
 
 /* ==================== История сохранений (20.12): лента по дням ====================
    Запись: время · что изменилось (по разделам) · кто и где; нажатие — подробности по позициям. */

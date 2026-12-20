@@ -181,7 +181,15 @@ document.getElementById("ocImportOverlay").addEventListener("click", (e) => {
   if (e.target.id === "ocImportOverlay") closeOcImport();
 });
 // «⋯» вкладки «1С»
-document.getElementById("ocMoreBtn").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("ocMorePanel").classList.toggle("open"); });
+document.getElementById("ocMoreBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const panel = document.getElementById("ocMorePanel");
+  panel.style.left = "0px";
+  if (!panel.classList.toggle("open")) return;
+  // не за край экрана: правый край меню — не дальше 8 px от края, левый — не левее 8 px
+  const r = panel.getBoundingClientRect(), over = r.right - (document.documentElement.clientWidth - 8);
+  if (over > 0) panel.style.left = Math.max(8 - (r.left), -over) + "px";
+});
 document.addEventListener("click", (e) => { if (!e.target.closest(".oc-more-wrap")) document.getElementById("ocMorePanel").classList.remove("open"); });
 // Файлы трёх складов: читаются при выборе, а применяются только по «Загрузить выбранные» —
 // любой склад можно загрузить отдельно, без остальных.
