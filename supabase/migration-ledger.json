@@ -1,0 +1,280 @@
+{
+  "project_id": "okgzagezzeeglkyrwbzv",
+  "source": "Supabase migration history read-only snapshot",
+  "captured_at": "2026-12-22",
+  "note": "Metadata only. SQL bodies were not available from migration listing; do not treat as executable baseline.",
+  "migrations": [
+    {
+      "version": "20261011184239",
+      "name": "schema_tables_and_triggers"
+    },
+    {
+      "version": "20261011184250",
+      "name": "rls_grants_storage_realtime"
+    },
+    {
+      "version": "20261011203852",
+      "name": "request_views_select_all"
+    },
+    {
+      "version": "20261014182311",
+      "name": "sklad_kv_tables"
+    },
+    {
+      "version": "20261014182324",
+      "name": "sklad_kv_triggers_v2"
+    },
+    {
+      "version": "20261014182331",
+      "name": "sklad_kv_log_trim"
+    },
+    {
+      "version": "20261014182337",
+      "name": "sklad_kv_log_trim_fix"
+    },
+    {
+      "version": "20261014182557",
+      "name": "sklad_import_stage"
+    },
+    {
+      "version": "20261016224612",
+      "name": "shift_guard_and_catalog"
+    },
+    {
+      "version": "20261016224619",
+      "name": "shift_policies"
+    },
+    {
+      "version": "20261017171546",
+      "name": "advisors_indexes_search_path"
+    },
+    {
+      "version": "20261017171553",
+      "name": "advisors_rls_initplan"
+    },
+    {
+      "version": "20261017171555",
+      "name": "advisors_revoke_trigger_funcs"
+    },
+    {
+      "version": "20261017174024",
+      "name": "shift_guard_grace_until_4am"
+    },
+    {
+      "version": "20261017174052",
+      "name": "shift_guard_cleanup_var"
+    },
+    {
+      "version": "20261017185151",
+      "name": "catalog_list_model2"
+    },
+    {
+      "version": "20261017192613",
+      "name": "only_hleb_deletes_tickets"
+    },
+    {
+      "version": "20261017192953",
+      "name": "anyone_deletes_empty_tickets"
+    },
+    {
+      "version": "20261017193005",
+      "name": "shift_deletes_empty_tickets"
+    },
+    {
+      "version": "20261019065018",
+      "name": "shift_guard_hleb_unlimited_tickets"
+    },
+    {
+      "version": "20261019074225",
+      "name": "shift_guard_edit_any_ticket"
+    },
+    {
+      "version": "20261019074522",
+      "name": "catalog_with_onec_qty"
+    },
+    {
+      "version": "20261019091600",
+      "name": "catalog_placeholder_codes"
+    },
+    {
+      "version": "20261020081537",
+      "name": "sklad_qr_login"
+    },
+    {
+      "version": "20261020084440",
+      "name": "sklad_session_ok"
+    },
+    {
+      "version": "20261020084450",
+      "name": "sklad_kv_require_live_session"
+    },
+    {
+      "version": "20261020084504",
+      "name": "sklad_session_ok_after_qr"
+    },
+    {
+      "version": "20261020084939",
+      "name": "sklad_session_ok_password_exempt"
+    },
+    {
+      "version": "20261022131229",
+      "name": "revoke_anon_public"
+    },
+    {
+      "version": "20261022131240",
+      "name": "revoke_public_internal_funcs"
+    },
+    {
+      "version": "20261022133535",
+      "name": "kv_log_by_time_and_catalog_rebuild_on_change"
+    },
+    {
+      "version": "20261030131932",
+      "name": "sklad_session_ok_password_only"
+    },
+    {
+      "version": "20261106065503",
+      "name": "kb_knowledge_base"
+    },
+    {
+      "version": "20261124082100",
+      "name": "parts_orders_repair_role"
+    },
+    {
+      "version": "20261124091144",
+      "name": "catalog_keys"
+    },
+    {
+      "version": "20261124091616",
+      "name": "repair_profiles_avatars"
+    },
+    {
+      "version": "20261124094740",
+      "name": "accounts_admin"
+    },
+    {
+      "version": "20261124094817",
+      "name": "accounts_disable_date"
+    },
+    {
+      "version": "20261124101334",
+      "name": "parts_orders_picking"
+    },
+    {
+      "version": "20261126145201",
+      "name": "parts_orders_auto_partial"
+    },
+    {
+      "version": "20261130063832",
+      "name": "parts_orders_cell"
+    },
+    {
+      "version": "20261130063841",
+      "name": "parts_orders_insert_clean"
+    },
+    {
+      "version": "20261130124008",
+      "name": "accounts_helpers_private"
+    },
+    {
+      "version": "20261130140841",
+      "name": "order_photos_bucket"
+    },
+    {
+      "version": "20261130141225",
+      "name": "repair_photos_switch"
+    },
+    {
+      "version": "20261204100025",
+      "name": "repair_titles"
+    },
+    {
+      "version": "20261204214706",
+      "name": "catalog_cat_onwh"
+    },
+    {
+      "version": "20261205071422",
+      "name": "catalog_kind"
+    },
+    {
+      "version": "20261205074409",
+      "name": "catalog_group"
+    },
+    {
+      "version": "20261205080012",
+      "name": "catalog_groups_per_model"
+    },
+    {
+      "version": "20261205083751",
+      "name": "catalog_group_lists"
+    },
+    {
+      "version": "20261206080835",
+      "name": "part_photos_bucket"
+    },
+    {
+      "version": "20261206080851",
+      "name": "catalog_list_photo"
+    },
+    {
+      "version": "20261206081849",
+      "name": "catalog_list_photo2"
+    },
+    {
+      "version": "20261206121300",
+      "name": "catalog_list_model3"
+    },
+    {
+      "version": "20261206122325",
+      "name": "catalog_list_multi_code"
+    },
+    {
+      "version": "20261217062936",
+      "name": "catalog_off_models"
+    },
+    {
+      "version": "20261217063151",
+      "name": "catalog_off_models_revert"
+    },
+    {
+      "version": "20261217132533",
+      "name": "plate_jobs_and_mover_role"
+    },
+    {
+      "version": "20261217141519",
+      "name": "foreman_role"
+    },
+    {
+      "version": "20261217141953",
+      "name": "foreman_like_shift_in_uchet"
+    },
+    {
+      "version": "20261219175708",
+      "name": "profiles_access_flags"
+    },
+    {
+      "version": "20261219175822",
+      "name": "access_flags_policies"
+    },
+    {
+      "version": "20261219175830",
+      "name": "order_photos_insert_flag"
+    },
+    {
+      "version": "20261219222512",
+      "name": "staff_access_flags"
+    },
+    {
+      "version": "20261220103615",
+      "name": "foreman_as_crew"
+    },
+    {
+      "version": "20261220212444",
+      "name": "profiles_last_seen"
+    },
+    {
+      "version": "20261220215346",
+      "name": "order_push"
+    }
+  ]
+}
