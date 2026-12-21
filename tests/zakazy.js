@@ -208,6 +208,66 @@ module.exports = {
     eq(r.errors, [], "ошибки страницы"); await r.close();
   },
 
+  // Подделка браузерных уведомлений: разрешение, воркер и подписка (настоящие в тестах недоступны — воркеры заблокированы)
+  async "уведомления админа: включение в профиле, подписка уходит на сервер, тест и выключение"() {
+    const s = seededServer();
+    const d = await device(s);
+    await d.ctx.addInitScript(() => {
+      window.__push = { asked: 0, sub: null, subscribed: 0 };
+      window.Notification = { permission: "default", requestPermission: async () => { __push.asked++; Notification.permission = "granted"; return "granted"; } };
+      const mk = () => ({ endpoint: "https://push.example/dev1", toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "P256", auth: "AUTH" } }; }, unsubscribe: async () => { __push.sub = null; return true; } });
+      Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller: null, addEventListener() {}, register: () => new Promise(() => {}),
+        ready: Promise.resolve({ pushManager: { getSubscription: async () => __push.sub, subscribe: async () => { __push.subscribed++; return (__push.sub = mk()); } } }) } });
+    });
+    const p = await d.open("/uchet/"); await sync(p);
+    await p.click("#profileBtn"); await quiet(p, 150);
+    eq(await p.textContent("#pfPushState"), "Выключены", "сначала выключены");
+    eq(await p.isVisible("#pfPushTest"), false, "тест виден только при включённых");
+    await p.click("#pfPushBtn"); await quiet(p, 200);
+    eq(await p.textContent("#pfPushState"), "Включены ✓", "после нажатия включены");
+    eq(await p.evaluate(() => ({ asked: __push.asked, subscribed: __push.subscribed })), { asked: 1, subscribed: 1 }, "разрешение спросили и подписались по разу");
+    eq(s.db.push_subs.map((r) => ({ login: r.login, endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth })), [{ login: "hleb", endpoint: "https://push.example/dev1", p256dh: "P256", auth: "AUTH" }], "адрес устройства сохранён на сервере");
+    await p.click("#pfPushTest"); await quiet(p, 200);
+    assert(/Тест отправлен на 1 устройство/.test(await p.textContent("#pfPushHint")), "тест: " + await p.textContent("#pfPushHint"));
+    await p.click("#pfPushBtn"); await quiet(p, 200);
+    eq(await p.textContent("#pfPushState"), "Выключены", "после повторного нажатия выключены");
+    eq(s.db.push_subs.length, 0, "адрес удалён с сервера");
+    eq(await p.evaluate(() => __push.sub), null, "подписка в браузере снята");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "уведомления: другим сотрудникам строки нет; iPhone без экрана «Домой» — подсказка; запрет в браузере — подсказка"() {
+    const s = seededServer();
+    const b = await device(s, { login: "boss", role: "boss" }), q = await b.open("/uchet/"); await sync(q);
+    await q.click("#profileBtn"); await quiet(q, 150);
+    eq(await q.isVisible("#pfPushBtn"), false, "у начальника строки нет");
+    await b.close();
+    const i = await device(s);
+    await i.ctx.addInitScript(() => { Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1" }); });
+    const p = await i.open("/uchet/"); await sync(p);
+    await p.click("#profileBtn"); await quiet(p, 150);
+    eq(await p.textContent("#pfPushState"), "Нужен экран «Домой»", "iPhone в браузере");
+    assert(/На экран «Домой»/.test(await p.textContent("#pfPushHint")), "подсказка про экран «Домой»");
+    await i.close();
+    const dn = await device(s);
+    await dn.ctx.addInitScript(() => { window.Notification = { permission: "denied", requestPermission: async () => "denied" }; });
+    const r = await dn.open("/uchet/"); await sync(r);
+    await r.click("#profileBtn"); await quiet(r, 150);
+    eq(await r.textContent("#pfPushState"), "Запрещены", "запрет в браузере");
+    assert(/значок замка/.test(await r.textContent("#pfPushHint")), "подсказка, как разрешить");
+    await dn.close();
+  },
+
+  async "уведомление ведёт к заказу: /uchet/?ord=<id> открывает этот заказ и убирает параметр"() {
+    const s = seededServer(), t = new Date().toISOString();
+    s.db.parts_orders.push({ id: "o1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, items: [{ code: "111", name: "Болт М6", qty: 1 }] },
+      { id: "o2", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, items: [{ code: "333", name: "Мотор-колесо", qty: 2 }] });
+    const d = await device(s), p = await d.open("/uchet/?ord=o2#orders"); await sync(p); await quiet(p, 400);
+    eq(await p.evaluate(() => ordCurrent), "o2", "открыт нужный заказ");
+    assert(!/ord=/.test(await p.evaluate(() => location.search)), "параметр ord убран из адреса");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "заказы: всплывающее «Новый заказ» у hleb"() {
     const s = seededServer(), t = new Date().toISOString();
     s.db.parts_orders.push({ id: "old1", author: "ivan", status: "new", created_at: t, sent_at: t, updated_at: t, items: [{ code: "111", name: "Болт М6", qty: 1 }] });

@@ -43,6 +43,6 @@
     async gate(o) { setTimeout(() => o.onLogin(), 20); },
     withTimeout(p) { return p; },
     logout(msg) { window.__loggedOut = msg || true; },
-    sb: { from, storage, rpc: (fn, args) => srv("rpc", { fn, args }), channel: () => channel, removeChannel() {} }
+    sb: { from, storage, functions: { invoke: (fn, o) => srv("fn", { fn, body: (o && o.body) || {} }) }, rpc: (fn, args) => srv("rpc", { fn, args }), channel: () => channel, removeChannel() {} }
   };
 })();

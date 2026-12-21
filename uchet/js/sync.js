@@ -1162,6 +1162,7 @@ function openSyncModal() {
   document.getElementById("pfBackupBtn").setAttribute("aria-expanded", "false");
   refreshAccountLine();
   document.getElementById("accountsOpenBtn").hidden = MY_LOGIN !== "hleb";   // «Аккаунты» — js/accounts.js
+  if (typeof pfPushRefresh === "function") pfPushRefresh();   // «Уведомления о заказах» — js/orders.js
   openModal("syncOverlay");
 }
 document.getElementById("pfBackupBtn").addEventListener("click", (e) => {

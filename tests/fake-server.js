@@ -5,7 +5,7 @@ const path = require("path"), fs = require("fs");
 function makeServer() {
   let tick = 0;
   const stamp = () => new Date(Date.UTC(2026, 0, 1) + ++tick * 1000).toISOString();
-  const db = { sklad_kv: [], kb_cells: [], parts_orders: [], user_avatars: [], plate_jobs: [], files: {},
+  const db = { sklad_kv: [], kb_cells: [], parts_orders: [], user_avatars: [], push_subs: [], plate_jobs: [], files: {},
     profiles: [{ login: "hleb", name: "Заявитель", role: "requester" }, { login: "ivan", name: "Иван", role: "repair" }, { login: "petr", name: "Пётр", role: "repair" }, { login: "nikita", name: "Никита", role: "mover" }, { login: "ilya", name: "Илья", role: "mover" }, { login: "brig", name: "Борис", role: "foreman" }, { login: "boss", name: "Начальник", role: "boss" }] };
   // доступ к разделам (profiles.nomera / zakaz / sklad) — стартовый набор по должности, как account_set_title на сервере
   const startFlags = (role) => ({ nomera: role === "mover" || role === "foreman", zakaz: role === "repair" || role === "foreman", sklad: role === "repair" || role === "foreman" || role === "boss" });
@@ -91,7 +91,26 @@ function makeServer() {
     if (q.op === "delete") { const del = hit.filter((r) => r.day === MSK_TODAY()); db.plate_jobs = rows.filter((r) => !del.includes(r)); return { data: copy(del) }; }
     return { data: copy(hit).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : a.created_at < b.created_at ? 1 : -1)) };
   }
+  // push_subs — адреса устройств для уведомлений: свои читает и удаляет каждый, писать (пока) может только hleb (политики push_subs_own_*)
+  function pushSubsQuery(q, login) {
+    if (q.op === "upsert" || q.op === "insert") {
+      if (q.payload.login !== login || login !== "hleb") return { error: { message: "RLS push_subs" } };
+      const r = db.push_subs.find((x) => x.endpoint === q.payload.endpoint);
+      if (r) Object.assign(r, q.payload); else db.push_subs.push({ created_at: stamp(), ...q.payload });
+      return { data: null };
+    }
+    if (q.op === "delete") { db.push_subs = db.push_subs.filter((r) => !(match(r, q.filters) && r.login === login)); return { data: null }; }
+    return { data: JSON.parse(JSON.stringify(db.push_subs.filter((r) => match(r, q.filters) && r.login === login))) };
+  }
+  // Edge-функция order-push: key — открытый ключ, test — тестовое уведомление себе (только hleb)
+  function fnCall({ fn, body }, login) {
+    if (fn !== "order-push") return { error: { message: "нет функции " + fn } };
+    if (body.action === "key") return { data: { key: "B" + "A".repeat(86) } };
+    if (body.action === "test") return login === "hleb" ? { data: { sent: db.push_subs.filter((r) => r.login === login).length } } : { error: { message: "forbidden" } };
+    return { error: { message: "unknown action" } };
+  }
   function query(q, login) {
+    if (q.table === "push_subs") return pushSubsQuery(q, login);
     if (q.table === "plate_jobs") return platesQuery(q, login);
     if (q.table === "parts_orders") return ordersQuery(q, login);
     if (q.table === "user_avatars") return avatarsQuery(q, login);
@@ -153,6 +172,7 @@ function makeServer() {
   }
   function handle({ op, login, args }) {
     if (op === "rpc") return rpc(args, login);
+    if (op === "fn") return fnCall(args, login);
     if (op === "me") return { data: { role: roleOf(login), login, nomera: flag(login, "nomera"), zakaz: flag(login, "zakaz"), sklad: flag(login, "sklad") } };   // для Auth.loadRole
     if (op === "query") return query(args, login);
     if (op === "upload") {

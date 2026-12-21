@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612210731">
-<link rel="stylesheet" href="../auth.css?v=2612210731">
+<link rel="stylesheet" href="style.css?v=2612211316">
+<link rel="stylesheet" href="../auth.css?v=2612211316">
 </head>
 <body class="app-uchet sheets">
 
@@ -825,6 +825,10 @@
     <div class="pf-help">Правки уходят на сервер сами и сразу видны на других устройствах.</div>
     <div class="pf-group pf-list">
       <button class="pf-row pf-link" id="accountsOpenBtn" hidden><span>Аккаунты сотрудников</span><span class="pf-chev">›</span></button>
+      <!-- уведомления о новых заказах на это устройство (только админ; push.js + sw.js; сервер — Supabase order-push) -->
+      <button class="pf-row pf-link" id="pfPushBtn" hidden><span>Уведомления о заказах</span><span class="pf-state" id="pfPushState"></span></button>
+      <button class="pf-row pf-link" id="pfPushTest" hidden><span>Отправить тестовое</span><span class="pf-chev">›</span></button>
+      <div class="pf-sub pf-push-hint" id="pfPushHint" hidden></div>
       <button class="pf-row pf-link" id="pfHistoryBtn"><span>История сохранений</span><span class="pf-chev">›</span></button>
       <button class="pf-row pf-link shift-hide" id="pfBackupBtn" aria-expanded="false"><span>Резервная копия</span><span class="pf-chev">›</span></button>
       <!-- резервная копия: файл со всеми данными на этом устройстве (сервер и так хранит версии за 7 дней) -->
@@ -916,28 +920,29 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../theme.js?v=2612210731"></script>
-<script src="../auth.js?v=2612210731"></script>
+<script src="../theme.js?v=2612211316"></script>
+<script src="../auth.js?v=2612211316"></script>
+<script src="../push.js?v=2612211316"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612210731"></script>
-<script src="js/search.js?v=2612210731"></script>
-<script src="js/consumption.js?v=2612210731"></script>
-<script src="js/tickets.js?v=2612210731"></script>
-<script src="js/warehouse.js?v=2612210731"></script>
-<script src="js/tabs.js?v=2612210731"></script>
-<script src="js/stock-import.js?v=2612210731"></script>
-<script src="js/onec.js?v=2612210731"></script>
-<script src="js/ui.js?v=2612210731"></script>
-<script src="js/sync.js?v=2612210731"></script>
-<script src="js/inventory.js?v=2612210731"></script>
-<script src="js/orders.js?v=2612210731"></script>
-<script src="js/map.js?v=2612210731"></script>
+<script src="js/core.js?v=2612211316"></script>
+<script src="js/search.js?v=2612211316"></script>
+<script src="js/consumption.js?v=2612211316"></script>
+<script src="js/tickets.js?v=2612211316"></script>
+<script src="js/warehouse.js?v=2612211316"></script>
+<script src="js/tabs.js?v=2612211316"></script>
+<script src="js/stock-import.js?v=2612211316"></script>
+<script src="js/onec.js?v=2612211316"></script>
+<script src="js/ui.js?v=2612211316"></script>
+<script src="js/sync.js?v=2612211316"></script>
+<script src="js/inventory.js?v=2612211316"></script>
+<script src="js/orders.js?v=2612211316"></script>
+<script src="js/map.js?v=2612211316"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612210731"></script>
-<script src="js/qr.js?v=2612210731"></script>
-<script src="js/accounts.js?v=2612210731"></script>
-<script src="js/start.js?v=2612210731"></script>
+<script src="js/labels.js?v=2612211316"></script>
+<script src="js/qr.js?v=2612211316"></script>
+<script src="js/accounts.js?v=2612211316"></script>
+<script src="js/start.js?v=2612211316"></script>
 
 </body>
 </html>

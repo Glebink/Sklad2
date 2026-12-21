@@ -83,6 +83,7 @@ async function loadOrders() {
   if (ordCurrent && !ordSelected()) ordCurrent = null;
   renderOrdersBadge();
   ordNotifyNew();
+  ordDeepLink();
   if (ordModeOn()) ordRender();
 }
 function startOrdersRealtime() {   // новый заказ или правка ремонтника приходят сразу
@@ -564,4 +565,44 @@ function ordBlinkTitle() {
 }
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && ordTitleTimer) { clearInterval(ordTitleTimer); ordTitleTimer = null; document.title = ordTitle0; }
+});
+
+/* ---------- ссылка из уведомления: /uchet/?ord=<id>#orders открывает этот заказ (один раз, параметр убирается) ---------- */
+function ordDeepLink() {
+  let id = null;
+  try { id = new URLSearchParams(location.search).get("ord"); } catch (e) {}
+  if (!id) return;
+  try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+  if (orders.some((o) => o.id === id)) { switchTab("orders"); selectOrder(id); }
+}
+
+/* ---------- уведомления на устройство: профиль → «Уведомления о заказах» (только админ; сервер — Supabase order-push) ---------- */
+const PUSH_TXT = { on: "Включены ✓", off: "Выключены", denied: "Запрещены", "need-home": "Нужен экран «Домой»", unsupported: "Не поддерживаются" };
+const PUSH_HINT = {
+  denied: "Уведомления запрещены в браузере. Разрешите: значок замка у адреса → Уведомления → Разрешить.",
+  "need-home": "На iPhone уведомления работают, только если сайт добавлен на экран «Домой»: Safari → Поделиться → На экран «Домой», затем открыть сайт оттуда.",
+  unsupported: "Этот браузер не умеет получать уведомления."
+};
+async function pfPushRefresh(msg) {
+  const btn = document.getElementById("pfPushBtn"), test = document.getElementById("pfPushTest"), hint = document.getElementById("pfPushHint");
+  if (!btn) return;
+  const show = MY_LOGIN === "hleb" && !!window.Push;
+  btn.hidden = !show; test.hidden = true; hint.hidden = true;
+  if (!show) return;
+  const st = await Push.state();
+  document.getElementById("pfPushState").textContent = PUSH_TXT[st] || "";
+  btn.dataset.state = st; test.hidden = st !== "on";
+  hint.textContent = msg || PUSH_HINT[st] || ""; hint.hidden = !hint.textContent;
+}
+document.getElementById("pfPushBtn").addEventListener("click", async () => {
+  const st = document.getElementById("pfPushBtn").dataset.state;
+  try {
+    if (st === "on") await Push.disable();
+    else if (st === "off") await Push.enable(MY_LOGIN);
+  } catch (e) { return pfPushRefresh(e && e.message === "denied" ? PUSH_HINT.denied : "Не получилось включить: " + ((e && e.message) || "ошибка")); }
+  pfPushRefresh();
+});
+document.getElementById("pfPushTest").addEventListener("click", async () => {
+  try { const r = await Push.test(); pfPushRefresh(r && r.sent ? "Тест отправлен на " + pluralRu(r.sent, "устройство", "устройства", "устройств") : "Нет подписанных устройств"); }
+  catch (e) { pfPushRefresh("Тест не отправился"); }
 });

@@ -2253,6 +2253,8 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 .lbl-cnt { flex-wrap: wrap; }
 .lbl-cnt button { width: 30px; height: 30px; border: 0; border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 17px; cursor: pointer; }
 .lbl-cnt b { font-size: 15px; min-width: 22px; text-align: center; }
+.pf-state { font-size: 13px; color: var(--muted); }
+.pf-push-hint { padding: 4px 14px 10px; }
 .lbl-mode { display: flex; gap: 2px; padding: 2px; margin-bottom: 10px; border-radius: 10px; background: var(--seg-track); }
 .lbl-mode button { flex: 1; min-height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .lbl-mode button.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
