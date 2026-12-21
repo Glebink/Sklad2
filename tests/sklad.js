@@ -17,18 +17,18 @@ module.exports = {
     eq(await p.$$eval("#lblList .lbl-who b", (a) => a.map((x) => x.textContent)), ["Мотор-колесо"], "деталь из меню — в наборе");
     await p.fill("#lblSearch", "болт"); await quiet(p, 100); await p.click("#lblSuggest .lbl-sug"); await quiet(p, 100);
     const inc = (i, f, n) => p.evaluate(([i, f, n]) => { for (let k = 0; k < n; k++) document.querySelector(`#lblList .lbl-row[data-i="${i}"] [data-act="inc"][data-f="${f}"]`).click(); }, [i, f, n]);
-    await inc(0, "big", 9); await inc(0, "strip", 1); await inc(1, "mid", 1);
-    eq(await p.textContent("#lblTotal"), "13 этикеток · 4 листа A4", "итог: 10+1 больших (2 листа), 1 средняя, 1 узкая");
+    await inc(0, "w120", 9); await inc(0, "w55", 1); await inc(1, "w85", 1);
+    eq(await p.textContent("#lblTotal"), "13 этикеток · 6 листов A4", "итог: 1+1 по 9,7×4 (1 лист), 9 по 12×6 (3 листа), по одной 5,5×2 и 8,5×3,2");
     await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     await p.click("#lblPrint"); await p.waitForTimeout(150);
-    const r = await p.evaluate(() => ({ printed: __printed, pages: document.querySelectorAll("#printArea .lbl-page").length, big: document.querySelectorAll("#printArea .lbl-big").length,
-      qr: document.querySelectorAll("#printArea .lbl-big .lbl-qrimg svg").length, noqr: document.querySelectorAll("#printArea .lbl.no-qr").length }));
-    eq(r, { printed: 1, pages: 4, big: 11, qr: 10, noqr: 2 }, "листы: QR у «Самокатов», у болта (не самокат) — без QR");
+    const r = await p.evaluate(() => ({ printed: __printed, pages: document.querySelectorAll("#printArea .lbl-page").length, big: document.querySelectorAll("#printArea .lbl-w120").length,
+      qr: document.querySelectorAll("#printArea .lbl-w120 .lbl-qrimg svg").length, noqr: document.querySelectorAll("#printArea .lbl.no-qr").length }));
+    eq(r, { printed: 1, pages: 6, big: 9, qr: 9, noqr: 2 }, "листы: QR у «Самокатов», у болта (не самокат) — без QR");
     await p.emulateMedia({ media: "print" });
     eq(await p.evaluate(() => ["topbar", "printArea"].map((id) => getComputedStyle(document.getElementById(id)).display)), ["none", "block"], "на печати — только листы");
     await p.emulateMedia({ media: "screen" });
     await p.reload(); await sync(p); await quiet(p, 200);
-    eq(await p.evaluate(() => labelList.map((x) => x.name + ":" + x.big)), ["Мотор-колесо:10", "Болт М6:1"], "набор сохраняется на устройстве");
+    eq(await p.evaluate(() => labelList.map((x) => x.name + ":" + x.w120)), ["Мотор-колесо:9", "Болт М6:0"], "набор сохраняется на устройстве");
     eq(d.errors, [], "ошибки страницы"); await d.close();
     // телефон: «⋮» — окно снизу
     const m = await device(s, { width: 390, height: 760, touch: true }), q = await m.open("/uchet/#warehouse"); await sync(q); await quiet(q, 200);

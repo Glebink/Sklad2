@@ -2247,7 +2247,7 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 .lbl-who b { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lbl-qr { padding: 0 5px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 700; }
 .lbl-del { margin-left: auto; width: 28px; height: 28px; flex: none; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
-.lbl-cnts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.lbl-cnts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-top: 8px; }
 .lbl-cnt { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 2px; border-radius: 10px; background: var(--seg-track); }
 .lbl-cnt span { flex-basis: 100%; order: -1; font-size: 11px; color: var(--muted); text-align: center; }
 .lbl-cnt { flex-wrap: wrap; }
@@ -2269,18 +2269,28 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 #printArea .lbl-name { font-weight: 700; line-height: 1.12; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
 #printArea .lbl-code { margin-top: 1.2mm; font-family: "IBM Plex Mono", monospace; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #printArea .lbl-meta { margin-top: 1mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#printArea .lbl-big { padding: 4mm; }
-#printArea .lbl-big .lbl-qrimg { height: 44mm; align-self: center; }
-#printArea .lbl-big .lbl-name { font-size: 17pt; -webkit-line-clamp: 3; }
-#printArea .lbl-big .lbl-code { font-size: 13pt; }
-#printArea .lbl-big .lbl-meta { font-size: 10pt; }
-#printArea .lbl-mid .lbl-name { font-size: 11pt; -webkit-line-clamp: 3; }
-#printArea .lbl-mid .lbl-code { font-size: 9pt; }
-#printArea .lbl-mid .lbl-meta { font-size: 7.5pt; }
-#printArea .lbl-strip { padding: 1.5mm 2.5mm; align-items: center; }
-#printArea .lbl-strip .lbl-name { font-size: 11pt; -webkit-line-clamp: 1; }
-#printArea .lbl-strip .lbl-code { margin-top: 0.3mm; font-size: 8pt; }
-#printArea .lbl-strip .lbl-meta { display: none; }
+/* пять размеров: чем меньше этикетка, тем меньше поля и шрифты; QR — всегда на всю высоту внутри полей */
+#printArea .lbl-qrimg { align-self: center; }
+#printArea .lbl-w55 { padding: 1.5mm 2mm; gap: 2mm; align-items: center; }
+#printArea .lbl-w55 .lbl-name { font-size: 7pt; -webkit-line-clamp: 2; }
+#printArea .lbl-w55 .lbl-code { margin-top: 0.4mm; font-size: 6.5pt; }
+#printArea .lbl-w55 .lbl-meta { display: none; }
+#printArea .lbl-w85 { padding: 2mm 2.5mm; align-items: center; }
+#printArea .lbl-w85 .lbl-name { font-size: 9pt; -webkit-line-clamp: 2; }
+#printArea .lbl-w85 .lbl-code { margin-top: 0.8mm; font-size: 7.5pt; }
+#printArea .lbl-w85 .lbl-meta { margin-top: 0.6mm; font-size: 6pt; }
+#printArea .lbl-w97 { padding: 2.5mm 3mm; align-items: center; }
+#printArea .lbl-w97 .lbl-name { font-size: 10.5pt; -webkit-line-clamp: 2; }
+#printArea .lbl-w97 .lbl-code { font-size: 8.5pt; }
+#printArea .lbl-w97 .lbl-meta { font-size: 7pt; }
+#printArea .lbl-w120 { padding: 3mm 4mm; }
+#printArea .lbl-w120 .lbl-name { font-size: 14pt; -webkit-line-clamp: 3; }
+#printArea .lbl-w120 .lbl-code { font-size: 11pt; }
+#printArea .lbl-w120 .lbl-meta { font-size: 8.5pt; }
+#printArea .lbl-w143 { padding: 3mm 4mm; }
+#printArea .lbl-w143 .lbl-name { font-size: 16pt; -webkit-line-clamp: 3; }
+#printArea .lbl-w143 .lbl-code { font-size: 12.5pt; }
+#printArea .lbl-w143 .lbl-meta { font-size: 9.5pt; }
 #printArea .lbl.no-qr .lbl-code { font-size: 1.25em; }
 
 /* Меню «⋮» детали склада — список с подписями */

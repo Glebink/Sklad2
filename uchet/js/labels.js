@@ -1,18 +1,21 @@
 /* Учёт потребления — печать этикеток (20.12). Одна кнопка «Печать этикеток» на «Складе» (🖨 в строке
    инструментов) вместо старой «🖨️» у каждой детали.
    Набор: любые детали склада (поиск или «отмеченные на складе»), у каждой — сколько этикеток каждого формата:
-     Большая 99×67 мм — на коробку (8 на лист A4), Средняя 70×37 мм (24), Узкая 99×20 мм — на ящик (28).
-   На этикетке QR детали (js/qr.js, если он у детали есть), название, код, модель, у большой — «В коробке: N шт».
+     пять размеров, мм: 55×20 (42 на лист A4), 85×32 (18), 97×40 (14), 120×60 (4), 143×64 (4).
+   На этикетке QR детали (js/qr.js, если он у детали есть), название, код, модель, у двух больших (120×60, 143×64) — «В коробке: N шт».
    Набор хранится на устройстве (sklad2_labels_v1), пока его не очистят. Печать — листы A4 с линиями реза
-   в #printArea и window.print() (окно браузера; масштаб 100 %). Размеры — черновые, уточнит пользователь.
+   в #printArea и window.print() (окно браузера; масштаб 100 %). Размеры дал пользователь (21.12).
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
-const LABEL_FORMATS = [
-  { id: "big", name: "Большая", hint: "коробка", w: 99, h: 67, cols: 2, rows: 4 },
-  { id: "mid", name: "Средняя", hint: "", w: 70, h: 37, cols: 3, rows: 8 },
-  { id: "strip", name: "Узкая", hint: "ящик", w: 99, h: 20, cols: 2, rows: 14 }
+const LABEL_FORMATS = [   // w×h в мм; cols×rows — сколько влезает на лист A4 (210 × 289 мм без верхнего поля 8 мм)
+  { id: "w55",  name: "5,5×2",   w: 55,  h: 20, cols: 3, rows: 14 },
+  { id: "w85",  name: "8,5×3,2", w: 85,  h: 32, cols: 2, rows: 9 },
+  { id: "w97",  name: "9,7×4",   w: 97,  h: 40, cols: 2, rows: 7 },
+  { id: "w120", name: "12×6",    w: 120, h: 60, cols: 1, rows: 4, box: true },
+  { id: "w143", name: "14,3×6,4", w: 143, h: 64, cols: 1, rows: 4, box: true }
 ];
+const LABEL_DEFAULT = "w97";   // формат, который ставится при добавлении детали в набор
 const LABELS_KEY = "sklad2_labels_v1";
-let labelList = [];   // [{ code, name, big, mid, strip }]
+let labelList = [];   // [{ code, name, w55, w85, w97, w120, w143 }] — число этикеток каждого размера
 try { labelList = JSON.parse(localStorage.getItem(LABELS_KEY) || "[]") || []; } catch (e) { labelList = []; }
 function saveLabelList() { try { localStorage.setItem(LABELS_KEY, JSON.stringify(labelList)); } catch (e) {} }
 const labelKey = (x) => (x.code || "") + "::" + (x.name || "");
@@ -20,7 +23,8 @@ function labelWh(x) { return (warehouse.parts || []).find((w) => labelKey(w) ===
 function labelAdd(w, n) {
   const k = labelKey(w);
   if (labelList.some((x) => labelKey(x) === k)) return false;
-  labelList.push({ code: w.code || "", name: w.name, big: n === undefined ? 1 : n, mid: 0, strip: 0 });
+  const x = { code: w.code || "", name: w.name }; LABEL_FORMATS.forEach((f) => { x[f.id] = f.id === LABEL_DEFAULT ? (n === undefined ? 1 : n) : 0; });
+  labelList.push(x);
   return true;
 }
 function labelTotals() {
@@ -93,7 +97,7 @@ document.getElementById("whPrintBtn").addEventListener("click", openLabels);
 /* ---------- листы на печать ---------- */
 function labelHtml(f, x) {
   const w = labelWh(x) || x, qr = qrEligibility(w).ok ? qrSvg(qrText(w)) : "";
-  const model = modelsOf(w).join(" · "), box = f.id === "big" && w.box ? `В коробке: ${escapeHtml(String(w.box))} шт` : "";
+  const model = modelsOf(w).join(" · "), box = f.box && w.box ? `В коробке: ${escapeHtml(String(w.box))} шт` : "";
   return `<div class="lbl lbl-${f.id}${qr ? "" : " no-qr"}" style="width:${f.w}mm;height:${f.h}mm">`
     + (qr ? `<div class="lbl-qrimg">${qr}</div>` : "")
     + `<div class="lbl-txt"><div class="lbl-name">${escapeHtml(w.name || "")}</div>`
