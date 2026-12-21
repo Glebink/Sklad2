@@ -27,10 +27,37 @@ function labelAdd(w, n) {
   labelList.push(x);
   return true;
 }
+/* Режим раскладки на листе: «mixed» — вперемешку, этикетки разных деталей и размеров рядами на одном листе
+   (автоукладка); «grid» — один размер на лист ровной сеткой (как раньше). Помнится на устройстве. */
+const LABEL_MODE_KEY = "sklad2_labels_mode_v1";
+let labelMode = "mixed"; try { labelMode = localStorage.getItem(LABEL_MODE_KEY) === "grid" ? "grid" : "mixed"; } catch (e) {}
+const SHEET_W = 200, SHEET_H = 281;   // рабочее поле листа A4, мм: по 5 мм по бокам, по 8 мм сверху и снизу
+function labelItems() {   // все этикетки набора по одной: [{ f: формат, x: деталь }]
+  const out = [];
+  LABEL_FORMATS.forEach((f) => labelList.forEach((x) => { for (let i = 0; i < (x[f.id] || 0); i++) out.push({ f, x }); }));
+  return out;
+}
+/* Автоукладка рядами: этикетки от высоких к низким; каждая встаёт в первый ряд, где хватает ширины,
+   иначе открывает новый ряд на первом листе, куда он влезает по высоте, иначе — на новом листе.
+   Результат: [{ h: занятая высота, rows: [{ h: высота ряда, used: занятая ширина, items: [{ f, x }] }] }]. */
+function packLabels(items) {
+  const sorted = items.map((it, i) => ({ f: it.f, x: it.x, i })).sort((a, b) => b.f.h - a.f.h || b.f.w - a.f.w || a.i - b.i);
+  const pages = [];
+  sorted.forEach((it) => {
+    for (const pg of pages) for (const row of pg.rows) {
+      if (row.h >= it.f.h && row.used + it.f.w <= SHEET_W) { row.items.push(it); row.used += it.f.w; return; }
+    }
+    let pg = pages.find((p) => p.h + it.f.h <= SHEET_H);
+    if (!pg) { pg = { h: 0, rows: [] }; pages.push(pg); }
+    pg.rows.push({ h: it.f.h, used: it.f.w, items: [it] }); pg.h += it.f.h;
+  });
+  return pages;
+}
 function labelTotals() {
-  const per = {}; let total = 0, sheets = 0;
-  LABEL_FORMATS.forEach((f) => { per[f.id] = labelList.reduce((s, x) => s + (x[f.id] || 0), 0); total += per[f.id]; sheets += Math.ceil(per[f.id] / (f.cols * f.rows)); });
-  return { per, total, sheets };
+  const per = {}; let total = 0, gridSheets = 0, area = 0;
+  LABEL_FORMATS.forEach((f) => { per[f.id] = labelList.reduce((s, x) => s + (x[f.id] || 0), 0); total += per[f.id]; area += per[f.id] * f.w * f.h; gridSheets += Math.ceil(per[f.id] / (f.cols * f.rows)); });
+  const sheets = labelMode === "mixed" ? packLabels(labelItems()).length : gridSheets;
+  return { per, total, sheets, gridSheets, fill: sheets ? Math.round(area / (sheets * SHEET_W * SHEET_H) * 100) : 0 };
 }
 
 /* ---------- окно набора ---------- */
@@ -55,7 +82,10 @@ function renderLabels() {
         + `<button type="button" data-act="inc" data-f="${f.id}" aria-label="Больше">+</button></div>`).join("") + `</div></div>`;
   }).join("") : `<div class="t-empty">Набор пуст. Найдите деталь выше или отметьте детали на «Складе».</div>`;
   const t = labelTotals();
-  document.getElementById("lblTotal").textContent = t.total ? `${t.total} ${pluralWord(t.total, "этикетка", "этикетки", "этикеток")} · ${t.sheets} ${pluralWord(t.sheets, "лист", "листа", "листов")} A4` : "";
+  document.getElementById("lblTotal").textContent = t.total ? `${t.total} ${pluralWord(t.total, "этикетка", "этикетки", "этикеток")} · ${t.sheets} ${pluralWord(t.sheets, "лист", "листа", "листов")} A4 · заполнено ${t.fill}%`
+    + (labelMode === "mixed" && t.gridSheets > t.sheets ? ` (по одному размеру — ${t.gridSheets})` : "") : "";
+  document.querySelectorAll("#lblMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === labelMode));
+  renderLabelPreview();
   document.getElementById("lblPrint").disabled = !t.total;
   document.getElementById("lblClear").hidden = !labelList.length;
 }
@@ -95,6 +125,23 @@ document.getElementById("labelsOverlay").addEventListener("click", (e) => { if (
 document.getElementById("whPrintBtn").addEventListener("click", openLabels);
 
 /* ---------- листы на печать ---------- */
+/* Превью листов в окне (только вперемешку): серые блоки — этикетки, как лягут на лист */
+function renderLabelPreview() {
+  const box = document.getElementById("lblPreview"); if (!box) return;
+  if (labelMode !== "mixed" || !labelList.length) { box.innerHTML = ""; return; }
+  box.innerHTML = packLabels(labelItems()).map((pg, n) => {
+    let y = 8; const cells = [];
+    pg.rows.forEach((row) => { let x = 5; row.items.forEach((it) => {
+      cells.push(`<i title="${escapeHtml(it.x.name)} · ${it.f.name} см" style="left:${(x / 2.1).toFixed(2)}%;top:${(y / 2.97).toFixed(2)}%;width:${(it.f.w / 2.1).toFixed(2)}%;height:${(it.f.h / 2.97).toFixed(2)}%"></i>`); x += it.f.w; }); y += row.h; });
+    return `<div class="lbl-pv" aria-label="Лист ${n + 1}">${cells.join("")}<b>${n + 1}</b></div>`;
+  }).join("");
+}
+document.getElementById("lblMode").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-m]"); if (!b || b.dataset.m === labelMode) return;
+  labelMode = b.dataset.m; try { localStorage.setItem(LABEL_MODE_KEY, labelMode); } catch (err) {}
+  renderLabels();
+});
+
 function labelHtml(f, x) {
   const w = labelWh(x) || x, qr = qrEligibility(w).ok ? qrSvg(qrText(w)) : "";
   const model = modelsOf(w).join(" · "), box = f.box && w.box ? `В коробке: ${escapeHtml(String(w.box))} шт` : "";
@@ -107,6 +154,10 @@ function labelHtml(f, x) {
     + `</div></div>`;
 }
 function buildLabelPages() {
+  if (labelMode === "mixed") {
+    return packLabels(labelItems()).map((pg) => `<div class="lbl-page lbl-mixed">${pg.rows.map((row) =>
+      `<div class="lbl-prow" style="height:${row.h}mm">${row.items.map((it) => labelHtml(it.f, it.x)).join("")}</div>`).join("")}</div>`).join("");
+  }
   const pages = [];
   LABEL_FORMATS.forEach((f) => {
     const all = [];

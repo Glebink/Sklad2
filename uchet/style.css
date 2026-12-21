@@ -2253,6 +2253,14 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 .lbl-cnt { flex-wrap: wrap; }
 .lbl-cnt button { width: 30px; height: 30px; border: 0; border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 17px; cursor: pointer; }
 .lbl-cnt b { font-size: 15px; min-width: 22px; text-align: center; }
+.lbl-mode { display: flex; gap: 2px; padding: 2px; margin-bottom: 10px; border-radius: 10px; background: var(--seg-track); }
+.lbl-mode button { flex: 1; min-height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lbl-mode button.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.lbl-pvs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
+.lbl-pvs:empty { display: none; }
+.lbl-pv { position: relative; flex: none; width: 84px; aspect-ratio: 210 / 297; border: 1px solid var(--line-strong); border-radius: 4px; background: #fff; }
+.lbl-pv i { position: absolute; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 1px; background: var(--accent-soft); }
+.lbl-pv b { position: absolute; right: 3px; bottom: 1px; font-size: 10px; color: #8a8f99; }
 .lbl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
 .lbl-total { flex: 1; font-size: 13px; color: var(--muted); }
 .modal-box .lbl-clear { width: auto; min-height: 0; padding: 6px 8px; border: 0; background: none; color: var(--danger); font: inherit; font-size: 14px; cursor: pointer; }
@@ -2270,6 +2278,8 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 #printArea .lbl-code { margin-top: 1.2mm; font-family: "IBM Plex Mono", monospace; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #printArea .lbl-meta { margin-top: 1mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* пять размеров: чем меньше этикетка, тем меньше поля и шрифты; QR — всегда на всю высоту внутри полей */
+#printArea .lbl-page.lbl-mixed { display: block; width: 210mm; box-sizing: border-box; padding: 8mm 5mm 0; }
+#printArea .lbl-prow { display: flex; align-items: flex-start; }
 #printArea .lbl-qrimg { align-self: center; }
 #printArea .lbl-w55 { padding: 1.5mm 2mm; gap: 2mm; align-items: center; }
 #printArea .lbl-w55 .lbl-name { font-size: 7pt; -webkit-line-clamp: 2; }

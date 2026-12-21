@@ -18,12 +18,18 @@ module.exports = {
     await p.fill("#lblSearch", "болт"); await quiet(p, 100); await p.click("#lblSuggest .lbl-sug"); await quiet(p, 100);
     const inc = (i, f, n) => p.evaluate(([i, f, n]) => { for (let k = 0; k < n; k++) document.querySelector(`#lblList .lbl-row[data-i="${i}"] [data-act="inc"][data-f="${f}"]`).click(); }, [i, f, n]);
     await inc(0, "w120", 9); await inc(0, "w55", 1); await inc(1, "w85", 1);
-    eq(await p.textContent("#lblTotal"), "13 этикеток · 6 листов A4", "итог: 1+1 по 9,7×4 (1 лист), 9 по 12×6 (3 листа), по одной 5,5×2 и 8,5×3,2");
+    eq(await p.textContent("#lblTotal"), "13 этикеток · 3 листа A4 · заполнено 45% (по одному размеру — 6)", "вперемешку: 13 этикеток на 3 листа вместо 6");
+    eq(await p.$$eval("#lblPreview .lbl-pv", (a) => a.length), 3, "превью: три листа");
+    eq(await p.$$eval("#lblPreview .lbl-pv i", (a) => a.length), 13, "в превью — все 13 этикеток");
+    await p.click('#lblMode [data-m="grid"]'); await quiet(p, 100);
+    eq((await p.textContent("#lblTotal")).startsWith("13 этикеток · 6 листов A4"), true, "один размер на лист — как раньше, 6 листов");
+    eq(await p.$$eval("#lblPreview .lbl-pv", (a) => a.length), 0, "в этом режиме превью нет");
+    await p.click('#lblMode [data-m="mixed"]'); await quiet(p, 100);
     await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     await p.click("#lblPrint"); await p.waitForTimeout(150);
     const r = await p.evaluate(() => ({ printed: __printed, pages: document.querySelectorAll("#printArea .lbl-page").length, big: document.querySelectorAll("#printArea .lbl-w120").length,
       qr: document.querySelectorAll("#printArea .lbl-w120 .lbl-qrimg svg").length, noqr: document.querySelectorAll("#printArea .lbl.no-qr").length }));
-    eq(r, { printed: 1, pages: 6, big: 9, qr: 9, noqr: 2 }, "листы: QR у «Самокатов», у болта (не самокат) — без QR");
+    eq(r, { printed: 1, pages: 3, big: 9, qr: 9, noqr: 2 }, "листы: QR у «Самокатов», у болта (не самокат) — без QR");
     await p.emulateMedia({ media: "print" });
     eq(await p.evaluate(() => ["topbar", "printArea"].map((id) => getComputedStyle(document.getElementById(id)).display)), ["none", "block"], "на печати — только листы");
     await p.emulateMedia({ media: "screen" });
@@ -39,6 +45,33 @@ module.exports = {
     eq(m.errors, [], "ошибки на телефоне"); await m.close();
   },
 
+
+  async "автоукладка этикеток: разные размеры на одном листе, в рамках листа, ничего не теряется"() {
+    const s = seededServer();
+    const d = await device(s), p = await d.open("/uchet/#warehouse"); await sync(p); await quiet(p, 200);
+    const r = await p.evaluate(() => {
+      const ids = LABEL_FORMATS.map((f) => f.id), cnt = [7, 3, 11, 5, 2];
+      labelList = [{ code: "A", name: "Деталь А" }, { code: "B", name: "Деталь Б" }];
+      labelList.forEach((x, k) => ids.forEach((id, j) => { x[id] = k ? cnt[j] : 5 - j; }));
+      const items = labelItems(), pages = packLabels(items);
+      let placed = 0, bad = [];
+      pages.forEach((pg, n) => {
+        const h = pg.rows.reduce((a, row) => a + row.h, 0);
+        if (h > SHEET_H) bad.push("лист " + n + " выше поля: " + h);
+        pg.rows.forEach((row) => {
+          const w = row.items.reduce((a, it) => a + it.f.w, 0); placed += row.items.length;
+          if (w > SHEET_W) bad.push("ряд шире поля: " + w);
+          row.items.forEach((it) => { if (it.f.h > row.h) bad.push("этикетка выше ряда"); });
+        });
+      });
+      return { total: items.length, placed, pages: pages.length, bad, fewer: pages.length < labelTotals().gridSheets };
+    });
+    eq(r.bad, [], "всё в рамках листа");
+    eq(r.placed, r.total, "ничего не потеряно и не задвоено: " + r.total);
+    eq(r.fewer, true, "вперемешку листов меньше, чем по одному размеру");
+    eq(await p.evaluate(() => { labelList = []; return packLabels(labelItems()).length; }), 0, "пустой набор — ни одного листа");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
 
   async "QR деталей: у «Самокатов» — постоянный QR, заглушки — без; скан сканером (и в русской раскладке) открывает окно количества"() {
     const s = seededServer();

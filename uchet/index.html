@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612210726">
-<link rel="stylesheet" href="../auth.css?v=2612210726">
+<link rel="stylesheet" href="style.css?v=2612210731">
+<link rel="stylesheet" href="../auth.css?v=2612210731">
 </head>
 <body class="app-uchet sheets">
 
@@ -518,12 +518,14 @@
   <div class="modal-box wide lbl-box">
     <div class="acc-head"><h3 class="modal-title">Печать этикеток</h3><button class="iconbtn acc-x" id="lblClose" title="Закрыть" aria-label="Закрыть">✕</button></div>
     <div class="lbl-formats">Размеры, см: 5,5×2 · 8,5×3,2 · 9,7×4 · 12×6 · 14,3×6,4</div>
+    <div class="lbl-mode" id="lblMode" role="group" aria-label="Раскладка на листе"><button type="button" data-m="mixed">Вперемешку</button><button type="button" data-m="grid">Один размер на лист</button></div>
     <div class="lbl-add">
       <input type="search" id="lblSearch" placeholder="Добавить деталь — название или код" autocomplete="off">
       <div class="lbl-suggest" id="lblSuggest"></div>
       <button type="button" class="util" id="lblAddPicked" hidden></button>
     </div>
     <div class="lbl-list" id="lblList"></div>
+    <div class="lbl-pvs" id="lblPreview"></div>
     <div class="lbl-foot">
       <span class="lbl-total" id="lblTotal"></span>
       <button type="button" class="pf-link lbl-clear" id="lblClear" hidden>Очистить</button>
@@ -914,28 +916,28 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../theme.js?v=2612210726"></script>
-<script src="../auth.js?v=2612210726"></script>
+<script src="../theme.js?v=2612210731"></script>
+<script src="../auth.js?v=2612210731"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612210726"></script>
-<script src="js/search.js?v=2612210726"></script>
-<script src="js/consumption.js?v=2612210726"></script>
-<script src="js/tickets.js?v=2612210726"></script>
-<script src="js/warehouse.js?v=2612210726"></script>
-<script src="js/tabs.js?v=2612210726"></script>
-<script src="js/stock-import.js?v=2612210726"></script>
-<script src="js/onec.js?v=2612210726"></script>
-<script src="js/ui.js?v=2612210726"></script>
-<script src="js/sync.js?v=2612210726"></script>
-<script src="js/inventory.js?v=2612210726"></script>
-<script src="js/orders.js?v=2612210726"></script>
-<script src="js/map.js?v=2612210726"></script>
+<script src="js/core.js?v=2612210731"></script>
+<script src="js/search.js?v=2612210731"></script>
+<script src="js/consumption.js?v=2612210731"></script>
+<script src="js/tickets.js?v=2612210731"></script>
+<script src="js/warehouse.js?v=2612210731"></script>
+<script src="js/tabs.js?v=2612210731"></script>
+<script src="js/stock-import.js?v=2612210731"></script>
+<script src="js/onec.js?v=2612210731"></script>
+<script src="js/ui.js?v=2612210731"></script>
+<script src="js/sync.js?v=2612210731"></script>
+<script src="js/inventory.js?v=2612210731"></script>
+<script src="js/orders.js?v=2612210731"></script>
+<script src="js/map.js?v=2612210731"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612210726"></script>
-<script src="js/qr.js?v=2612210726"></script>
-<script src="js/accounts.js?v=2612210726"></script>
-<script src="js/start.js?v=2612210726"></script>
+<script src="js/labels.js?v=2612210731"></script>
+<script src="js/qr.js?v=2612210731"></script>
+<script src="js/accounts.js?v=2612210731"></script>
+<script src="js/start.js?v=2612210731"></script>
 
 </body>
 </html>
