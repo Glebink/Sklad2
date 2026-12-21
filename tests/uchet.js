@@ -210,6 +210,18 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "🔧 окно моделей на телефоне целиком на экране (не уезжает вправо)"() {
+    const s = seededServer();
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts.push({ code: "M4", name: "Ролик А", model: "YGW 4.0", qty: 0 }, { code: "M9", name: "Ролик Б", model: "9Bot", qty: 0 });
+    const d = await device(s, { width: 390, height: 844, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.tap("#ticketNewBtn"); await p.tap("#newTicketYes"); await quiet(p, 200);
+    await p.tap("#modelsBtn"); await quiet(p, 150);
+    const r = await p.evaluate(() => { const b = document.getElementById("modelsPop").getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right), w: innerWidth, vis: b.width > 0 }; });
+    eq(r.vis, true, "окно открылось");
+    eq(r.left >= 0 && r.right <= r.w, true, "окно в границах экрана: " + JSON.stringify(r));
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "🔧 модели в подсказках учёта: выключенная модель не подсказывается, настройка уходит на сервер"() {
     const s = seededServer();
     const wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts;
