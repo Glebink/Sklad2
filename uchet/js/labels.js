@@ -6,12 +6,17 @@
    Набор хранится на устройстве (sklad2_labels_v1), пока его не очистят. Печать — листы A4 с линиями реза
    в #printArea и window.print() (окно браузера; масштаб 100 %). Размеры дал пользователь (21.12).
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
-const LABEL_FORMATS = [   // w×h в мм; cols×rows — сколько влезает на лист A4 (210 × 289 мм без верхнего поля 8 мм)
-  { id: "w55",  name: "5,5×2",   w: 55,  h: 20, cols: 3, rows: 14 },
-  { id: "w85",  name: "8,5×3,2", w: 85,  h: 32, cols: 2, rows: 9 },
-  { id: "w97",  name: "9,7×4",   w: 97,  h: 40, cols: 2, rows: 7 },
-  { id: "w120", name: "12×6",    w: 120, h: 60, cols: 1, rows: 4, box: true },
-  { id: "w143", name: "14,3×6,4", w: 143, h: 64, cols: 1, rows: 4, box: true }
+const LABEL_FORMATS = [
+  /* w×h — размер этикетки, мм; cols×rows — сколько влезает на лист A4 (поле 210 × 289 мм) в режиме «один размер на лист».
+     frame [a, b, c] — рамка-трапеция внутри этикетки (контейнеры стоят на подставках с бумажками, края съедены): боковые линии
+       отступают от края на a мм вверху и на b мм внизу, дно — на c мм от нижнего края; сверху рамка открыта. null — без рамки.
+     qr — сторона QR вместе с белой рамкой, qx / qy — его отступ слева / сверху; tx / tr — отступ текста слева / справа;
+     stack — большие этикетки: шрифты 24 / 16,5 пт, модели столбиком внизу справа. Размеры дал пользователь 21.12. */
+  { id: "w55",  title: "Контейнер мал.",    name: "5,5×2",    w: 55,  h: 20, cols: 3, rows: 14, frame: [2, 2, 2],     qr: 15, qx: 3.5, qy: 1.5, tx: 20.5, tr: 4 },
+  { id: "w85",  title: "Контейнер сред.",   name: "8,5×3,2",  w: 85,  h: 32, cols: 2, rows: 9,  frame: [2, 3, 3],     qr: 20, qx: 4,   qy: 4.5, tx: 27,   tr: 5 },
+  { id: "w97",  title: "Контейнер сред.2",  name: "9,7×4",    w: 97,  h: 40, cols: 2, rows: 7,  frame: [3, 4, 4],     qr: 25, qx: 5,   qy: 5.5, tx: 34,   tr: 6 },
+  { id: "w120", title: "Ящик серый",        name: "12×6",     w: 120, h: 60, cols: 1, rows: 4,  frame: null,          qr: 40, qx: 10,  qy: 10,  tx: 58,   tr: 8, stack: true },
+  { id: "w143", title: "Контейнер большой", name: "14,3×6,4", w: 143, h: 64, cols: 1, rows: 4,  frame: [5, 6.5, 5.3], qr: 40, qx: 12.8, qy: 5.6, tx: 71.8, tr: 8, stack: true }
 ];
 const LABEL_DEFAULT = "w97";   // формат, который ставится при добавлении детали в набор
 const LABELS_KEY = "sklad2_labels_v1";
@@ -77,7 +82,7 @@ function renderLabels() {
     return `<div class="lbl-row" data-i="${i}"><div class="lbl-who"><b>${escapeHtml(x.name)}</b>`
       + `<span class="mono">${escapeHtml(x.code || "—")}</span>${qr ? `<span class="lbl-qr" title="На этикетке будет QR">QR</span>` : ""}`
       + `<button type="button" class="lbl-del" data-act="del" title="Убрать из набора" aria-label="Убрать">✕</button></div>`
-      + `<div class="lbl-cnts">` + LABEL_FORMATS.map((f) => `<div class="lbl-cnt"><span>${f.name}</span>`
+      + `<div class="lbl-cnts">` + LABEL_FORMATS.map((f) => `<div class="lbl-cnt"><span>${f.title}<br>${f.name} см</span>`
         + `<button type="button" data-act="dec" data-f="${f.id}" aria-label="Меньше">−</button><b>${x[f.id] || 0}</b>`
         + `<button type="button" data-act="inc" data-f="${f.id}" aria-label="Больше">+</button></div>`).join("") + `</div></div>`;
   }).join("") : `<div class="t-empty">Набор пуст. Найдите деталь выше или отметьте детали на «Складе».</div>`;
@@ -132,7 +137,7 @@ function renderLabelPreview() {
   box.innerHTML = packLabels(labelItems()).map((pg, n) => {
     let y = 8; const cells = [];
     pg.rows.forEach((row) => { let x = 5; row.items.forEach((it) => {
-      cells.push(`<i title="${escapeHtml(it.x.name)} · ${it.f.name} см" style="left:${(x / 2.1).toFixed(2)}%;top:${(y / 2.97).toFixed(2)}%;width:${(it.f.w / 2.1).toFixed(2)}%;height:${(it.f.h / 2.97).toFixed(2)}%"></i>`); x += it.f.w; }); y += row.h; });
+      cells.push(`<i title="${escapeHtml(it.x.name)} · ${it.f.title} ${it.f.name} см" style="left:${(x / 2.1).toFixed(2)}%;top:${(y / 2.97).toFixed(2)}%;width:${(it.f.w / 2.1).toFixed(2)}%;height:${(it.f.h / 2.97).toFixed(2)}%"></i>`); x += it.f.w; }); y += row.h; });
     return `<div class="lbl-pv" aria-label="Лист ${n + 1}">${cells.join("")}<b>${n + 1}</b></div>`;
   }).join("");
 }
@@ -142,16 +147,25 @@ document.getElementById("lblMode").addEventListener("click", (e) => {
   renderLabels();
 });
 
+function labelFrame(f) {   // рамка-трапеция: левая линия, дно, правая линия (сверху открыто)
+  if (!f.frame) return "";
+  const [a, b, c] = f.frame, y = f.h - c;
+  return `<svg class="lbl-frame" viewBox="0 0 ${f.w} ${f.h}" preserveAspectRatio="none"><polyline points="${a},0 ${b},${y} ${f.w - b},${y} ${f.w - a},0"/></svg>`;
+}
 function labelHtml(f, x) {
   const w = labelWh(x) || x, qr = qrEligibility(w).ok ? qrSvg(qrText(w)) : "";
-  const model = modelsOf(w).join(" · "), box = f.box && w.box ? `В коробке: ${escapeHtml(String(w.box))} шт` : "";
-  return `<div class="lbl lbl-${f.id}${qr ? "" : " no-qr"}" style="width:${f.w}mm;height:${f.h}mm">`
+  const models = modelsOf(w), box = f.box && w.box ? `В коробке: ${escapeHtml(String(w.box))} шт` : "";
+  const vars = `--qr:${f.qr}mm;--qx:${f.qx}mm;--qy:${f.qy}mm;--tx:${f.tx}mm;--tr:${f.tr}mm;--base:${f.frame ? f.frame[2] : 0}mm`;
+  return `<div class="lbl lbl-${f.id}${f.stack ? " lbl-stack" : ""}${qr ? "" : " no-qr"}" style="width:${f.w}mm;height:${f.h}mm;${vars}">`
+    + labelFrame(f)
     + (qr ? `<div class="lbl-qrimg">${qr}</div>` : "")
     + `<div class="lbl-txt"><div class="lbl-name">${escapeHtml(w.name || "")}</div>`
     + `<div class="lbl-code">${escapeHtml(w.code || "")}</div>`
-    + (model ? `<div class="lbl-meta">${escapeHtml(model)}</div>` : "")
+    + (models.length && !f.stack ? `<div class="lbl-meta">${escapeHtml(models.join(" · "))}</div>` : "")
     + (box ? `<div class="lbl-meta lbl-box-n">${box}</div>` : "")
-    + `</div></div>`;
+    + `</div>`
+    + (models.length && f.stack ? `<div class="lbl-models">${models.map((m) => `<div>${escapeHtml(m)}</div>`).join("")}</div>` : "")
+    + `</div>`;
 }
 function buildLabelPages() {
   if (labelMode === "mixed") {

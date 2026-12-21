@@ -2272,37 +2272,36 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 #printArea { display: none; }
 #printArea .lbl-page { display: grid; justify-content: center; align-content: start; padding-top: 8mm; background: #fff; break-after: page; page-break-after: always; }
 #printArea .lbl-page:last-child { break-after: auto; page-break-after: auto; }
-#printArea .lbl { display: flex; gap: 2.5mm; padding: 3mm; box-sizing: border-box; border: 0.2mm dashed #9aa0aa; overflow: hidden; color: #000; background: #fff; font-family: "IBM Plex Sans", Arial, sans-serif; }
-#printArea .lbl-qrimg { flex: none; height: 100%; aspect-ratio: 1; }
+#printArea .lbl { position: relative; box-sizing: border-box; border: 0.2mm dashed #9aa0aa; overflow: hidden; color: #000; background: #fff; font-family: "IBM Plex Sans", Arial, sans-serif; }
+#printArea .lbl-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; fill: none; stroke: #000; stroke-width: 0.3; }
+#printArea .lbl-qrimg { position: absolute; left: var(--qx); top: var(--qy); width: var(--qr); height: var(--qr); }
 #printArea .lbl-qrimg svg { display: block; width: 100%; height: 100%; }
-#printArea .lbl-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+#printArea .lbl-txt { position: absolute; left: var(--tx); right: var(--tr); top: var(--ty, 0); bottom: var(--tb, var(--base, 0)); min-width: 0; display: flex; flex-direction: column; justify-content: var(--tj, center); }
+#printArea .lbl.no-qr .lbl-txt { left: var(--qx); }
 #printArea .lbl-name { font-weight: 700; line-height: 1.12; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
 #printArea .lbl-code { margin-top: 1.2mm; font-family: "IBM Plex Mono", monospace; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #printArea .lbl-meta { margin-top: 1mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* пять размеров: чем меньше этикетка, тем меньше поля и шрифты; QR — всегда на всю высоту внутри полей */
-#printArea .lbl-page.lbl-mixed { display: block; width: 210mm; box-sizing: border-box; padding: 8mm 5mm 0; }
-#printArea .lbl-prow { display: flex; align-items: flex-start; }
-#printArea .lbl-qrimg { align-self: center; }
-#printArea .lbl-w55 { padding: 1.5mm 2mm; gap: 2mm; align-items: center; }
+/* размеры шрифтов по этикеткам; у двух больших (stack) — 24 пт название, 16,5 пт код, модели столбиком внизу справа */
 #printArea .lbl-w55 .lbl-name { font-size: 7pt; -webkit-line-clamp: 2; }
 #printArea .lbl-w55 .lbl-code { margin-top: 0.4mm; font-size: 6.5pt; }
 #printArea .lbl-w55 .lbl-meta { display: none; }
-#printArea .lbl-w85 { padding: 2mm 2.5mm; align-items: center; }
 #printArea .lbl-w85 .lbl-name { font-size: 9pt; -webkit-line-clamp: 2; }
 #printArea .lbl-w85 .lbl-code { margin-top: 0.8mm; font-size: 7.5pt; }
 #printArea .lbl-w85 .lbl-meta { margin-top: 0.6mm; font-size: 6pt; }
-#printArea .lbl-w97 { padding: 2.5mm 3mm; align-items: center; }
 #printArea .lbl-w97 .lbl-name { font-size: 10.5pt; -webkit-line-clamp: 2; }
 #printArea .lbl-w97 .lbl-code { font-size: 8.5pt; }
 #printArea .lbl-w97 .lbl-meta { font-size: 7pt; }
-#printArea .lbl-w120 { padding: 3mm 4mm; }
-#printArea .lbl-w120 .lbl-name { font-size: 14pt; -webkit-line-clamp: 3; }
-#printArea .lbl-w120 .lbl-code { font-size: 11pt; }
-#printArea .lbl-w120 .lbl-meta { font-size: 8.5pt; }
-#printArea .lbl-w143 { padding: 3mm 4mm; }
-#printArea .lbl-w143 .lbl-name { font-size: 16pt; -webkit-line-clamp: 3; }
-#printArea .lbl-w143 .lbl-code { font-size: 12.5pt; }
-#printArea .lbl-w143 .lbl-meta { font-size: 9.5pt; }
+#printArea .lbl-stack { --tj: flex-start; --tb: auto; }
+#printArea .lbl-w143 { --ty: 17mm; }
+#printArea .lbl-w120 { --ty: 12mm; }
+#printArea .lbl-stack .lbl-name { font-size: 24pt; line-height: 1.1; -webkit-line-clamp: 2; }
+#printArea .lbl-stack .lbl-code { font-size: 16.5pt; font-weight: 700; }
+#printArea .lbl-w143 .lbl-code { margin-top: 7.5mm; }
+#printArea .lbl-w120 .lbl-code { margin-top: 4mm; }
+#printArea .lbl-w120 .lbl-models { bottom: 7mm; }
+#printArea .lbl-models { position: absolute; right: var(--tr); bottom: 9mm; text-align: right; font-size: 10.5pt; font-weight: 700; line-height: 1.3; }
+#printArea .lbl-page.lbl-mixed { display: block; width: 210mm; box-sizing: border-box; padding: 8mm 5mm 0; }
+#printArea .lbl-prow { display: flex; align-items: flex-start; }
 #printArea .lbl.no-qr .lbl-code { font-size: 1.25em; }
 
 /* Меню «⋮» детали склада — список с подписями */
