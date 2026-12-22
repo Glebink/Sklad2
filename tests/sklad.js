@@ -18,18 +18,18 @@ module.exports = {
     await p.fill("#lblSearch", "болт"); await quiet(p, 100); await p.click("#lblSuggest .lbl-sug"); await quiet(p, 100);
     const inc = (i, f, n) => p.evaluate(([i, f, n]) => { for (let k = 0; k < n; k++) document.querySelector(`#lblList .lbl-row[data-i="${i}"] [data-act="inc"][data-f="${f}"]`).click(); }, [i, f, n]);
     await inc(0, "w120", 9); await inc(0, "w55", 1); await inc(1, "w85", 1);
-    eq(await p.textContent("#lblTotal"), "13 этикеток · 3 листа A4 · заполнено 45% (по одному размеру — 6)", "вперемешку: 13 этикеток на 3 листа вместо 6");
+    eq(await p.textContent("#lblTotal"), "11 этикеток · 3 листа A4 · заполнено 41% (по одному размеру — 5)", "вперемешку: 11 этикеток на 3 листа вместо 5");
     eq(await p.$$eval("#lblPreview .lbl-pv", (a) => a.length), 3, "превью: три листа");
-    eq(await p.$$eval("#lblPreview .lbl-pv i", (a) => a.length), 13, "в превью — все 13 этикеток");
+    eq(await p.$$eval("#lblPreview .lbl-pv i", (a) => a.length), 11, "в превью — все 11 этикеток");
     await p.click('#lblMode [data-m="grid"]'); await quiet(p, 100);
-    eq((await p.textContent("#lblTotal")).startsWith("13 этикеток · 6 листов A4"), true, "один размер на лист — как раньше, 6 листов");
+    eq((await p.textContent("#lblTotal")).startsWith("11 этикеток · 5 листов A4"), true, "один размер на лист — как раньше, 5 листов");
     eq(await p.$$eval("#lblPreview .lbl-pv", (a) => a.length), 0, "в этом режиме превью нет");
     await p.click('#lblMode [data-m="mixed"]'); await quiet(p, 100);
     await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     await p.click("#lblPrint"); await p.waitForTimeout(150);
     const r = await p.evaluate(() => ({ printed: __printed, pages: document.querySelectorAll("#printArea .lbl-page").length, big: document.querySelectorAll("#printArea .lbl-w120").length,
       qr: document.querySelectorAll("#printArea .lbl-w120 .lbl-qrimg svg").length, noqr: document.querySelectorAll("#printArea .lbl.no-qr").length }));
-    eq(r, { printed: 1, pages: 3, big: 9, qr: 9, noqr: 2 }, "листы: QR у «Самокатов», у болта (не самокат) — без QR");
+    eq(r, { printed: 1, pages: 3, big: 9, qr: 9, noqr: 1 }, "листы: QR у «Самокатов», у болта (не самокат) — без QR");
     await p.emulateMedia({ media: "print" });
     eq(await p.evaluate(() => ["topbar", "printArea"].map((id) => getComputedStyle(document.getElementById(id)).display)), ["none", "block"], "на печати — только листы");
     await p.emulateMedia({ media: "screen" });
