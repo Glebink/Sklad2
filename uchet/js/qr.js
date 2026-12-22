@@ -57,6 +57,7 @@ document.getElementById("whQrOverlay").addEventListener("click", (e) => { if (e.
 function handleScan(text) {
   const item = whItemByQr(text);
   if (!item) { ticketToast("QR «" + String(text).slice(0, 40) + "» — такой детали нет на складе."); return false; }
+  if (currentTab === "warehouse") { whScanShow(item); return true; }
   if (currentTab !== "consumption" || !currentDate || !canEditCurrent()) {
     ticketToast("«" + item.name + "»: откройте заявку на учёт, чтобы выдать.");
     return false;
@@ -112,8 +113,12 @@ document.addEventListener("keydown", (e) => {
 /* Камера телефона: кнопка у поля «Деталь». jsQR из lib/ — как в «Номерах». Нашли QR — окно количества;
    после «Готово» камера включается снова (следующая деталь), «Закрыть» — выход. */
 let camStream = null, camTimer = 0, camAgain = false;
-async function openCamScan() {
-  if (!currentDate || !canEditCurrent()) { ticketToast("Откройте заявку на учёт, чтобы выдавать по скану."); return; }
+/* Режимы камеры: "ticket" — выдача в открытой заявке «Учёта» (окно количества); "wh" — на «Складе»: найденная деталь
+   показывается как карточка, в заявку ничего не попадает. */
+let camMode = "ticket";
+async function openCamScan(mode) {
+  camMode = mode === "wh" ? "wh" : "ticket";
+  if (camMode === "ticket" && (!currentDate || !canEditCurrent())) { ticketToast("Откройте заявку на учёт, чтобы выдавать по скану."); return; }
   openModal("camScanOverlay");
   document.getElementById("camScanMsg").textContent = "Наведите камеру на QR детали";
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { document.getElementById("camScanMsg").textContent = "Камера недоступна в этом браузере."; return; }
@@ -139,6 +144,7 @@ function camLoop() {
       const item = whItemByQr(r.data);
       if (item) {
         try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) {}
+        if (camMode === "wh") { camAgain = false; closeCamScan(false); whScanShow(item); return; }
         closeCamScan(true);
         camAgain = true;
         openCaQtyForItem({ name: item.name, code: item.code || "" });
@@ -154,7 +160,17 @@ function closeCamScan(keepStream) {
   closeModal("camScanOverlay");
   if (!keepStream && camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
 }
-document.getElementById("caScanBtn").addEventListener("click", () => { camAgain = false; openCamScan(); });
+document.getElementById("caScanBtn").addEventListener("click", () => { camAgain = false; openCamScan("ticket"); });
+document.getElementById("whScanBtn").addEventListener("click", () => { camAgain = false; openCamScan("wh"); });
+
+/* Результат скана на «Складе». Мини-карточка детали (остаток, фото, «В коробке», размеры и т.д.) — следующий шаг;
+   пока деталь находится в списке: её код подставляется в поиск. */
+function whScanShow(item) {
+  const input = document.getElementById("whSearchInput");
+  input.value = item.code || item.name || "";
+  applyWhSearch();
+  ticketToast("«" + item.name + "»");
+}
 document.getElementById("camScanClose").addEventListener("click", () => { camAgain = false; closeCamScan(false); });
 // окно количества закрыто после скана камерой — снова камера (если «Отмена» — выходим)
 function afterCaQtyClosed(saved) {

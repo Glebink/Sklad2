@@ -46,6 +46,31 @@ module.exports = {
   },
 
 
+  async "скан QR на «Складе»: кнопка камеры в строке поиска, деталь находится, в заявку ничего не идёт"() {
+    const s = seededServer(), d = await device(s, { width: 390, touch: true });
+    await d.ctx.addInitScript(() => {   // поддельная камера: настоящий MediaStream
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => {
+        const c = document.createElement("canvas"); c.width = 160; c.height = 120; c.getContext("2d").fillRect(0, 0, 160, 120); return c.captureStream(5); } } });
+    });
+    const p = await d.open("/uchet/#warehouse"); await sync(p); await quiet(p, 200);
+    eq(await p.evaluate(() => document.querySelectorAll(".whscan").length), 1, "кнопка камеры одна и только в поиске «Склада»");
+    eq(await p.isVisible("#whScanBtn"), true, "кнопка видна");
+    const code = await p.evaluate(() => warehouse.parts[0].code);
+    // неизвестный QR: камера остаётся включённой, пишет причину
+    await p.evaluate(() => { window.jsQR = () => ({ data: "SK:NOPE-0000" }); });
+    await p.tap("#whScanBtn");
+    await p.waitForFunction(() => /нет на складе/.test(document.getElementById("camScanMsg").textContent), null, { timeout: 5000 });
+    eq(await p.$eval("#camScanOverlay", (e) => e.classList.contains("open")), true, "камера открыта и продолжает искать");
+    // известный QR: камера закрывается, деталь в поиске, окна количества нет
+    await p.evaluate((c) => { window.jsQR = () => ({ data: "SK:" + c }); }, code);
+    await p.waitForFunction(() => !document.getElementById("camScanOverlay").classList.contains("open"), null, { timeout: 5000 });
+    await quiet(p, 100);
+    eq(await p.$eval("#camScanOverlay", (e) => e.classList.contains("open")), false, "камера закрылась");
+    eq(await p.inputValue("#whSearchInput"), code, "код детали подставлен в поиск «Склада»");
+    eq(await p.evaluate(() => [...document.querySelectorAll(".modal-overlay.open")].map((e) => e.id)), [], "ни одно окно не открыто (окно количества — только в «Учёте»)");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "автоукладка этикеток: разные размеры на одном листе, в рамках листа, ничего не теряется"() {
     const s = seededServer();
     const d = await device(s), p = await d.open("/uchet/#warehouse"); await sync(p); await quiet(p, 200);

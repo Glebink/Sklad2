@@ -10,7 +10,9 @@ function searchBarHTML(prefix) {
     <button class="iconbtn clear" id="${prefix}SearchClear" title="Очистить поле">✕</button>
     <span class="search-count" id="${prefix}SearchCount"></span>
     <button class="iconbtn nav" id="${prefix}SearchPrev" title="Предыдущее совпадение">‹</button>
-    <button class="iconbtn nav" id="${prefix}SearchNext" title="Следующее совпадение">›</button>
+    <button class="iconbtn nav" id="${prefix}SearchNext" title="Следующее совпадение">›</button>`
+    // «Склад»: скан QR детали камерой → карточка этой детали (js/qr.js, режим «wh»)
+    + (prefix === "wh" ? `<button class="iconbtn whscan" id="whScanBtn" type="button" title="Скан QR детали камерой" aria-label="Скан QR детали камерой"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 13v3"/></svg></button>` : "") + `
   `;
 }
 ["wh", "ca", "oc", "inv"].forEach((prefix) => {

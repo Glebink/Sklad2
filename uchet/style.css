@@ -2546,6 +2546,7 @@ span.ord-step { cursor: default; }
 .section-head > .search-bar.in-head { order: -1; flex: 1 1 260px; min-width: 150px; max-width: 420px; width: auto; margin: 0; padding: 0; gap: 4px; }
 .search-bar.in-head .search-icon { display: none; }
 .search-bar.in-head input[type="text"] { height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: var(--seg-track); font-size: 15px; }
+.search-bar .iconbtn.whscan { flex: 0 0 auto; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; }
 .search-bar.in-head:has(input:placeholder-shown) .search-count,
 .search-bar.in-head:has(input:placeholder-shown) .iconbtn.nav,
 .search-bar.in-head:has(input:placeholder-shown) .iconbtn.clear { display: none; }
