@@ -165,12 +165,44 @@ document.getElementById("whScanBtn").addEventListener("click", () => { camAgain 
 
 /* Результат скана на «Складе». Мини-карточка детали (остаток, фото, «В коробке», размеры и т.д.) — следующий шаг;
    пока деталь находится в списке: её код подставляется в поиск. */
+let whCardReturnToAfterEdit = false;
 function whScanShow(item) {
-  const input = document.getElementById("whSearchInput");
-  input.value = item.code || item.name || "";
-  applyWhSearch();
-  ticketToast("«" + item.name + "»");
+  if (!item) return;
+  const photos = [item.photo, item.photo2].filter(Boolean);
+  const oc = oneCInfoFor(item.code, item);
+  const models = modelsOf(item);
+  const details = [
+    ["Код", item.code || "—"],
+    ["Модель", models.length ? models.join(" · ") : "—"],
+    ["Остаток 1С", oc ? String(oc.qty) : "—"],
+    ["В коробке", item.box ? String(item.box) + " шт." : "—"],
+    ["Целевое значение", item.targetQty !== undefined && item.targetQty !== null && item.targetQty !== "" ? String(item.targetQty) : "—"]
+  ];
+  document.getElementById("whCardName").textContent = item.name || "Деталь";
+  document.getElementById("whCardCode").textContent = item.code || "—";
+  document.getElementById("whCardDetails").innerHTML = details.map(([label, value]) =>
+    `<div class="wh-card-detail"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("");
+  const photoBox = document.getElementById("whCardPhotos");
+  photoBox.innerHTML = photos.map((ph) => `<div class="wh-card-photo"><img data-part-photo="${escapeHtml(ph)}" alt="" loading="lazy"></div>`).join("");
+  photoBox.hidden = !photos.length;
+  const index = (warehouse.parts || []).indexOf(item);
+  const edit = document.getElementById("whCardEdit");
+  edit.hidden = index < 0;
+  edit.onclick = () => {
+    if (index < 0) return;
+    whCardReturnToAfterEdit = true;
+    closeModal("whItemCardOverlay");
+    openWhEdit("parts", index);
+  };
+  fillPartPhotos(photoBox, window.Auth && Auth.sb);
+  openModal("whItemCardOverlay");
 }
+document.getElementById("whCardClose").addEventListener("click", () => closeModal("whItemCardOverlay"));
+document.getElementById("whItemCardOverlay").addEventListener("click", (e) => {
+  if (e.target.id === "whItemCardOverlay") closeModal("whItemCardOverlay");
+});
+document.getElementById("whEditCancel").addEventListener("click", () => { whCardReturnToAfterEdit = false; });
+
 document.getElementById("camScanClose").addEventListener("click", () => { camAgain = false; closeCamScan(false); });
 // окно количества закрыто после скана камерой — снова камера (если «Отмена» — выходим)
 function afterCaQtyClosed(saved) {
