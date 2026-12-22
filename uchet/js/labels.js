@@ -42,7 +42,7 @@ function labelWh(x) {
 function labelQrEligible(item) {
   if (!item || whCatOf(item) !== "scooter") return false;
   const code = String(item.code || "").trim();
-  if (!code || !/^[\\x21-\\x7e ]+$/.test(code) || isAmbiguousCode(code)) return false;
+  if (!code || !/^[\x21-\x7e ]+$/.test(code) || isAmbiguousCode(code)) return false;
   return (labelContext ? (labelContext.codeCounts.get(code.toLowerCase()) || 0)
     : (warehouse.parts || []).filter((w) => String(w.code || "").trim().toLowerCase() === code.toLowerCase()).length) <= 1;
 }
