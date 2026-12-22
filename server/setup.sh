@@ -59,8 +59,23 @@ else
   rm -rf "$DIR.old"; [ -d "$DIR" ] && mv "$DIR" "$DIR.old"
   mv "$DIR.new" "$DIR"; rm -rf "$DIR.old"
 fi
-# автообновление раз в 2 минуты; прежний способ (через Cloudflare) убираем
-echo "*/2 * * * * root cd $DIR && GIT_TERMINAL_PROMPT=0 git pull -q --ff-only >/dev/null 2>&1" > /etc/cron.d/sklad2-pull
+# Надёжное автообновление: отдельный скрипт, журнал, блокировка и ротация
+install -m 755 "$DIR/server/sklad2-update.sh" /usr/local/sbin/sklad2-update
+cat > /etc/cron.d/sklad2-pull <<'CRON'
+*/2 * * * * root /usr/local/sbin/sklad2-update
+CRON
+chmod 644 /etc/cron.d/sklad2-pull
+cat > /etc/logrotate.d/sklad2-pull <<'ROTATE'
+/var/log/sklad2-pull.log {
+  weekly
+  rotate 8
+  compress
+  delaycompress
+  missingok
+  notifempty
+  create 640 root adm
+}
+ROTATE
 rm -f /etc/cron.d/sklad2-sync /usr/local/bin/sklad2-sync
 
 echo "== 4/5 nginx"
