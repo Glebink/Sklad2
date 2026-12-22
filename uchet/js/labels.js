@@ -23,7 +23,29 @@ let labelList = [];   // [{ code, name, w55, w85, w97, w120, w143 }] — чис�
 try { labelList = JSON.parse(localStorage.getItem(LABELS_KEY) || "[]") || []; } catch (e) { labelList = []; }
 function saveLabelList() { try { localStorage.setItem(LABELS_KEY, JSON.stringify(labelList)); } catch (e) {} }
 const labelKey = (x) => (x.code || "") + "::" + (x.name || "");
-function labelWh(x) { return (warehouse.parts || []).find((w) => labelKey(w) === labelKey(x)) || null; }
+// Индексы временные: обновляем при каждом рендере окна и непосредственно перед печатью.
+let labelContext = null;
+function buildLabelContext() {
+  const byKey = new Map(), codeCounts = new Map();
+  (warehouse.parts || []).forEach((w) => {
+    const k = labelKey(w);
+    if (!byKey.has(k)) byKey.set(k, w);
+    const code = String(w.code || "").trim().toLowerCase();
+    if (code) codeCounts.set(code, (codeCounts.get(code) || 0) + 1);
+  });
+  return { byKey, codeCounts };
+}
+function labelWh(x) {
+  return labelContext ? (labelContext.byKey.get(labelKey(x)) || null)
+    : ((warehouse.parts || []).find((w) => labelKey(w) === labelKey(x)) || null);
+}
+function labelQrEligible(item) {
+  if (!item || whCatOf(item) !== "scooter") return false;
+  const code = String(item.code || "").trim();
+  if (!code || !/^[\\x21-\\x7e ]+$/.test(code) || isAmbiguousCode(code)) return false;
+  return (labelContext ? (labelContext.codeCounts.get(code.toLowerCase()) || 0)
+    : (warehouse.parts || []).filter((w) => String(w.code || "").trim().toLowerCase() === code.toLowerCase()).length) <= 1;
+}
 function labelAdd(w) {
   const k = labelKey(w);
   if (labelList.some((x) => labelKey(x) === k)) return false;
@@ -58,10 +80,10 @@ function packLabels(items) {
   });
   return pages;
 }
-function labelTotals() {
+function labelTotals(items, pages) {
   const per = {}; let total = 0, gridSheets = 0, area = 0;
   LABEL_FORMATS.forEach((f) => { per[f.id] = labelList.reduce((s, x) => s + (x[f.id] || 0), 0); total += per[f.id]; area += per[f.id] * f.w * f.h; gridSheets += Math.ceil(per[f.id] / (f.cols * f.rows)); });
-  const sheets = labelMode === "mixed" ? packLabels(labelItems()).length : gridSheets;
+  const sheets = labelMode === "mixed" ? (pages || packLabels(items || labelItems())).length : gridSheets;
   return { per, total, sheets, gridSheets, fill: sheets ? Math.round(area / (sheets * SHEET_W * SHEET_H) * 100) : 0 };
 }
 
@@ -73,12 +95,15 @@ function openLabels() {
   openModal("labelsOverlay");
 }
 function renderLabels() {
+  labelContext = buildLabelContext();
+  const items = labelMode === "mixed" ? labelItems() : null;
+  const pages = items ? packLabels(items) : null;
   const picked = [...(selectedWH.parts || [])].length;
   const pb = document.getElementById("lblAddPicked");
   pb.hidden = !picked; pb.textContent = "Добавить отмеченные на складе (" + picked + ")";
   const box = document.getElementById("lblList");
   box.innerHTML = labelList.length ? labelList.map((x, i) => {
-    const w = labelWh(x), qr = w && qrEligibility(w).ok;
+    const w = labelWh(x), qr = w && labelQrEligible(w);
     return `<div class="lbl-row" data-i="${i}"><div class="lbl-who"><b>${escapeHtml(x.name)}</b>`
       + `<span class="mono">${escapeHtml(x.code || "—")}</span>${qr ? `<span class="lbl-qr" title="На этикетке будет QR">QR</span>` : ""}`
       + `<button type="button" class="lbl-del" data-act="del" title="Убрать из набора" aria-label="Убрать">✕</button></div>`
@@ -86,11 +111,11 @@ function renderLabels() {
         + `<button type="button" data-act="dec" data-f="${f.id}" aria-label="Меньше">−</button><b>${x[f.id] || 0}</b>`
         + `<button type="button" data-act="inc" data-f="${f.id}" aria-label="Больше">+</button></div>`).join("") + `</div></div>`;
   }).join("") : `<div class="t-empty">Набор пуст. Найдите деталь выше или отметьте детали на «Складе».</div>`;
-  const t = labelTotals();
+  const t = labelTotals(items, pages);
   document.getElementById("lblTotal").textContent = t.total ? `${t.total} ${pluralWord(t.total, "этикетка", "этикетки", "этикеток")} · ${t.sheets} ${pluralWord(t.sheets, "лист", "листа", "листов")} A4 · заполнено ${t.fill}%`
     + (labelMode === "mixed" && t.gridSheets > t.sheets ? ` (по одному размеру — ${t.gridSheets})` : "") : "";
   document.querySelectorAll("#lblMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === labelMode));
-  renderLabelPreview();
+  renderLabelPreview(pages);
   document.getElementById("lblPrint").disabled = !t.total;
   document.getElementById("lblClear").hidden = !labelList.length;
 }
@@ -131,10 +156,10 @@ document.getElementById("whPrintBtn").addEventListener("click", openLabels);
 
 /* ---------- листы на печать ---------- */
 /* Превью листов в окне (только вперемешку): серые блоки — этикетки, как лягут на лист */
-function renderLabelPreview() {
+function renderLabelPreview(pages) {
   const box = document.getElementById("lblPreview"); if (!box) return;
   if (labelMode !== "mixed" || !labelList.length) { box.innerHTML = ""; return; }
-  box.innerHTML = packLabels(labelItems()).map((pg, n) => {
+  box.innerHTML = (pages || []).map((pg, n) => {
     let y = 8; const cells = [];
     pg.rows.forEach((row) => { let x = 5; row.items.forEach((it) => {
       cells.push(`<i title="${escapeHtml(it.x.name)} · ${it.f.title} ${it.f.name} см" style="left:${(x / 2.1).toFixed(2)}%;top:${(y / 2.97).toFixed(2)}%;width:${(it.f.w / 2.1).toFixed(2)}%;height:${(it.f.h / 2.97).toFixed(2)}%"></i>`); x += it.f.w; }); y += row.h; });
@@ -153,7 +178,7 @@ function labelFrame(f) {   // рамка-трапеция: левая линия
   return `<svg class="lbl-frame" viewBox="0 0 ${f.w} ${f.h}" preserveAspectRatio="none"><polyline points="${a},0 ${b},${y} ${f.w - b},${y} ${f.w - a},0"/></svg>`;
 }
 function labelHtml(f, x) {
-  const w = labelWh(x) || x, qr = qrEligibility(w).ok ? qrSvg(qrText(w)) : "";
+  const w = labelWh(x) || x, qr = labelQrEligible(w) ? qrSvg(qrText(w)) : "";
   const models = modelsOf(w), box = f.box && w.box ? `В коробке: ${escapeHtml(String(w.box))} шт` : "";
   const vars = `--qr:${f.qr}mm;--qx:${f.qx}mm;--qy:${f.qy}mm;--tx:${f.tx}mm;--tr:${f.tr}mm;--base:${f.frame ? f.frame[2] : 0}mm`;
   return `<div class="lbl lbl-${f.id}${f.stack ? " lbl-stack" : ""}${qr ? "" : " no-qr"}" style="width:${f.w}mm;height:${f.h}mm;${vars}">`
@@ -167,9 +192,9 @@ function labelHtml(f, x) {
     + (models.length && f.stack ? `<div class="lbl-models">${models.map((m) => `<div>${escapeHtml(m)}</div>`).join("")}</div>` : "")
     + `</div>`;
 }
-function buildLabelPages() {
+function buildLabelPages(pages) {
   if (labelMode === "mixed") {
-    return packLabels(labelItems()).map((pg) => `<div class="lbl-page lbl-mixed">${pg.rows.map((row) =>
+    return (pages || packLabels(labelItems())).map((pg) => `<div class="lbl-page lbl-mixed">${pg.rows.map((row) =>
       `<div class="lbl-prow" style="height:${row.h}mm">${row.items.map((it) => labelHtml(it.f, it.x)).join("")}</div>`).join("")}</div>`).join("");
   }
   const pages = [];
@@ -184,8 +209,11 @@ function buildLabelPages() {
   return pages.join("");
 }
 document.getElementById("lblPrint").addEventListener("click", () => {
-  if (!labelTotals().total) return;
-  document.getElementById("printArea").innerHTML = buildLabelPages();
+  labelContext = buildLabelContext();
+  const items = labelMode === "mixed" ? labelItems() : null;
+  const pages = items ? packLabels(items) : null;
+  if (!labelTotals(items, pages).total) return;
+  document.getElementById("printArea").innerHTML = buildLabelPages(pages);
   closeModal("labelsOverlay");
   setTimeout(() => window.print(), 50);
 });
