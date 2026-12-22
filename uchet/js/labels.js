@@ -18,17 +18,17 @@ const LABEL_FORMATS = [
   { id: "w120", title: "Ящик серый",        name: "12×6",     w: 120, h: 60, cols: 1, rows: 4,  frame: null,          qr: 40, qx: 10,  qy: 10,  tx: 58,   tr: 8, stack: true },
   { id: "w143", title: "Контейнер большой", name: "14,3×6,4", w: 143, h: 64, cols: 1, rows: 4,  frame: [5, 6.5, 5.3], qr: 40, qx: 12.8, qy: 5.6, tx: 71.8, tr: 8, stack: true }
 ];
-const LABEL_DEFAULT = "w97";   // формат, который ставится при добавлении детали в набор
 const LABELS_KEY = "sklad2_labels_v1";
 let labelList = [];   // [{ code, name, w55, w85, w97, w120, w143 }] — число этикеток каждого размера
 try { labelList = JSON.parse(localStorage.getItem(LABELS_KEY) || "[]") || []; } catch (e) { labelList = []; }
 function saveLabelList() { try { localStorage.setItem(LABELS_KEY, JSON.stringify(labelList)); } catch (e) {} }
 const labelKey = (x) => (x.code || "") + "::" + (x.name || "");
 function labelWh(x) { return (warehouse.parts || []).find((w) => labelKey(w) === labelKey(x)) || null; }
-function labelAdd(w, n) {
+function labelAdd(w) {
   const k = labelKey(w);
   if (labelList.some((x) => labelKey(x) === k)) return false;
-  const x = { code: w.code || "", name: w.name }; LABEL_FORMATS.forEach((f) => { x[f.id] = f.id === LABEL_DEFAULT ? (n === undefined ? 1 : n) : 0; });
+  // Новая деталь добавляется без выбранного формата; пользователь сам задаёт количество.
+  const x = { code: w.code || "", name: w.name }; LABEL_FORMATS.forEach((f) => { x[f.id] = 0; });
   labelList.push(x);
   return true;
 }
