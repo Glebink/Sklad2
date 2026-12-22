@@ -40,6 +40,7 @@ module.exports = {
     eq(await p.isVisible("#caQtySheet .modal-box"), false, "короткое нажатие окно не открывает");
     await hold(650);
     eq([await p.isVisible("#caQtySheet .modal-box"), await p.inputValue("#caqVal")], [true, "3"], "долгое — окно с количеством");
+    eq([await p.isVisible("#caqChipsAdd"), await p.isVisible("#caqChipsSet")], [true, false], "долгое нажатие — прежние кнопки +5 / +10 / +25");
     await p.tap('#caQtySheet .caq-chips [data-d="10"]'); await p.tap('#caQtySheet .caq-btn[data-d="-1"]'); await p.tap("#caqDone"); await quiet(p, 150);
     eq(await p.textContent(qty + " b"), "12", "+10 и −1 → 12");
     eq(await p.$$eval('#body-parts tr[data-key="code::111"] td', (a) => a.length), 3, "в строке: ✓, название с кодом, число");

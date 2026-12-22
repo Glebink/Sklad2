@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612221635">
-<link rel="stylesheet" href="../auth.css?v=2612221635">
+<link rel="stylesheet" href="style.css?v=2612222159">
+<link rel="stylesheet" href="../auth.css?v=2612222159">
 </head>
 <body class="app-uchet sheets">
 
@@ -591,7 +591,9 @@
       <input type="number" min="0" inputmode="numeric" id="caqVal" aria-label="Количество">
       <button type="button" class="caq-btn" data-d="1" aria-label="Больше">+</button>
     </div>
-    <div class="caq-chips"><button type="button" data-d="5">+5</button><button type="button" data-d="10">+10</button><button type="button" data-d="25">+25</button></div>
+    <div class="caq-chips" id="caqChipsAdd"><button type="button" data-d="5">+5</button><button type="button" data-d="10">+10</button><button type="button" data-d="25">+25</button></div>
+    <!-- скан: кнопки задают количество (не прибавляют) -->
+    <div class="caq-chips" id="caqChipsSet" hidden><button type="button" data-v="5">5</button><button type="button" data-v="10">10</button><button type="button" data-v="15">15</button><button type="button" data-v="20">20</button><button type="button" data-v="25">25</button></div>
     <button type="button" class="caq-done" id="caqDone">Готово</button>
     <button type="button" class="caq-del" id="caqDel">Убрать из заявки</button>
   </div>
@@ -934,29 +936,29 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../theme.js?v=2612221635"></script>
-<script src="../auth.js?v=2612221635"></script>
-<script src="../push.js?v=2612221635"></script>
+<script src="../theme.js?v=2612222159"></script>
+<script src="../auth.js?v=2612222159"></script>
+<script src="../push.js?v=2612222159"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612221635"></script>
-<script src="js/search.js?v=2612221635"></script>
-<script src="js/consumption.js?v=2612221635"></script>
-<script src="js/tickets.js?v=2612221635"></script>
-<script src="js/warehouse.js?v=2612221635"></script>
-<script src="js/tabs.js?v=2612221635"></script>
-<script src="js/stock-import.js?v=2612221635"></script>
-<script src="js/onec.js?v=2612221635"></script>
-<script src="js/ui.js?v=2612221635"></script>
-<script src="js/sync.js?v=2612221635"></script>
-<script src="js/inventory.js?v=2612221635"></script>
-<script src="js/orders.js?v=2612221635"></script>
-<script src="js/map.js?v=2612221635"></script>
+<script src="js/core.js?v=2612222159"></script>
+<script src="js/search.js?v=2612222159"></script>
+<script src="js/consumption.js?v=2612222159"></script>
+<script src="js/tickets.js?v=2612222159"></script>
+<script src="js/warehouse.js?v=2612222159"></script>
+<script src="js/tabs.js?v=2612222159"></script>
+<script src="js/stock-import.js?v=2612222159"></script>
+<script src="js/onec.js?v=2612222159"></script>
+<script src="js/ui.js?v=2612222159"></script>
+<script src="js/sync.js?v=2612222159"></script>
+<script src="js/inventory.js?v=2612222159"></script>
+<script src="js/orders.js?v=2612222159"></script>
+<script src="js/map.js?v=2612222159"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612221635"></script>
-<script src="js/qr.js?v=2612221635"></script>
-<script src="js/accounts.js?v=2612221635"></script>
-<script src="js/start.js?v=2612221635"></script>
+<script src="js/labels.js?v=2612222159"></script>
+<script src="js/qr.js?v=2612222159"></script>
+<script src="js/accounts.js?v=2612222159"></script>
+<script src="js/start.js?v=2612222159"></script>
 
 </body>
 </html>

@@ -66,8 +66,8 @@ module.exports = {
     await p.waitForFunction(() => !document.getElementById("camScanOverlay").classList.contains("open"), null, { timeout: 5000 });
     await quiet(p, 100);
     eq(await p.$eval("#camScanOverlay", (e) => e.classList.contains("open")), false, "камера закрылась");
-    eq(await p.inputValue("#whSearchInput"), code, "код детали подставлен в поиск «Склада»");
-    eq(await p.evaluate(() => [...document.querySelectorAll(".modal-overlay.open")].map((e) => e.id)), [], "ни одно окно не открыто (окно количества — только в «Учёте»)");
+    eq(await p.evaluate(() => [...document.querySelectorAll(".modal-overlay.open")].map((e) => e.id)), ["whItemCardOverlay"], "открыта только карточка детали (окно количества — только в «Учёте»)");
+    eq(await p.textContent("#whCardCode"), code, "в карточке — отсканированная деталь");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
@@ -127,6 +127,10 @@ module.exports = {
     await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);
     await p.keyboard.type("SK:333", { delay: 5 }); await p.keyboard.press("Enter"); await quiet(p, 300);
     eq([await p.isVisible("#caQtySheet .modal-box"), await p.inputValue("#caqVal")], [true, "1"], "скан — окно количества новой детали");
+    eq([await p.isVisible("#caqChipsSet"), await p.isVisible("#caqChipsAdd")], [true, false], "в скане кнопки 5/10/15/20/25 задают число, а не прибавляют");
+    eq(await p.$$eval("#caqChipsSet button", (a) => a.map((b) => b.textContent)), ["5", "10", "15", "20", "25"], "пять вариантов");
+    await p.click('#caqChipsSet [data-v="15"]'); eq(await p.inputValue("#caqVal"), "15", "кнопка 15 — именно 15, а не 1 + 15");
+    await p.click('#caqChipsSet [data-v="5"]'); eq(await p.inputValue("#caqVal"), "5", "кнопка 5 — именно 5");
     await p.fill("#caqVal", "4"); await p.click("#caqDone"); await quiet(p, 200);
     eq(await p.evaluate(() => sections.parts.map((x) => x.code + ":" + counts[countKey("parts", x)])), ["333:4"], "деталь добавлена с количеством");
     // русская раскладка: те же клавиши дают кириллицу, читаем физические клавиши
@@ -134,8 +138,11 @@ module.exports = {
       keys.forEach(([code, key, shiftKey]) => document.dispatchEvent(new KeyboardEvent("keydown", { code, key, shiftKey: !!shiftKey, bubbles: true })));
       document.dispatchEvent(new KeyboardEvent("keydown", { code: "Enter", key: "Enter", bubbles: true })); });
     await quiet(p, 300);
-    eq(await p.inputValue("#caqVal"), "4", "русская раскладка: та же деталь, её текущее количество");
-    await p.click("#caqDone"); await quiet(p, 150);
+    eq(await p.inputValue("#caqVal"), "1", "русская раскладка: та же деталь — окно «сколько берём сейчас»");
+    assert(/в заявке уже 4/.test(await p.textContent("#caqSub")), "подпись: " + await p.textContent("#caqSub"));
+    eq(await p.isVisible("#caqDel"), false, "из скан-окна позицию не убираем");
+    await p.click('#caqChipsSet [data-v="10"]'); await p.click("#caqDone"); await quiet(p, 200);
+    eq(await p.evaluate(() => sections.parts.map((x) => x.code + ":" + counts[countKey("parts", x)])), ["333:14"], "10 прибавилось к 4 в заявке");
     // человек печатает медленно — это не скан
     await p.click("#newItemName"); await p.keyboard.type("333", { delay: 140 }); await p.keyboard.press("Enter"); await quiet(p, 200);
     eq(await p.isVisible("#caQtySheet .modal-box"), false, "обычный ввод не считается сканом");
@@ -384,7 +391,7 @@ module.exports = {
     await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
     await quiet(p, 100);
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 200);
-    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Код", "Название", "Категория", "Модель", "Узел 5.0", "Слова поиска", "В коробке", "Размер, мм"], "группы: подпись слева");
+    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Код", "Название", "Категория", "Модель", "Узел 5.0", "Слова поиска", "В коробке", "Размер, мм", "Целевое значение"], "группы: подпись слева");
     const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
     assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
     await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await quiet(p, 200);

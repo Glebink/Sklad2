@@ -540,9 +540,16 @@ const CA_HOLD_MS = 450;
   body.addEventListener("contextmenu", (e) => { if (e.target.closest(".ca-qty")) e.preventDefault(); });   // без системного меню при удержании
   window.addEventListener("scroll", stop, { passive: true });
 })();
+/* Окно количества: обычное (долгое нажатие, клик по числу) — задаёт итог, кнопки «+5 / +10 / +25» прибавляют;
+   скан — задаёт, сколько берём СЕЙЧАС (кнопки 5 / 10 / 15 / 20 / 25 ставят число), по «Готово» оно прибавляется к заявке. */
+function caqSetMode(scan) {
+  document.getElementById("caqChipsAdd").hidden = !!scan;
+  document.getElementById("caqChipsSet").hidden = !scan;
+}
 function openCaQty(section, index) {
   const item = itemAt(section, index);
   if (!item || !canEditCurrent()) return;
+  caqSetMode(false);
   const key = countKey(section, item), stock = caStockOf(item);
   caqItem = { section, key };
   document.getElementById("caqName").textContent = item.name;
@@ -555,9 +562,20 @@ function openCaQty(section, index) {
 function openCaQtyForItem(it) {
   if (!canEditCurrent()) return;
   const i = sections.parts.findIndex((x) => it.code ? x.code === it.code : (!x.code && x.name === it.name));
-  if (i >= 0) { openCaQty("parts", i); return; }
+  if (i >= 0) {   // уже в заявке: берём ещё — число прибавится к тому, что есть
+    const have = sections.parts[i], key = countKey("parts", have), st = caStockOf(have);
+    caqItem = { section: "parts", key, scan: true };
+    document.getElementById("caqName").textContent = have.name;
+    document.getElementById("caqSub").textContent = (have.code || "—") + (st !== undefined ? " · 1С " + st : "") + " · в заявке уже " + (counts[key] || 0) + " · добавится";
+    document.getElementById("caqVal").value = 1;
+    document.getElementById("caqDel").hidden = true;
+    caqSetMode(true);
+    openModal("caQtySheet");
+    return;
+  }
   const stock = caStockOf(it);
-  caqItem = { section: "parts", key: countKey("parts", it), add: { name: it.name, code: it.code } };
+  caqSetMode(true);
+  caqItem = { section: "parts", key: countKey("parts", it), add: { name: it.name, code: it.code }, scan: true };
   document.getElementById("caqName").textContent = it.name;
   document.getElementById("caqSub").textContent = (it.code || "—") + (stock !== undefined ? " · 1С " + stock : "") + " · новая в заявке";
   document.getElementById("caqVal").value = 1;
@@ -582,7 +600,20 @@ function closeCaQty(saved) { caqItem = null; closeModal("caQtySheet"); if (typeo
 document.querySelectorAll("#caQtySheet [data-d]").forEach((b) => b.addEventListener("click", () => {
   document.getElementById("caqVal").value = Math.max(0, caqVal() + Number(b.dataset.d));
 }));
+document.querySelectorAll("#caqChipsSet [data-v]").forEach((b) => b.addEventListener("click", () => {
+  document.getElementById("caqVal").value = Number(b.dataset.v);
+}));
 document.getElementById("caqDone").addEventListener("click", () => {
+  if (caqItem && caqItem.scan && !caqItem.add) {   // деталь уже в заявке: число прибавляется
+    const i = caqIndex(), v = caqVal();
+    if (i >= 0 && v > 0) {
+      pushHistory();
+      counts[caqItem.key] = (counts[caqItem.key] || 0) + v;
+      persistCurrent(); renderSection(caqItem.section);
+      flashRow(rowByDataIndex("body-parts", i));
+    }
+    closeCaQty(i >= 0 && v > 0); return;
+  }
   if (caqItem && caqItem.add) {   // новая позиция из скана
     const v = caqVal(), it = caqItem.add;
     if (v > 0) {
