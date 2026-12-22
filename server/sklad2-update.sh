@@ -6,7 +6,7 @@ DIR="/var/www/sklad2"
 LOG="/var/log/sklad2-pull.log"
 LOCK="/run/lock/sklad2-update.lock"
 
-umask 027
+umask 022
 mkdir -p /var/log /run/lock
 exec >>"$LOG" 2>&1
 
