@@ -192,21 +192,21 @@ function labelHtml(f, x) {
     + (models.length && f.stack ? `<div class="lbl-models">${models.map((m) => `<div>${escapeHtml(m)}</div>`).join("")}</div>` : "")
     + `</div>`;
 }
-function buildLabelPages(pages) {
+function buildLabelPages(packedPages) {
   if (labelMode === "mixed") {
-    return (pages || packLabels(labelItems())).map((pg) => `<div class="lbl-page lbl-mixed">${pg.rows.map((row) =>
+    return (packedPages || packLabels(labelItems())).map((pg) => `<div class="lbl-page lbl-mixed">${pg.rows.map((row) =>
       `<div class="lbl-prow" style="height:${row.h}mm">${row.items.map((it) => labelHtml(it.f, it.x)).join("")}</div>`).join("")}</div>`).join("");
   }
-  const pages = [];
+  const gridPages = [];
   LABEL_FORMATS.forEach((f) => {
     const all = [];
     labelList.forEach((x) => { for (let i = 0; i < (x[f.id] || 0); i++) all.push(labelHtml(f, x)); });
     const per = f.cols * f.rows;
     for (let i = 0; i < all.length; i += per) {
-      pages.push(`<div class="lbl-page" style="grid-template-columns:repeat(${f.cols},${f.w}mm);grid-auto-rows:${f.h}mm">${all.slice(i, i + per).join("")}</div>`);
+      gridPages.push(`<div class="lbl-page" style="grid-template-columns:repeat(${f.cols},${f.w}mm);grid-auto-rows:${f.h}mm">${all.slice(i, i + per).join("")}</div>`);
     }
   });
-  return pages.join("");
+  return gridPages.join("");
 }
 document.getElementById("lblPrint").addEventListener("click", () => {
   labelContext = buildLabelContext();
