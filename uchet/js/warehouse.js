@@ -104,13 +104,14 @@ function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
   const q = ocInfo ? ocInfo.qty : null;
   const photos = [item.photo, item.photo2].filter(Boolean);
   return `<tr class="wh-ph-row${photos.length ? " has-photo" : ""}${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
-    <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}${item.box ? " has-box" : ""}">
+    <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}${item.box ? " has-box" : ""}${item.targetQty !== undefined && item.targetQty !== null && item.targetQty !== "" ? " has-target" : ""}">
       <div class="wh-ph-code">${cardCodeHtml(item.code)}${whCatOf(item) === "scooter" && item.code ? `<button class="wh-qr" data-section="${section}" data-index="${i}" title="QR детали" aria-label="QR детали">${WH_QR_ICON}</button>` : ""}</div>
       ${item.box ? `<div class="wh-ph-box" title="Стандартно в коробке">В коробке: <b>${escapeHtml(String(item.box))}</b></div>` : ""}
       <div class="wh-ph-model">${models}</div>
       <div class="wh-ph-qty${q === null ? "" : qtyLevelCls(q, item.box)}" title="Остаток 1С${item.box && q !== null && q > 0 && q < item.box ? " — меньше коробки" : ""}">${q === null ? "—" : q}</div>
       <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
       <div class="wh-ph-name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}</div>
+      ${item.targetQty !== undefined && item.targetQty !== null && item.targetQty !== "" ? `<div class="wh-ph-target">ЦЗ: <b>${escapeHtml(String(item.targetQty))}</b></div>` : ""}
       ${photos.length ? `<div class="wh-ph-photo">${photos.map((ph) => `<span class="wh-ph-img" data-photo="${escapeHtml(ph)}" title="Фото на весь экран"><img data-part-photo="${escapeHtml(ph)}" alt="" loading="lazy"></span>`).join("")}</div>` : ""}
     </div></td>
   </tr>`;
@@ -624,6 +625,7 @@ function openWhEdit(section, index) {
   document.getElementById("whEditKeys").value = item.keys || "";
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
   document.getElementById("whEditBox").value = item.box || "";
+  document.getElementById("whEditTarget").value = item.targetQty ?? "";
   const dm = Array.isArray(item.dims) ? item.dims : [];
   WH_DIM_IDS.forEach((id, k) => { document.getElementById(id).value = dm[k] || ""; });
   document.getElementById("whEditBoxGrp").hidden = !canEditKeys();
@@ -650,6 +652,9 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   let qty = parseInt(document.getElementById("whEditQty").value, 10);
   if (isNaN(qty) || qty < 0) qty = 0;
   const models = getModelsSwitch(document.getElementById("whEditModel"));
+  const targetRaw = String(document.getElementById("whEditTarget").value).trim();
+  const targetQty = targetRaw === "" ? null : Number(targetRaw);
+  if (targetQty !== null && (!Number.isInteger(targetQty) || targetQty < 0)) { alert("Целевое значение должно быть целым числом не меньше нуля."); return; }
   if (!name) { closeWhEdit(); return; }
 
   // проверка дублей по коду (у кодов-заглушек 1С одинаковый код у разных позиций — можно)
@@ -673,6 +678,7 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   const oldItem = warehouse[section][index];
   const oldKey = countKey(section, oldItem);
   const newItem = setItemModels(Object.assign({}, oldItem, { code, name, qty }), models);
+  if (targetQty === null) delete newItem.targetQty; else newItem.targetQty = targetQty;
   if (canEditKeys()) {
     const keys = normKeys(document.getElementById("whEditKeys").value);
     if (keys) newItem.keys = keys; else delete newItem.keys;
@@ -707,6 +713,10 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   renderOneCAll();
   renderWarehouseAll();
   closeWhEdit();
+  if (typeof whCardReturnToAfterEdit !== "undefined" && whCardReturnToAfterEdit) {
+    whCardReturnToAfterEdit = false;
+    if (typeof whScanShow === "function") whScanShow(warehouse[section][index]);
+  }
 });
 
 /* ==================== Отмена / повтор на «Складе» ==================== */
