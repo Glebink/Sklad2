@@ -48,6 +48,7 @@ module.exports = {
 
   async "скан QR на «Складе»: кнопка камеры в строке поиска, деталь находится, в заявку ничего не идёт"() {
     const s = seededServer(), d = await device(s, { width: 390, touch: true });
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts[0].weight = 2.5;   // вес показываем только в окне правки и в карточке скана
     await d.ctx.addInitScript(() => {   // поддельная камера: настоящий MediaStream
       Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => {
         const c = document.createElement("canvas"); c.width = 160; c.height = 120; c.getContext("2d").fillRect(0, 0, 160, 120); return c.captureStream(5); } } });
@@ -68,6 +69,8 @@ module.exports = {
     eq(await p.$eval("#camScanOverlay", (e) => e.classList.contains("open")), false, "камера закрылась");
     eq(await p.evaluate(() => [...document.querySelectorAll(".modal-overlay.open")].map((e) => e.id)), ["whItemCardOverlay"], "открыта только карточка детали (окно количества — только в «Учёте»)");
     eq(await p.textContent("#whCardCode"), code, "в карточке — отсканированная деталь");
+    eq(await p.$$eval("#whCardDetails .wh-card-detail", (a) => a.map((x) => x.firstChild.textContent + "=" + x.lastChild.textContent).filter((x) => /^Вес/.test(x))), ["Вес шт=2,5 гр"], "в карточке скана — вес «2,5 гр»");
+    eq(await p.evaluate(() => /гр/.test(document.getElementById("wh-body-parts").textContent)), false, "в строке «Склада» веса нет");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

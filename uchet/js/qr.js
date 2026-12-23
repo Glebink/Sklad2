@@ -176,6 +176,7 @@ function whScanShow(item) {
     ["Модель", models.length ? models.join(" · ") : "—"],
     ["Остаток 1С", oc ? String(oc.qty) : "—"],
     ["В коробке", item.box ? String(item.box) + " шт." : "—"],
+    ["Вес шт", item.weight ? whUnitText(String(item.weight).replace(".", ","), "гр") : "—"],
     ["Целевое значение", item.targetQty !== undefined && item.targetQty !== null && item.targetQty !== "" ? String(item.targetQty) : "—"]
   ];
   document.getElementById("whCardName").textContent = item.name || "Деталь";
