@@ -2587,7 +2587,7 @@ span.ord-step { cursor: default; }
 
 /* Склад, карточка детали (эскиз 23.12), только ПК (≥ 900 px): код | коробка | ЦЗ | остаток 1С | ⋮, внизу наименование | модель / вес / QR | фото (два фото — в той же ячейке). Телефон — прежняя карточка. */
 @media (min-width: 900px) {
-  .wh-ph-grid { grid-template-columns: minmax(0, 1fr) 100px 100px 90px 48px; grid-template-rows: 44px minmax(72px, auto); }
+  .wh-ph-grid { grid-template-columns: minmax(0, 1fr) 75px 70px 63px 48px; grid-template-rows: 44px minmax(72px, auto); }
   .wh-ph-grid:not(.no-ph) { grid-template-rows: 44px 110px; }
   .wh-ph-code { grid-column: 1; grid-row: 1; border-right: 0; }
   .wh-ph-box { grid-column: 2; grid-row: 1; }
@@ -2609,7 +2609,7 @@ span.ord-step { cursor: default; }
   .wh-ph-side .wh-ph-model { grid-column: auto; grid-row: auto; flex-direction: row; flex-wrap: wrap; row-gap: 0; line-height: 1.1; gap: 0 4px; padding: 0; margin: 0; align-self: auto; font-size: 12px; font-weight: 700; color: var(--fg); }
   .wh-ph-side .wh-ph-model .sep { font-style: normal; font-weight: 400; color: var(--muted); }
   .wh-ph-weight { font-size: 11px; color: var(--muted); }
-  .wh-ph-qrcell .wh-qr { margin: 0; }
+  .wh-ph-qrcell .wh-qr { margin: 0; color: var(--fg); border-color: var(--muted); }
   .wh-ph-photo { grid-column: 3 / 6; grid-row: 2; }
   .wh-ph-grid.no-ph .wh-ph-name { grid-column: 1 / 4; border-right: 0; min-height: 0; }
   .wh-ph-grid.no-ph .wh-ph-side { grid-column: 4 / 6; border-right: 0; }
