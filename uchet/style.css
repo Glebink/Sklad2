@@ -2313,6 +2313,7 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 .we-box .acc-head + .we-gt { margin-top: 4px; }
 .we-grp { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .we-grp [hidden] { display: none !important; }
+.we-box .we-grp + .we-grp, .we-box #whEditBoxGrp + .we-grp, .we-box #whEditBoxGrp .we-grp + .we-grp { margin-top: 10px; }   /* «О детали»: отдельные зоны с зазором */
 .we-box .wh-edit-row { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 4px 12px; box-sizing: border-box; }
 .we-box .we-grp > .wh-edit-row + .wh-edit-row, .we-box .we-grp > div > div > .wh-edit-row, .we-box #whEditGroupWrap + .wh-edit-row { border-top: 1px solid var(--line); }
 .we-box .wh-edit-row > .field-label { flex: 0 0 96px; margin: 0; font-size: 14px; color: var(--muted); text-align: left; }

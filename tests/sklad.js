@@ -391,7 +391,7 @@ module.exports = {
     await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
     await quiet(p, 100);
     await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 200);
-    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Код", "Название", "Категория", "Модель", "Узел 5.0", "Слова поиска", "В коробке", "Размер, мм", "Целевое значение"], "группы: подпись слева");
+    eq(await p.$$eval("#whEditOverlay .wh-edit-row > .field-label", (a) => a.map((x) => x.textContent)), ["Код", "Название", "Категория", "Модель", "Узел 5.0", "Слова поиска", "В коробке", "Размер, мм", "Вес шт", "Целевое значение"], "группы: подпись слева");
     const [lab, sel] = await p.$$eval("#whEditGroups .wh-edit-row > *", (a) => a.map((x) => x.getBoundingClientRect()));
     assert(Math.abs(lab.top + lab.height / 2 - (sel.top + sel.height / 2)) < 4 && sel.left > lab.right, "поле узла — справа от подписи");
     await p.mouse.move(195, 250); await p.mouse.wheel(0, 500); await quiet(p, 200);
@@ -532,6 +532,40 @@ module.exports = {
     await q.tap("#tabWarehouseBtn"); await q.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(q, 200);
     eq(await q.$eval('#wh-body-parts tr:has(.code-text[data-code="333"]) .wh-ph-box', (b) => !!b.offsetParent), false, "на телефоне не показывается");
     eq(d.errors.concat(m.errors), [], "ошибки страницы"); await m.close();
+  },
+
+  async "склад: «О детали» — три отдельные зоны; вес шт: «гр» дописывается после числа сам и сохраняется"() {
+    const s = seededServer(), d = await device(s, { width: 390, height: 900, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await quiet(p, 150);
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333")); }); await quiet(p, 250);
+    // заголовок и зоны: «Коробка» и «Мой ориентир» исчезли
+    const heads = await p.$$eval("#whEditOverlay .we-gt", (a) => a.map((x) => x.textContent));
+    assert(heads.includes("О детали") && !heads.includes("Коробка") && !heads.includes("Мой ориентир"), "заголовки: " + heads.join(" | "));
+    const zones = await p.evaluate(() => {
+      const z = [...document.querySelectorAll("#whEditOverlay .we-grp")].filter((g) => g.querySelector("#whEditBox, #whEditWeight, #whEditTarget"));
+      return z.map((g) => { const r = g.getBoundingClientRect(); return { labels: [...g.querySelectorAll(".field-label")].map((x) => x.textContent), top: Math.round(r.top), bottom: Math.round(r.bottom) }; });
+    });
+    eq(zones.map((x) => x.labels), [["В коробке", "Размер, мм"], ["Вес шт"], ["Целевое значение"]], "три зоны по порядку");
+    eq([zones[1].top - zones[0].bottom, zones[2].top - zones[1].bottom], [10, 10], "между зонами одинаковый зазор");
+    eq(await p.getAttribute("#whEditWeight", "placeholder"), "гр", "в пустом поле подсказка «гр»");
+    // ввод: число — и «гр» следом сам
+    await p.tap("#whEditWeight"); await p.keyboard.type("12"); eq(await p.inputValue("#whEditWeight"), "12 гр", "12 → «12 гр»");
+    await p.keyboard.type("5"); eq(await p.inputValue("#whEditWeight"), "125 гр", "курсор остаётся перед «гр»");
+    await p.keyboard.type(",5"); eq(await p.inputValue("#whEditWeight"), "125,5 гр", "запятая — десятичная часть");
+    await p.keyboard.type("abc"); eq(await p.inputValue("#whEditWeight"), "125,5 гр", "буквы не вводятся");
+    await p.keyboard.press("Backspace"); eq(await p.inputValue("#whEditWeight"), "125, гр", "Backspace стирает цифру, а не «гр»");
+    await p.keyboard.press("Backspace"); await p.keyboard.press("Backspace"); await p.keyboard.press("Backspace"); await p.keyboard.press("Backspace");
+    eq(await p.inputValue("#whEditWeight"), "", "все цифры стёрты — поле пустое, «гр» не остаётся");
+    // сохранение и повторное открытие
+    await p.keyboard.type("2,5"); await p.click("#whEditSave"); await quiet(p, 250);
+    eq(await p.evaluate(() => warehouse.parts.find((x) => x.code === "333").weight), 2.5, "в карточке детали — 2,5 г");
+    await p.evaluate(() => openWhEdit("parts", warehouse.parts.findIndex((x) => x.code === "333"))); await quiet(p, 200);
+    eq(await p.inputValue("#whEditWeight"), "2,5 гр", "при повторном открытии — «2,5 гр»");
+    // очистили — вес убирается из карточки
+    await p.fill("#whEditWeight", ""); await p.click("#whEditSave"); await quiet(p, 250);
+    eq(await p.evaluate(() => "weight" in warehouse.parts.find((x) => x.code === "333")), false, "пустое поле — вес убран");
+    eq(await p.evaluate(() => { const x = warehouse.parts.find((y) => y.code === "333"); return [x.box, x.targetQty, x.dims]; }), [undefined, undefined, undefined], "остальные поля «О детали» не тронуты");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
   async "склад: ЦЗ и «В коробке» стоят в своих колонках у всех карточек без лишних рамок; модель — в правом нижнем углу наименования"() {

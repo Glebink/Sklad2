@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612222214">
-<link rel="stylesheet" href="../auth.css?v=2612222214">
+<link rel="stylesheet" href="style.css?v=2612230711">
+<link rel="stylesheet" href="../auth.css?v=2612230711">
 </head>
 <body class="app-uchet sheets">
 
@@ -653,17 +653,21 @@
       <div id="whEditGroupWrap" hidden><div id="whEditGroups"></div></div>
       <label class="wh-edit-row" id="whEditKeysWrap"><span class="field-label">Слова поиска</span><input type="text" id="whEditKeys" autocomplete="off" placeholder="шина, покрышка…"></label>
     </div>
-    <!-- коробка (не обязательно): на ПК — «В коробке: N» в карточке; по размеру коробка встаёт на карту склада -->
+    <!-- «О детали»: три отдельные зоны — коробка + размер, вес штуки, целевое значение (своя настройка, не часть веса) -->
+    <div class="we-gt">О детали</div>
     <div id="whEditBoxGrp">
-      <div class="we-gt">Коробка</div>
+      <!-- коробка (не обязательно): на ПК — «В коробке: N» в карточке; по размеру коробка встаёт на карту склада -->
       <div class="we-grp">
         <label class="wh-edit-row" id="whEditBoxWrap"><span class="field-label">В коробке</span><input type="number" id="whEditBox" inputmode="numeric" min="1" step="1" autocomplete="off" placeholder="шт."></label>
         <div class="wh-edit-row" id="whEditDimsWrap"><span class="field-label">Размер, мм</span>
           <div class="we-dims"><input type="number" id="whEditDimL" inputmode="numeric" min="1" placeholder="Д" aria-label="Длина, мм"><input type="number" id="whEditDimW" inputmode="numeric" min="1" placeholder="Ш" aria-label="Ширина, мм"><input type="number" id="whEditDimH" inputmode="numeric" min="1" placeholder="В" aria-label="Высота, мм"></div>
         </div>
       </div>
+      <!-- вес одной штуки, граммы; «гр» дописывается после числа сам (whUnitInput в warehouse.js) -->
+      <div class="we-grp">
+        <label class="wh-edit-row" id="whEditWeightWrap"><span class="field-label">Вес шт</span><input type="text" id="whEditWeight" inputmode="decimal" autocomplete="off" placeholder="гр" data-unit="гр"></label>
+      </div>
     </div>
-    <div class="we-gt">Мой ориентир</div>
     <div class="we-grp">
       <label class="wh-edit-row"><span class="field-label">Целевое значение</span><input type="number" id="whEditTarget" inputmode="numeric" min="0" step="1" autocomplete="off" placeholder="шт."></label>
     </div>
@@ -936,29 +940,29 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../theme.js?v=2612222214"></script>
-<script src="../auth.js?v=2612222214"></script>
-<script src="../push.js?v=2612222214"></script>
+<script src="../theme.js?v=2612230711"></script>
+<script src="../auth.js?v=2612230711"></script>
+<script src="../push.js?v=2612230711"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612222214"></script>
-<script src="js/search.js?v=2612222214"></script>
-<script src="js/consumption.js?v=2612222214"></script>
-<script src="js/tickets.js?v=2612222214"></script>
-<script src="js/warehouse.js?v=2612222214"></script>
-<script src="js/tabs.js?v=2612222214"></script>
-<script src="js/stock-import.js?v=2612222214"></script>
-<script src="js/onec.js?v=2612222214"></script>
-<script src="js/ui.js?v=2612222214"></script>
-<script src="js/sync.js?v=2612222214"></script>
-<script src="js/inventory.js?v=2612222214"></script>
-<script src="js/orders.js?v=2612222214"></script>
-<script src="js/map.js?v=2612222214"></script>
+<script src="js/core.js?v=2612230711"></script>
+<script src="js/search.js?v=2612230711"></script>
+<script src="js/consumption.js?v=2612230711"></script>
+<script src="js/tickets.js?v=2612230711"></script>
+<script src="js/warehouse.js?v=2612230711"></script>
+<script src="js/tabs.js?v=2612230711"></script>
+<script src="js/stock-import.js?v=2612230711"></script>
+<script src="js/onec.js?v=2612230711"></script>
+<script src="js/ui.js?v=2612230711"></script>
+<script src="js/sync.js?v=2612230711"></script>
+<script src="js/inventory.js?v=2612230711"></script>
+<script src="js/orders.js?v=2612230711"></script>
+<script src="js/map.js?v=2612230711"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612222214"></script>
-<script src="js/qr.js?v=2612222214"></script>
-<script src="js/accounts.js?v=2612222214"></script>
-<script src="js/start.js?v=2612222214"></script>
+<script src="js/labels.js?v=2612230711"></script>
+<script src="js/qr.js?v=2612230711"></script>
+<script src="js/accounts.js?v=2612230711"></script>
+<script src="js/start.js?v=2612230711"></script>
 
 </body>
 </html>

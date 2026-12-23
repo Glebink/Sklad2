@@ -626,6 +626,7 @@ function openWhEdit(section, index) {
   document.getElementById("whEditKeysWrap").hidden = !canEditKeys();
   document.getElementById("whEditBox").value = item.box || "";
   document.getElementById("whEditTarget").value = item.targetQty ?? "";
+  document.getElementById("whEditWeight").value = item.weight ? whUnitText(String(item.weight).replace(".", ","), "гр") : "";
   const dm = Array.isArray(item.dims) ? item.dims : [];
   WH_DIM_IDS.forEach((id, k) => { document.getElementById(id).value = dm[k] || ""; });
   document.getElementById("whEditBoxGrp").hidden = !canEditKeys();
@@ -655,6 +656,9 @@ document.getElementById("whEditSave").addEventListener("click", () => {
   const targetRaw = String(document.getElementById("whEditTarget").value).trim();
   const targetQty = targetRaw === "" ? null : Number(targetRaw);
   if (targetQty !== null && (!Number.isInteger(targetQty) || targetQty < 0)) { alert("Целевое значение должно быть целым числом не меньше нуля."); return; }
+  const weightRaw = whUnitNumber(document.getElementById("whEditWeight").value);   // вес одной штуки, граммы
+  const weight = weightRaw === "" ? null : Math.round(Number(weightRaw) * 100) / 100;
+  if (weight !== null && !(weight > 0)) { alert("Вес штуки — число больше нуля, в граммах."); return; }
   if (!name) { closeWhEdit(); return; }
 
   // проверка дублей по коду (у кодов-заглушек 1С одинаковый код у разных позиций — можно)
@@ -684,6 +688,7 @@ document.getElementById("whEditSave").addEventListener("click", () => {
     if (keys) newItem.keys = keys; else delete newItem.keys;
     const box = Math.round(Number(String(document.getElementById("whEditBox").value).replace(",", ".")));
     if (box > 0) newItem.box = box; else delete newItem.box;   // в коробке, шт.
+    if (weight) newItem.weight = weight; else delete newItem.weight;   // вес одной штуки, граммы
     if (dims) newItem.dims = dims; else delete newItem.dims;   // размер коробки Д/Ш/В, мм
     const [ph1, ph2] = whEditPhotos.filter(Boolean);   // осталось одно — оно первое
     if (ph1) newItem.photo = ph1; else delete newItem.photo;
@@ -740,3 +745,26 @@ const whHistory = makeUndoRedo({
   limit: WH_HISTORY_LIMIT
 });
 function pushWhHistory() { whHistory.push(); }
+
+/* ---------- поле с единицей: «12» → «12 гр» (вес штуки в окне правки) ----------
+   Берём из поля только цифры и один разделитель, после числа сами дописываем « гр»; курсор остаётся внутри числа. */
+function whUnitNumber(v) {   // «12,5 гр» → "12.5"; пусто, если цифр нет
+  const t = String(v).replace(/[^\d.,]/g, "").replace(/,/g, ".");
+  const i = t.indexOf(".");
+  return i === -1 ? t : t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, "");
+}
+function whUnitText(num, unit) { return num === "" ? "" : num + " " + unit; }
+document.querySelectorAll("#whEditOverlay input[data-unit]").forEach((el) => {
+  el.addEventListener("input", () => {
+    const unit = el.dataset.unit, before = el.value.slice(0, el.selectionStart || 0);
+    const num = whUnitNumber(el.value).replace(".", ","), caret = Math.min(before.replace(/[^\d.,]/g, "").length, num.length);
+    el.value = whUnitText(num, unit);
+    try { el.setSelectionRange(caret, caret); } catch (e) {}
+  });
+  // нажали правее числа (на «гр») — курсор встаёт сразу после числа, чтобы стирались цифры, а не единица
+  const toNumberEnd = () => setTimeout(() => {
+    const n = whUnitNumber(el.value).replace(".", ",").length;
+    if (document.activeElement === el && (el.selectionStart || 0) > n) { try { el.setSelectionRange(n, n); } catch (e) {} }
+  }, 0);
+  el.addEventListener("focus", toNumberEnd); el.addEventListener("click", toNumberEnd);
+});
