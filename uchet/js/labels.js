@@ -7,16 +7,16 @@
    в #printArea и window.print() (окно браузера; масштаб 100 %). Размеры дал пользователь (21.12).
    Файлы — обычные скрипты с общей областью видимости, подключаются по порядку (см. index.html). */
 const LABEL_FORMATS = [
-  /* w×h — размер этикетки, мм; cols×rows — сколько влезает на лист A4 (поле 210 × 289 мм) в режиме «один размер на лист».
+  /* w×h — размер этикетки, мм; сколько влезает на лист в режиме «один размер на лист» — считается из поля листа (labelGrid).
      frame [a, b, c] — рамка-трапеция внутри этикетки (контейнеры стоят на подставках с бумажками, края съедены): боковые линии
        отступают от края на a мм вверху и на b мм внизу, дно — на c мм от нижнего края; сверху рамка открыта. null — без рамки.
      qr — сторона QR вместе с белой рамкой, qx / qy — его отступ слева / сверху; tx / tr — отступ текста слева / справа;
      stack — большие этикетки: шрифты 24 / 16,5 пт, модели столбиком внизу справа. Размеры дал пользователь 21.12. */
-  { id: "w55",  title: "Контейнер мал.",    name: "5,5×2",    w: 55,  h: 20, cols: 3, rows: 14, frame: [2, 2, 2],     qr: 15, qx: 3.5, qy: 1.5, tx: 20.5, tr: 4 },
-  { id: "w85",  title: "Контейнер сред.",   name: "8,5×3,2",  w: 85,  h: 32, cols: 2, rows: 9,  frame: [2, 3, 3],     qr: 20, qx: 4,   qy: 4.5, tx: 27,   tr: 5 },
-  { id: "w97",  title: "Контейнер сред.2",  name: "9,7×4",    w: 97,  h: 40, cols: 2, rows: 7,  frame: [3, 4, 4],     qr: 25, qx: 5,   qy: 5.5, tx: 34,   tr: 6 },
-  { id: "w120", title: "Ящик серый",        name: "12×6",     w: 120, h: 60, cols: 1, rows: 4,  frame: null,          qr: 40, qx: 10,  qy: 10,  tx: 58,   tr: 8, stack: true },
-  { id: "w143", title: "Контейнер большой", name: "14,3×6,4", w: 143, h: 64, cols: 1, rows: 4,  frame: [5, 6.5, 5.3], qr: 40, qx: 12.8, qy: 5.6, tx: 71.8, tr: 8, stack: true }
+  { id: "w55",  title: "Контейнер мал.",    name: "5,5×2",    w: 55,  h: 20, frame: [2, 2, 2],     qr: 15, qx: 3.5, qy: 1.5, tx: 20.5, tr: 4 },
+  { id: "w85",  title: "Контейнер сред.",   name: "8,5×3,2",  w: 85,  h: 32,  frame: [2, 3, 3],     qr: 20, qx: 4,   qy: 4.5, tx: 27,   tr: 5 },
+  { id: "w97",  title: "Контейнер сред.2",  name: "9,7×4",    w: 97,  h: 40,  frame: [3, 4, 4],     qr: 25, qx: 5,   qy: 5.5, tx: 34,   tr: 6 },
+  { id: "w120", title: "Ящик серый",        name: "12×6",     w: 120, h: 60,  frame: null,          qr: 40, qx: 10,  qy: 10,  tx: 58,   tr: 8, stack: true },
+  { id: "w143", title: "Контейнер большой", name: "14,3×6,4", w: 143, h: 64,  frame: [5, 6.5, 5.3], qr: 40, qx: 12.8, qy: 5.6, tx: 71.8, tr: 8, stack: true }
 ];
 const LABELS_KEY = "sklad2_labels_v1";
 let labelList = [];   // [{ code, name, w55, w85, w97, w120, w143 }] — число этикеток каждого размера
@@ -58,7 +58,27 @@ function labelAdd(w) {
    (автоукладка); «grid» — один размер на лист ровной сеткой (как раньше). Помнится на устройстве. */
 const LABEL_MODE_KEY = "sklad2_labels_mode_v1";
 let labelMode = "mixed"; try { labelMode = localStorage.getItem(LABEL_MODE_KEY) === "grid" ? "grid" : "mixed"; } catch (e) {}
-const SHEET_W = 200, SHEET_H = 281;   // рабочее поле листа A4, мм: по 5 мм по бокам, по 8 мм сверху и снизу
+/* Рабочее поле листа (мм), в которое укладываются этикетки. Зависит от того, как печатаем:
+   «Без полей» — ПК, в окне печати «Поля: Нет», лист A4 (поле 200 × 281, сдвиг вниз на 8 мм);
+   «С полями» — телефон (iPhone/Android) и печать с полями по умолчанию: браузер сам отступает от краёв (≈15 мм по бокам, ≈15 сверху,
+   ≈20 снизу под колонтитулы) и сам выбирает бумагу (A4 или Letter; на iPhone @page игнорируется) → берём запас: 176 × 240, без сдвига.
+   Пример «поехавшей» печати (iPhone, Letter, 15 страниц вместо 4) получился именно из-за жёсткого поля 200 × 281. */
+const LABEL_PAPERS = { nomargin: { w: 200, h: 281, top: 8, hint: "Лист A4 без полей. На ПК в окне печати поставьте «Поля — Нет». Поле 200×281 мм." }, margin: { w: 176, h: 240, top: 0, hint: "Для телефона и печати с полями по умолчанию. Поле 176×240 мм: этикетки не режутся по краям и между листами." } };
+const LABEL_PAPER_KEY = "sklad2_labels_paper_v1";
+let labelPaper = "nomargin";
+try {
+  const saved = localStorage.getItem(LABEL_PAPER_KEY);
+  labelPaper = LABEL_PAPERS[saved] ? saved : (window.matchMedia && matchMedia("(pointer: coarse)").matches ? "margin" : "nomargin");   // касание (телефон, планшет) — с полями
+} catch (e) {}
+let SHEET_W = LABEL_PAPERS[labelPaper].w, SHEET_H = LABEL_PAPERS[labelPaper].h;
+function labelSetPaper(k) {
+  labelPaper = k; SHEET_W = LABEL_PAPERS[k].w; SHEET_H = LABEL_PAPERS[k].h;
+  try { localStorage.setItem(LABEL_PAPER_KEY, k); } catch (e) {}
+}
+function labelGrid(f) {   // сколько этикеток формата f влезает на лист ровной сеткой
+  return { cols: Math.max(1, Math.floor(SHEET_W / f.w)), rows: Math.max(1, Math.floor(SHEET_H / f.h)) };
+}
+function labelPageStyle() { const p = LABEL_PAPERS[labelPaper]; return `width:${p.w}mm;height:${p.h}mm;margin:${p.top}mm auto 0`; }
 function labelItems() {   // все этикетки набора по одной: [{ f: формат, x: деталь }]
   const out = [];
   LABEL_FORMATS.forEach((f) => labelList.forEach((x) => { for (let i = 0; i < (x[f.id] || 0); i++) out.push({ f, x }); }));
@@ -82,7 +102,7 @@ function packLabels(items) {
 }
 function labelTotals(items, pages) {
   const per = {}; let total = 0, gridSheets = 0, area = 0;
-  LABEL_FORMATS.forEach((f) => { per[f.id] = labelList.reduce((s, x) => s + (x[f.id] || 0), 0); total += per[f.id]; area += per[f.id] * f.w * f.h; gridSheets += Math.ceil(per[f.id] / (f.cols * f.rows)); });
+  LABEL_FORMATS.forEach((f) => { per[f.id] = labelList.reduce((s, x) => s + (x[f.id] || 0), 0); total += per[f.id]; area += per[f.id] * f.w * f.h; { const g = labelGrid(f); gridSheets += Math.ceil(per[f.id] / (g.cols * g.rows)); } });
   const sheets = labelMode === "mixed" ? (pages || packLabels(items || labelItems())).length : gridSheets;
   return { per, total, sheets, gridSheets, fill: sheets ? Math.round(area / (sheets * SHEET_W * SHEET_H) * 100) : 0 };
 }
@@ -115,6 +135,8 @@ function renderLabels() {
   document.getElementById("lblTotal").textContent = t.total ? `${t.total} ${pluralWord(t.total, "этикетка", "этикетки", "этикеток")} · ${t.sheets} ${pluralWord(t.sheets, "лист", "листа", "листов")} A4 · заполнено ${t.fill}%`
     + (labelMode === "mixed" && t.gridSheets > t.sheets ? ` (по одному размеру — ${t.gridSheets})` : "") : "";
   document.querySelectorAll("#lblMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === labelMode));
+  document.querySelectorAll("#lblPaper button").forEach((b) => b.classList.toggle("on", b.dataset.p === labelPaper));
+  document.getElementById("lblPaperHint").textContent = LABEL_PAPERS[labelPaper].hint;
   renderLabelPreview(pages);
   document.getElementById("lblPrint").disabled = !t.total;
   document.getElementById("lblClear").hidden = !labelList.length;
@@ -159,13 +181,18 @@ document.getElementById("whPrintBtn").addEventListener("click", openLabels);
 function renderLabelPreview(pages) {
   const box = document.getElementById("lblPreview"); if (!box) return;
   if (labelMode !== "mixed" || !labelList.length) { box.innerHTML = ""; return; }
+  const pc = (v, of) => (v / of * 100).toFixed(2);   // превью — в координатах рабочего поля листа
   box.innerHTML = (pages || []).map((pg, n) => {
-    let y = 8; const cells = [];
-    pg.rows.forEach((row) => { let x = 5; row.items.forEach((it) => {
-      cells.push(`<i title="${escapeHtml(it.x.name)} · ${it.f.title} ${it.f.name} см" style="left:${(x / 2.1).toFixed(2)}%;top:${(y / 2.97).toFixed(2)}%;width:${(it.f.w / 2.1).toFixed(2)}%;height:${(it.f.h / 2.97).toFixed(2)}%"></i>`); x += it.f.w; }); y += row.h; });
-    return `<div class="lbl-pv" aria-label="Лист ${n + 1}">${cells.join("")}<b>${n + 1}</b></div>`;
+    let y = 0; const cells = [];
+    pg.rows.forEach((row) => { let x = 0; row.items.forEach((it) => {
+      cells.push(`<i title="${escapeHtml(it.x.name)} · ${it.f.title} ${it.f.name} см" style="left:${pc(x, SHEET_W)}%;top:${pc(y, SHEET_H)}%;width:${pc(it.f.w, SHEET_W)}%;height:${pc(it.f.h, SHEET_H)}%"></i>`); x += it.f.w; }); y += row.h; });
+    return `<div class="lbl-pv" style="aspect-ratio:${SHEET_W} / ${SHEET_H}" aria-label="Лист ${n + 1}">${cells.join("")}<b>${n + 1}</b></div>`;
   }).join("");
 }
+document.getElementById("lblPaper").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-p]"); if (!b || b.dataset.p === labelPaper) return;
+  labelSetPaper(b.dataset.p); renderLabels();
+});
 document.getElementById("lblMode").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-m]"); if (!b || b.dataset.m === labelMode) return;
   labelMode = b.dataset.m; try { localStorage.setItem(LABEL_MODE_KEY, labelMode); } catch (err) {}
@@ -194,16 +221,16 @@ function labelHtml(f, x) {
 }
 function buildLabelPages(packedPages) {
   if (labelMode === "mixed") {
-    return (packedPages || packLabels(labelItems())).map((pg) => `<div class="lbl-page lbl-mixed">${pg.rows.map((row) =>
+    return (packedPages || packLabels(labelItems())).map((pg) => `<div class="lbl-page lbl-mixed" style="${labelPageStyle()}">${pg.rows.map((row) =>
       `<div class="lbl-prow" style="height:${row.h}mm">${row.items.map((it) => labelHtml(it.f, it.x)).join("")}</div>`).join("")}</div>`).join("");
   }
   const gridPages = [];
   LABEL_FORMATS.forEach((f) => {
     const all = [];
     labelList.forEach((x) => { for (let i = 0; i < (x[f.id] || 0); i++) all.push(labelHtml(f, x)); });
-    const per = f.cols * f.rows;
+    const g = labelGrid(f), per = g.cols * g.rows;
     for (let i = 0; i < all.length; i += per) {
-      gridPages.push(`<div class="lbl-page" style="grid-template-columns:repeat(${f.cols},${f.w}mm);grid-auto-rows:${f.h}mm">${all.slice(i, i + per).join("")}</div>`);
+      gridPages.push(`<div class="lbl-page" style="${labelPageStyle()};grid-template-columns:repeat(${g.cols},${f.w}mm);grid-auto-rows:${f.h}mm">${all.slice(i, i + per).join("")}</div>`);
     }
   });
   return gridPages.join("");

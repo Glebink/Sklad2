@@ -74,6 +74,44 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "печать этикеток: поле листа «Без полей» / «С полями» — страниц в PDF ровно столько же, сколько листов (iPhone: Letter и A4 с полями; ПК: A4 без полей)"() {
+    const s = seededServer(), d = await device(s, { width: 1100, height: 900 }), p = await d.open("/uchet/#warehouse"); await sync(p); await quiet(p, 200);
+    eq(await p.evaluate(() => labelPaper), "nomargin", "на ПК по умолчанию — без полей");
+    // набор как в «поехавшей» печати: все пять размеров, много этикеток
+    await p.evaluate(() => {
+      const names = ["Подшипник вилки", "Подшипник колеса перед. 6001 2RS", "Защита кабеля МК", "Защита тормозного троса", "Фиксатор рулевой планки / зажим корпуса переднего фонаря", "Винт стойки крепления вилки", "Гайка M12 (пятиугольная, задняя ось)", "Дисплей / дашборд (Display)", "Передний держатель аккумулятора", "Рычаг тормоза прав."];
+      labelList = names.map((n, i) => ({ code: "4" + String(50 + i) + "JY50-01-0", name: n, cat: "scooter", model: i % 2 ? "YGW 5.0" : "YGW 4.0", w55: i < 7 ? 1 : 0, w85: i < 7 ? 1 : 0, w97: i < 4 ? 1 : 0, w120: i < 2 ? 1 : 0, w143: 1 }));
+      labelMode = "mixed";
+    });
+    const sheets = async (paper) => p.evaluate((k) => { labelSetPaper(k); const pg = packLabels(labelItems()); document.getElementById("printArea").innerHTML = buildLabelPages(pg); return pg.length; }, paper);
+    const pdfPages = async (css) => {
+      await p.emulateMedia({ media: "print" });
+      const tag = css ? await p.addStyleTag({ content: css }) : null;
+      const buf = await p.pdf({ preferCSSPageSize: true, printBackground: true });
+      if (tag) await tag.evaluate((e) => e.remove());
+      return (buf.toString("latin1").match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+    };
+    const IOS_LETTER = "@page { size: 216mm 279mm; margin: 14mm 15mm 19mm 15mm; }", IOS_A4 = "@page { size: 210mm 297mm; margin: 15mm 16mm 20mm 16mm; }";
+    let n = await sheets("margin");
+    eq(await pdfPages(IOS_LETTER), n, "iPhone, Letter, «С полями»: страниц = листов (" + n + ")");
+    eq(await pdfPages(IOS_A4), n, "iPhone, A4, «С полями»: страниц = листов");
+    n = await sheets("nomargin");
+    eq(await pdfPages(""), n, "ПК, A4 без полей, «Без полей»: страниц = листов (" + n + ")");
+    assert((await pdfPages(IOS_LETTER)) > n, "контроль: «Без полей» на iPhone-геометрии даёт лишние страницы — тест ловит ту самую поломку");
+    await p.emulateMedia({ media: "screen" });
+    // переключатель в окне: ПК — «Без полей», касание — «С полями»; выбор запоминается; сетка «один размер на лист» считается из поля
+    await p.evaluate(() => { document.querySelector('#lblPaper [data-p="margin"]').click(); });
+    eq(await p.evaluate(() => [labelPaper, SHEET_W, SHEET_H, localStorage.getItem("sklad2_labels_paper_v1")]), ["margin", 176, 240, "margin"], "«С полями»: поле 176×240, выбор сохранён");
+    assert(/176×240/.test(await p.textContent("#lblPaperHint")), "подсказка про поле");
+    eq(await p.evaluate(() => LABEL_FORMATS.map((f) => { const g = labelGrid(f); return g.cols + "x" + g.rows; })), ["3x12", "2x7", "1x6", "1x4", "1x3"], "сетка «один размер на лист» из поля 176×240");
+    await p.evaluate(() => { document.querySelector('#lblPaper [data-p="nomargin"]').click(); });
+    eq(await p.evaluate(() => LABEL_FORMATS.map((f) => { const g = labelGrid(f); return g.cols + "x" + g.rows; })), ["3x14", "2x8", "2x7", "1x4", "1x4"], "сетка из поля 200×281");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+    const t = await device(s, { width: 390, height: 800, touch: true }), q = await t.open("/uchet/#warehouse"); await sync(q);
+    eq(await q.evaluate(() => labelPaper), "margin", "на телефоне по умолчанию — с полями");
+    await t.close();
+  },
+
   async "автоукладка этикеток: разные размеры на одном листе, в рамках листа, ничего не теряется"() {
     const s = seededServer();
     const d = await device(s), p = await d.open("/uchet/#warehouse"); await sync(p); await quiet(p, 200);
