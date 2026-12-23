@@ -521,8 +521,8 @@ module.exports = {
       const b = tr.querySelector(".wh-ph-box"), q = tr.querySelector(".wh-ph-qty");
       return { text: b && b.textContent, left: b && b.getBoundingClientRect().right <= q.getBoundingClientRect().left + 1, vis: !!(b && b.offsetParent) };
     });
-    eq(await cell("333"), { text: "В коробке: 50", left: true, vis: true }, "с фото: ячейка слева от остатка");
-    eq(await cell("111"), { text: "В коробке: 12", left: true, vis: true }, "без фото: тоже");
+    eq(await cell("333"), { text: "коробка50", left: true, vis: true }, "с фото: ячейка слева от остатка");
+    eq(await cell("111"), { text: "коробка12", left: true, vis: true }, "без фото: тоже");
     const w = await p.$$eval('#wh-body-parts .wh-ph-photo', (a) => a.map((e) => Math.round(e.getBoundingClientRect().width)));
     eq(new Set(w).size, 1, "ширина фото у всех карточек одна");
     // пустое — поле убирается
@@ -571,48 +571,49 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
-  async "склад: ЦЗ и «В коробке» стоят в своих колонках у всех карточек без лишних рамок; модель — в правом нижнем углу наименования"() {
+  async "склад (ПК): карточка по эскизу — код | коробка | ЦЗ | остаток 1С | ⋮; внизу наименование | модель, вес, QR | фото; на телефоне прежняя"() {
     const s = seededServer();
     const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
     s.db.files["cat5/x.jpg"] = png;
     s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts = [
-      { code: "A1", name: "Первая", cat: "scooter", model: "YGW 4.0", box: 100, targetQty: 500, photo: "cat5/x.jpg" },
+      { code: "A1", name: "Первая", cat: "scooter", model: "YGW 4.0", box: 100, targetQty: 500, weight: "113.7", photo: "cat5/x.jpg" },
       { code: "B2", name: "Вторая", cat: "scooter", model: "YGW 4.0", model2: "YGW 5.0", box: 25, photo: "cat5/x.jpg", photo2: "cat5/x.jpg" },
       { code: "C3", name: "Третья", cat: "scooter", model: "YGW 5.0", targetQty: 40, photo: "cat5/x.jpg" },
       { code: "D4", name: "Четвёртая", cat: "scooter", model: "9Bot", model2: "YGW 4.0", model3: "YGW 5.0" },
       { code: "E5", name: "Пятая", cat: "scooter", model: "YGW 5.0", photo: "cat5/x.jpg" },
     ];
-    const geom = () => document.evaluate ? [...document.querySelectorAll("#wh-body-parts tr[data-index]")].map((tr) => {
+    const geom = () => [...document.querySelectorAll("#wh-body-parts tr[data-index]")].map((tr) => {
       const r = (sel) => { const e = tr.querySelector(sel); return e && e.getBoundingClientRect(); };
-      const t = r(".wh-ph-target"), b = r(".wh-ph-box"), q = r(".wh-ph-qty"), n = r(".wh-ph-name"), c = r(".wh-ph-code");
-      const spans = [...tr.querySelectorAll(".wh-ph-model span")].map((e) => e.getBoundingClientRect());
-      const box = tr.querySelector(".wh-ph-box");
-      return { tl: t && Math.round(t.left), bl: b && Math.round(b.left), tVis: !!(tr.querySelector(".wh-ph-target").offsetParent), bVis: !!(box.offsetParent),
-        sameRow: t && b && Math.round(t.top) === Math.round(q.top) && Math.round(b.top) === Math.round(q.top) && Math.round(t.height) === Math.round(q.height) && Math.round(b.height) === Math.round(q.height),
-        frames: [...box.querySelectorAll("*")].filter((e) => parseFloat(getComputedStyle(e).borderRightWidth) || parseFloat(getComputedStyle(e).borderBottomWidth)).length,
-        model: spans.length ? { n: spans.length, inName: spans.every((m) => m.left >= n.left && m.right <= n.right + 1 && m.bottom <= n.bottom + 1), flush: Math.round(n.right - Math.max(...spans.map((m) => m.right))) <= 14,
-          below: spans[0].top > c.bottom, stacked: spans.every((m, i) => i === 0 || m.top >= spans[i - 1].bottom - 1) } : null };
-    }) : [];
-    const d = await device(s, { width: 1280, height: 900 }), p = await d.open("/uchet/"); await sync(p);
-    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 300);
-    const g = await p.evaluate(geom);
-    eq(g.length, 5, "пять карточек");
-    eq(new Set(g.map((x) => x.tl)).size, 1, "колонка ЦЗ у всех на одном месте");
-    eq(new Set(g.map((x) => x.bl)).size, 1, "колонка «В коробке» у всех на одном месте");
-    assert(g[0].bl > g[0].tl, "ЦЗ левее «В коробке»");
-    eq(g.every((x) => x.tVis && x.bVis && x.sameRow), true, "ячейки одной высоты с остатком и в одной строке");
-    eq(g.map((x) => x.frames), [0, 0, 0, 0, 0], "вокруг «В коробке» нет лишних рамок");
-    eq(g.map((x) => x.model && x.model.n), [1, 2, 1, 3, 1], "модели: 1 / 2 / 1 / 3 / 1");
-    eq(g.every((x) => x.model.inName && x.model.flush && x.model.below && x.model.stacked), true, "модели — столбиком в правом нижнем углу наименования");
-    eq(await p.$$eval("#wh-body-parts tr[data-index]:nth-child(1) .wh-ph-target, #wh-body-parts tr[data-index]:nth-child(1) .wh-ph-box", (a) => a.map((e) => e.textContent)), ["ЦЗ: 500", "В коробке: 100"], "значения");
-    await d.close();
-    // телефон: ЦЗ и «В коробке» не показываются, модель — всё в том же углу
+      const b = r(".wh-ph-box"), t = r(".wh-ph-target"), q = r(".wh-ph-qty"), side = r(".wh-ph-side"), ph = r(".wh-ph-photo"), c = r(".wh-ph-code");
+      const spans = [...tr.querySelectorAll(".wh-ph-side .wh-ph-model span")].map((e) => e.getBoundingClientRect());
+      return { order: b.left < t.left && t.left < q.left, sameRow: Math.round(b.top) === Math.round(q.top) && Math.round(t.top) === Math.round(q.top) && Math.round(b.height) === Math.round(q.height),
+        vis: !!(tr.querySelector(".wh-ph-box").offsetParent && tr.querySelector(".wh-ph-target").offsetParent),
+        sideUnder: Math.round(side.left) === Math.round((ph ? b : q).left), photoW: ph && Math.round(ph.width), below: side.top >= c.bottom - 1,
+        n: spans.length, inSide: spans.every((m) => m.left >= side.left - 1 && m.right <= side.right + 1),
+        weight: tr.querySelector(".wh-ph-weight").textContent, qr: !!tr.querySelector(".wh-ph-qrcell .wh-qr"), boxTxt: tr.querySelector(".wh-ph-box").textContent, tgTxt: tr.querySelector(".wh-ph-target").textContent };
+    });
+    for (const [w, touch, nm] of [[1280, false, "ПК"]]) {
+      const d = await device(s, { width: w, height: 900, touch }), p = await d.open("/uchet/"); await sync(p);
+      await p.evaluate(() => { document.getElementById("tabWarehouseBtn").click(); }); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 300);
+      const g = await p.evaluate(geom);
+      eq(g.length, 5, nm + ": пять карточек");
+      eq(g.every((x) => x.order && x.sameRow && x.vis), true, nm + ": коробка | ЦЗ | остаток — слева направо, в одной строке");
+      eq(g.every((x) => x.sideUnder && x.below), true, nm + ": столбик «модель / вес / QR» — под «коробкой» (с фото) или под остатком (без фото)");
+      eq(new Set(g.filter((x) => x.photoW).map((x) => x.photoW)).size, 1, nm + ": ячейка фото одной ширины у карточек с одним и двумя фото");
+      eq(g.map((x) => x.n), [1, 2, 1, 3, 1], nm + ": модели 1 / 2 / 1 / 3 / 1 в одной ячейке");
+      eq(g.every((x) => x.inSide), true, nm + ": модели не вылезают из ячейки");
+      eq(g.map((x) => x.weight), ["113,7 гр", "", "", "", ""], nm + ": вес — «113,7 гр» только там, где задан");
+      eq(g.every((x) => x.qr), true, nm + ": QR в столбике у деталей «Самокатов»");
+      eq(g.map((x) => [x.boxTxt, x.tgTxt]), [["коробка100", "ЦЗ500"], ["коробка25", ""], ["", "ЦЗ40"], ["", ""], ["", ""]], nm + ": значения");
+      eq(d.errors, [], nm + ": ошибки страницы"); await d.close();
+    }
+    // телефон: прежняя карточка — без столбика, ЦЗ и «коробка» скрыты, модель внизу наименования
     const m = await device(s, { width: 390, height: 900, touch: true }), q = await m.open("/uchet/"); await sync(q);
     await q.tap("#tabWarehouseBtn"); await q.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(q, 300);
-    const gp = await q.evaluate(geom);
-    eq(gp.every((x) => !x.tVis && !x.bVis), true, "на телефоне ЦЗ и «В коробке» скрыты");
-    eq(gp.every((x) => x.model.inName && x.model.flush && x.model.below && x.model.stacked), true, "на телефоне модель — в том же углу");
-    eq(d.errors.concat(m.errors), [], "ошибки страницы"); await m.close();
+    eq(await q.$$eval("#wh-body-parts .wh-ph-side", (a) => a.length), 0, "телефон: столбика нет — карточка прежняя");
+    eq(await q.$$eval("#wh-body-parts .wh-ph-name .wh-ph-model", (a) => a.length), 5, "телефон: модель — внутри наименования");
+    eq(await q.$$eval("#wh-body-parts .wh-ph-box, #wh-body-parts .wh-ph-target", (a) => a.some((e) => e.offsetParent)), false, "телефон: ЦЗ и «В коробке» скрыты");
+    eq(m.errors, [], "телефон: ошибки страницы"); await m.close();
   },
 
   async "склад: поиск подсвечивает карточку"() {

@@ -96,10 +96,34 @@ function whRowMenuHtml(section, i) {
           </div>
         </div>`;
 }
-// Позиция — карточка в две строки: сверху код | [ЦЗ | в коробке — только ПК] | остаток 1С | ⋮, снизу наименование (модель — в правом нижнем углу, столбиком) | фото (нажатие — на весь экран).
-// Фото два (photo, photo2) — делят место пополам; без фото наименование — во всю ширину.
+// Позиция — карточка в две строки: сверху код | в коробке | ЦЗ | остаток 1С | ⋮; снизу наименование | столбик «модель(и) / вес / QR» | фото (нажатие — на весь экран).
+// Фото два (photo, photo2) — делят свою ячейку пополам, ячейка не расширяется; без фото наименование занимает место под «коробкой» и ЦЗ, а столбик — под остатком и ⋮.
 // Ячейка — td.name: нажатие по строке отмечает её, как у обычной.
+// ≥ 900 px (ПК) — карточка по эскизу от 23.12; на телефоне пока прежняя (whPhotoRowHtmlNarrow). Смена ширины окна — перерисовка.
+const WH_WIDE = window.matchMedia("(min-width: 900px)");
 function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
+  if (!WH_WIDE.matches) return whPhotoRowHtmlNarrow(section, item, i, key, ocInfo, picked);
+  const models = modelsOf(item).map((m) => `<span>${escapeHtml(m.replace(/^YGW\s*/i, ""))}</span>`).join('<i class="sep">|</i>');
+  const q = ocInfo ? ocInfo.qty : null;
+  const photos = [item.photo, item.photo2].filter(Boolean);
+  const hasTarget = item.targetQty !== undefined && item.targetQty !== null && item.targetQty !== "";
+  const weight = item.weight ? whUnitText(String(item.weight).replace(".", ","), "гр") : "";
+  const qrBtn = whCatOf(item) === "scooter" && item.code ? `<button class="wh-qr" data-section="${section}" data-index="${i}" title="QR детали" aria-label="QR детали">${WH_QR_ICON}</button>` : "";
+  return `<tr class="wh-ph-row${photos.length ? " has-photo" : ""}${picked ? " row-picked" : ""}" data-key="${escapeHtml(key)}" data-index="${i}" data-section="${section}">
+    <td class="name wh-ph" colspan="2"><div class="wh-ph-grid${photos.length ? "" : " no-ph"}">
+      <div class="wh-ph-code">${cardCodeHtml(item.code)}</div>
+      <div class="wh-ph-box" title="Стандартно в коробке">${item.box ? `<i>коробка</i><b>${escapeHtml(String(item.box))}</b>` : ""}</div>
+      <div class="wh-ph-target" title="Целевое значение">${hasTarget ? `<i>ЦЗ</i><b>${escapeHtml(String(item.targetQty))}</b>` : ""}</div>
+      <div class="wh-ph-qty${q === null ? "" : qtyLevelCls(q, item.box)}" title="Остаток 1С${item.box && q !== null && q > 0 && q < item.box ? " — меньше коробки" : ""}">${q === null ? "—" : q}</div>
+      <div class="wh-ph-menu">${whRowMenuHtml(section, i)}</div>
+      <div class="wh-ph-name"><div class="main-name">${escapeHtml(item.name)}</div>${ocInfo ? altNameHtml(item.code, ocInfo, true) : ""}</div>
+      <div class="wh-ph-side"><div class="wh-ph-model">${models}</div><div class="wh-ph-weight">${escapeHtml(weight)}</div><div class="wh-ph-qrcell">${qrBtn}</div></div>
+      ${photos.length ? `<div class="wh-ph-photo">${photos.map((ph) => `<span class="wh-ph-img" data-photo="${escapeHtml(ph)}" title="Фото на весь экран"><img data-part-photo="${escapeHtml(ph)}" alt="" loading="lazy"></span>`).join("")}</div>` : ""}
+    </div></td>
+  </tr>`;
+}
+// Прежняя карточка (телефон): сверху код + QR | остаток 1С | ⋮, снизу наименование (модель — в правом нижнем углу столбиком) | фото.
+function whPhotoRowHtmlNarrow(section, item, i, key, ocInfo, picked) {
   const models = modelsOf(item).map((m) => `<span>${escapeHtml(m.replace(/^YGW\s*/i, ""))}</span>`).join("");
   const q = ocInfo ? ocInfo.qty : null;
   const photos = [item.photo, item.photo2].filter(Boolean);
@@ -116,6 +140,7 @@ function whPhotoRowHtml(section, item, i, key, ocInfo, picked) {
     </div></td>
   </tr>`;
 }
+WH_WIDE.addEventListener("change", () => { if (typeof renderWarehouseAll === "function") renderWarehouseAll(); });
 // Пустое состояние и заголовок фильтра.
 function whAfterRender() {
   const n = document.querySelectorAll("#wh-body-parts tr[data-index]").length;
