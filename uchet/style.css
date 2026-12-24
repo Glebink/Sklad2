@@ -1921,7 +1921,7 @@ html body { overflow-x: clip; }
 .models-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 300; min-width: 210px; padding: 6px 0;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
 /* телефон: кнопка «⋯» у правого края — окно растёт влево от неё и не выходит за экран */
-@media (max-width: 899px) { .models-pop { left: auto; right: 0; max-width: calc(100vw - 24px); } }
+@media (max-width: 899px) { .models-pop { max-width: calc(100vw - 24px); } }   /* положение по краям экрана — js/consumption.js (keepOnScreen) */
 .models-h { padding: 6px 14px 8px; font-size: 12px; color: var(--muted, #888); }
 .models-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
 .models-row + .models-row { border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
@@ -2615,3 +2615,10 @@ span.ord-step { cursor: default; }
   .wh-ph-grid.no-ph .wh-ph-name { grid-column: 1 / 4; border-right: 0; min-height: 0; }
   .wh-ph-grid.no-ph .wh-ph-side { grid-column: 4 / 6; border-right: 0; }
 }
+
+/* ===== Список «Склада»: 1000+ карточек. Строки вне экрана браузер не раскладывает и не рисует (content-visibility: auto);
+   высота-заглушка — запомненная настоящая («auto»), для первой отрисовки — примерная. Меню «⋮» при открытии переносится в <body> (placeRowMenu),
+   поэтому границы карточки его не обрезают. ===== */
+.wh-ph-grid { content-visibility: auto; contain-intrinsic-size: auto 132px; }   /* высоты измерены: с фото 132 / без фото ~91 (телефон), 154 / 122 (ПК) — иначе страница «подпрыгивает», когда строки получают настоящий размер */
+.wh-ph-grid.no-ph { contain-intrinsic-size: auto 91px; }
+@media (min-width: 900px) { .wh-ph-grid { contain-intrinsic-size: auto 154px; } .wh-ph-grid.no-ph { contain-intrinsic-size: auto 122px; } }

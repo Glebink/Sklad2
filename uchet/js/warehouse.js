@@ -69,15 +69,41 @@ function whFilterTitle() {
 function whFilteredPairs(section) {
   return warehouse[section].map((item, i) => ({ item, i })).filter(({ item }) => whMatches(item));
 }
+/* Список не пересобираем, если он не изменился. Для каждой строки помним её html с прошлой отрисовки (tbody._whRows) и сами элементы (_whEls):
+   тот же набор строк — остаются в странице как есть (фото не перезагружаются, вёрстка не пересчитывается), заменяются только изменившиеся (до WH_PATCH_MAX);
+   другой набор (фильтр, поиск, добавили или удалили деталь) или правок много (смена ширины окна) — строим заново целиком. */
+const WH_PATCH_MAX = 40;
 function renderWhRows(section) {
   const tbody = document.getElementById("wh-body-" + section);
-  const picked = selectedWH[section];
-  tbody.innerHTML = whFilteredPairs(section).map(({ item, i }) => {
+  const picked = selectedWH[section], client = window.Auth && Auth.sb;
+  const rows = whFilteredPairs(section).map(({ item, i }) => {
     const key = countKey(section, item);
     const ocInfo = oneCInfoFor(item.code, item);
     return whPhotoRowHtml(section, item, i, key, ocInfo, picked.has(key));
-  }).join("");
-  fillPartPhotos(tbody, window.Auth && Auth.sb);
+  });
+  const prev = tbody._whRows, els = tbody._whEls;
+  let done = false;
+  if (prev && els && prev.length === rows.length && els.length === rows.length && tbody.children.length === rows.length && els.every((el, k) => el === tbody.children[k])) {
+    const changed = [];
+    for (let k = 0; k < rows.length; k++) if (rows[k] !== prev[k]) changed.push(k);
+    if (changed.length <= WH_PATCH_MAX) {
+      if (changed.length) {
+        const tmp = document.createElement("tbody");
+        tmp.innerHTML = changed.map((k) => rows[k]).join("");
+        const fresh = Array.from(tmp.children);
+        if (fresh.length === changed.length) {
+          changed.forEach((k, n) => { tbody.replaceChild(fresh[n], els[k]); els[k] = fresh[n]; fillPartPhotos(fresh[n], client); });
+          done = true;
+        }
+      } else done = true;
+    }
+  }
+  if (!done) {
+    tbody.innerHTML = rows.join("");
+    fillPartPhotos(tbody, client);
+    tbody._whEls = Array.from(tbody.children);
+  }
+  tbody._whRows = rows;
 }
 const WH_QR_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>`;
 // Меню «⋮» детали: список с подписями (ПК); на телефоне вместо него — окно снизу (#whActSheet)

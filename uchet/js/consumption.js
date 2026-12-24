@@ -343,10 +343,17 @@ function updateModelsBtn() {
 (function () {
   const btn = document.getElementById("modelsBtn"), pop = document.getElementById("modelsPop");
   const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  // окно растёт от кнопки; кнопка может стоять и слева, и справа — после открытия сдвигаем окно так, чтобы оно целиком влезло в экран
+  const keepOnScreen = () => {
+    pop.style.transform = "";
+    const r = pop.getBoundingClientRect(), vw = document.documentElement.clientWidth, m = 8;
+    const dx = r.left < m ? m - r.left : (r.right > vw - m ? vw - m - r.right : 0);
+    if (dx) pop.style.transform = "translateX(" + Math.round(dx) + "px)";
+  };
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!pop.hidden) return close();
-    renderModelsPop(); pop.hidden = false; btn.setAttribute("aria-expanded", "true");
+    renderModelsPop(); pop.hidden = false; btn.setAttribute("aria-expanded", "true"); keepOnScreen();
   });
   pop.addEventListener("click", (e) => e.stopPropagation());
   pop.addEventListener("change", (e) => { const t = e.target; if (t.dataset.model) setModelOn(t.dataset.model, t.checked); });

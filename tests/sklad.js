@@ -440,7 +440,8 @@ module.exports = {
     eq(await p.isVisible("#whEditOverlay .modal-box"), true, "нажатие мимо окна его не закрывает");
     await p.click("#whEditCancel"); await quiet(p, 150);
     eq(await p.isVisible("#whEditOverlay .modal-box"), false, "✕ закрывает");
-    eq(await p.evaluate(() => pageYOffset), 400, "страница под окном не прокрутилась");
+    const y = await p.evaluate(() => Math.round(pageYOffset));   // ±3 px: строки вне экрана (content-visibility) получают настоящую высоту — страница может «осесть» на пару пикселей
+    assert(Math.abs(y - 400) <= 3, "страница под окном не прокрутилась: " + y + " (ожидалось ~400)");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
@@ -652,6 +653,60 @@ module.exports = {
     eq(await q.$$eval("#wh-body-parts .wh-ph-name .wh-ph-model", (a) => a.length), 5, "телефон: модель — внутри наименования");
     eq(await q.$$eval("#wh-body-parts .wh-ph-box, #wh-body-parts .wh-ph-target", (a) => a.some((e) => e.offsetParent)), false, "телефон: ЦЗ и «В коробке» скрыты");
     eq(m.errors, [], "телефон: ошибки страницы"); await m.close();
+  },
+
+  async "склад: список не пересобирается без изменений (фото не перезагружаются), правка детали заменяет только её строку; строки вне экрана не раскладываются, меню «⋮» не обрезается"() {
+    const s = seededServer();
+    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
+    const parts = [];
+    for (let i = 0; i < 60; i++) { parts.push({ code: "Q" + String(i).padStart(3, "0"), name: "Деталь " + i, cat: "scooter", model: i % 2 ? "YGW 4.0" : "YGW 5.0", ...(i % 3 === 0 ? { photo: "cat5/q" + i + ".jpg" } : {}) }); if (i % 3 === 0) s.db.files["cat5/q" + i + ".jpg"] = png; }
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts = parts;
+    const d = await device(s, { width: 1280, height: 900 }), p = await d.open("/uchet/"); await sync(p);
+    await p.click("#tabWarehouseBtn"); await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 400);
+    const st = () => p.evaluate(() => ({ rows: document.querySelectorAll("#wh-body-parts tr[data-index]").length, trKept: [...document.querySelectorAll("#wh-body-parts tr[data-index]")].filter((e) => e.__keep).length, imgKept: [...document.querySelectorAll("#wh-body-parts img")].filter((e) => e.__keep).length, imgs: document.querySelectorAll("#wh-body-parts img").length }));
+    await p.evaluate(() => { document.querySelectorAll("#wh-body-parts tr[data-index], #wh-body-parts img").forEach((e) => { e.__keep = 1; }); });
+    eq((await st()).rows, 60, "60 строк");
+    // переключение вкладок туда-обратно — тот же список, те же элементы, фото не перезагружаются
+    await p.evaluate(() => { switchTab("consumption"); switchTab("warehouse"); }); await quiet(p, 200);
+    eq(await st(), { rows: 60, trKept: 60, imgKept: 20, imgs: 20 }, "после переключения вкладок все строки и фото те же");
+    // правка одной детали: заменяется только её строка
+    await p.evaluate(() => { warehouse.parts[7].box = 77; renderWarehouseAll(); }); await quiet(p, 200);
+    const a = await st(); eq([a.rows, a.trKept, a.imgKept], [60, 59, 20], "заменена одна строка из 60, все фото на месте");
+    eq(await p.evaluate(() => document.querySelector('#wh-body-parts tr[data-index="7"] .wh-ph-box b').textContent), "77", "в изменённой строке новое значение «в коробке»");
+    // другой набор строк (фильтр по модели) — строим заново; вернули «все» — снова 60
+    await p.evaluate(() => { whFilter = { cat: "scooter", model: "YGW 4.0", group: "" }; renderWarehouseAll(); }); await quiet(p, 200);
+    eq((await st()).rows, 30, "фильтр «Самокаты · 4.0» — 30 строк");
+    await p.evaluate(() => { whFilter = { cat: "all", model: "all" }; renderWarehouseAll(); }); await quiet(p, 200);
+    eq((await st()).rows, 60, "снова все 60");
+    // content-visibility: строки вне экрана не раскладываются; меню «⋮» (оно выносится в <body>) рисуется целиком поверх строк
+    eq(await p.evaluate(() => getComputedStyle(document.querySelector("#wh-body-parts .wh-ph-grid")).contentVisibility), "auto", "строки: content-visibility auto");
+    await p.evaluate(() => document.querySelectorAll("#wh-body-parts .wh-menu-btn")[2].click()); await quiet(p, 150);
+    const menu = await p.evaluate(() => {
+      const panel = document.querySelector(".wh-menu-panel.open"); if (!panel) return null;
+      const at = (b) => { const r = b.getBoundingClientRect(), el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!el && panel.contains(el); };
+      const bs = [...panel.querySelectorAll("button")];
+      return { buttons: bs.length, firstOnTop: at(bs[0]), lastOnTop: at(bs[bs.length - 1]) };
+    });
+    eq(menu, { buttons: 5, firstOnTop: true, lastOnTop: true }, "открытое меню рисуется целиком, не под строками");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "учёт: окно моделей в подсказках целиком на экране телефона, где бы ни стояла кнопка (слева или справа)"() {
+    const s = seededServer(), d = await device(s, { width: 390, height: 800, touch: true }), p = await d.open("/uchet/"); await sync(p);
+    await p.tap("#ticketNewBtn"); await p.tap("#newTicketYes"); await quiet(p, 250);
+    const place = async (css) => {
+      const tag = await p.addStyleTag({ content: css || "/* без изменений */" });
+      await p.evaluate(() => { document.getElementById("modelsPop").hidden = true; });
+      await p.evaluate(() => document.getElementById("modelsBtn").click()); await quiet(p, 120);
+      const r = await p.evaluate(() => { const b = document.getElementById("modelsPop").getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), w: document.documentElement.clientWidth, vis: b.width > 0 }; });
+      await p.evaluate(() => document.getElementById("modelsBtn").click()); await tag.evaluate((e) => e.remove());
+      return r;
+    };
+    for (const [name, css] of [["как есть", ""], ["окно уехало влево (кнопка у левого края)", "#modelsPop { left: auto !important; right: 120px !important; }"], ["окно уехало вправо (кнопка у правого края)", "#modelsPop { left: 260px !important; right: auto !important; }"]]) {
+      const r = await place(css);
+      assert(r.vis && r.l >= 0 && r.r <= r.w, name + ": окно в границах экрана " + JSON.stringify(r));
+    }
+    eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
   async "склад: поиск подсвечивает карточку"() {
