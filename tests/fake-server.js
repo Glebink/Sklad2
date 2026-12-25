@@ -181,7 +181,7 @@ function makeServer() {
       if (!ok) return { error: { message: "denied" } };
       db.files[args.path] = args.data; return { data: {} };
     }
-    if (op === "download") return db.files[args.path] ? { data: db.files[args.path] } : { error: { message: "not found" } };
+    if (op === "download") { (db.downloads = db.downloads || []).push(args.path); return db.files[args.path] ? { data: db.files[args.path] } : { error: { message: "not found" } }; }
     if (op === "remove") { args.paths.forEach((p) => delete db.files[p]); return { data: [] }; }
     return { error: { message: "неизвестная операция " + op } };
   }

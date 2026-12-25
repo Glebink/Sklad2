@@ -1,6 +1,9 @@
 /* Тесты: «Склад», «1С», инвентаризация, импорт и сравнение остатков, фото деталей. Запуск — из tests/run.js. */
 const { openTab, ROOT, fs, path, device, sync, quiet, names, assert, eq, STOCK, seededServer, makeXlsx } = require("./helpers");
 
+// Ждём условие опросом (page.waitForFunction не дожидается async-функции). Фото на «Складе» теперь грузятся асинхронно (кэш на устройстве).
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error("не дождались: " + what); }
+
 module.exports = {
 
   async "печать этикеток: набор деталей и форматов, листы A4 с QR, на печати — только листы; меню «⋮» — список / окно снизу"() {
@@ -366,6 +369,7 @@ module.exports = {
     eq(await p.$$eval("#wh-body-parts tr:not(.wh-ph-row)", (a) => a.length), 0, "без фото — тоже карточки");
     eq(await p.$eval("tr.has-photo .wh-ph-code", (e) => e.textContent), "333", "код сверху");
     eq(await p.$eval("tr.has-photo .wh-ph-qty", (e) => e.textContent), "12", "остаток 1С сверху");
+    await until(() => p.$$eval("tr.has-photo .wh-ph-img img", (a) => a.length === 2 && a.every((i) => /^blob:/.test(i.src))), 6000, "обе картинки на экране");
     eq(await p.$$eval("tr.has-photo .wh-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "обе картинки загрузились");
     const h = await p.$eval("tr.has-photo", (e) => e.getBoundingClientRect().height), h0 = await p.$eval("#wh-body-parts tr:not(.has-photo)", (e) => e.getBoundingClientRect().height);
     assert(h > h0 * 1.3, `карточка с фото выше карточки без фото (${h} / ${h0})`);
@@ -397,6 +401,7 @@ module.exports = {
     await quiet(z, 300); await z.tap("#zkTabStock"); await quiet(z, 400);
     eq(await z.$$eval("#zkStockBody tr.has-photo", (a) => a.length), 1, "у ремонтника строка с фото");
     eq(await z.$$eval("#zkStockBody tr:not(.zk-ph-row)", (a) => a.length), 0, "у ремонтника без фото — тоже карточки");
+    await until(() => z.$$eval("tr.has-photo .zk-ph-img img", (a) => a.length === 2 && a.every((i) => /^blob:/.test(i.src))), 6000, "у ремонтника обе картинки на экране");
     eq(await z.$$eval("tr.has-photo .zk-ph-img img", (a) => a.map((i) => /^blob:/.test(i.src))), [true, true], "у ремонтника обе картинки загрузились");
     await z.tap("tr.has-photo .zk-ph-img"); await quiet(z, 300);
     eq(await z.isVisible("#photoView img"), true, "у ремонтника фото на весь экран");
@@ -706,6 +711,38 @@ module.exports = {
       const r = await place(css);
       assert(r.vis && r.l >= 0 && r.r <= r.w, name + ": окно в границах экрана " + JSON.stringify(r));
     }
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "фото деталей: кэшируются на устройстве — после перезапуска берутся из кэша без обращений к хранилищу; недостающие докачиваются тихо, лишние убираются"() {
+    const s = seededServer();
+    const png = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icon-192.png")).toString("base64");
+    const parts = [];
+    for (let i = 0; i < 12; i++) { parts.push({ code: "R" + String(i).padStart(3, "0"), name: "Деталь " + i, cat: "scooter", model: "YGW 5.0", photo: "wh/r" + i + ".jpg" }); s.db.files["wh/r" + i + ".jpg"] = png; }
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value.parts = parts;
+    s.db.downloads = [];
+    const d = await device(s, { width: 390, height: 800, touch: true });
+    await d.ctx.addInitScript(() => { window.PHOTO_WARM_DELAY = 150; });   // докачка — почти сразу
+    const p = await d.open("/uchet/"); await sync(p);
+    await p.tap("#tabWarehouseBtn"); await quiet(p, 300);
+    const until = async (fn, ms, what) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error("не дождались: " + what); };   // waitForFunction не ждёт async-функцию
+    const cached = () => p.evaluate(async () => (await (await caches.open("sklad-part-photos-v1")).keys()).length);
+    const shown = () => p.evaluate(() => [...document.querySelectorAll("#wh-body-parts img[data-part-photo]")].filter((i) => /^blob:/.test(i.getAttribute("src") || "")).length);
+    await p.waitForFunction(() => [...document.querySelectorAll("#wh-body-parts img[data-part-photo]")].filter((i) => /^blob:/.test(i.getAttribute("src") || "")).length >= 3, null, { timeout: 8000 });
+    // первый запуск: фото скачиваются; тихая докачка кладёт в кэш все 12
+    await until(async () => (await cached()) === 12, 15000, "все 12 фото в кэше");
+    eq(new Set(s.db.downloads).size, 12, "каждое фото скачано один раз: " + s.db.downloads.length + " запросов");
+    eq(s.db.downloads.length, 12, "дублей запросов нет");
+    // лишнее в кэше (фото, которого нет ни у одной детали) — убирается при следующей докачке
+    await p.evaluate(async () => { await (await caches.open("sklad-part-photos-v1")).put("https://photo-cache.local/wh/old-orphan.jpg", new Response(new Blob(["x"]))); });
+    // «перезапуск»: страница открывается заново, кэш на устройстве остаётся
+    s.db.downloads.length = 0;
+    await p.reload(); await sync(p); await p.tap("#tabWarehouseBtn"); await quiet(p, 300);
+    await p.waitForFunction(() => [...document.querySelectorAll("#wh-body-parts img[data-part-photo]")].filter((i) => /^blob:/.test(i.getAttribute("src") || "")).length >= 3, null, { timeout: 8000 });
+    await until(async () => (await cached()) === 12, 8000, "в кэше ровно 12: лишнее убрано");
+    eq(s.db.downloads, [], "после перезапуска ни одного обращения к хранилищу: фото взяты с устройства");
+    eq(await p.evaluate(async () => (await (await caches.open("sklad-part-photos-v1")).keys()).map((r) => r.url).includes("https://photo-cache.local/wh/old-orphan.jpg")), false, "лишнее фото убрано из кэша");
+    eq(await shown() >= 3, true, "фото на экране — blob:-ссылки");
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 

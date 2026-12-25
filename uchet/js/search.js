@@ -134,12 +134,93 @@ async function partPhotoUrlsFor(client, paths) {
   }
   return paths.map((p) => (partPhotoUrls[p] || {}).url || "");
 }
+/* ---------- кэш фото на устройстве ----------
+   Имена файлов уникальны (wh/<время>-<случайное>.jpg, не перезаписываются): байты по пути не меняются никогда, поэтому фото храним навсегда
+   в Cache Storage браузера — оно переживает закрытие вкладки и перезапуск приложения — и отдаём как blob:-ссылки. Сеть нужна только для фото,
+   которых на устройстве ещё нет (одно скачивание на фото); увиденные раз потом открываются мгновенно и без связи. Загружаются только фото
+   у экрана (IntersectionObserver); остальные тихо докачиваются позже (photoWarmUp). Нет Cache Storage — работаем по-старому, по временным ссылкам. */
+const PHOTO_CACHE = "sklad-part-photos-v1", PHOTO_KEY = "https://photo-cache.local/";
+const photoObjUrl = {};      // путь → blob:-ссылка этой сессии (подставляется сразу, без ожидания)
+const photoInflight = {};    // путь → Promise (одно скачивание на путь)
+async function photoCacheOpen() { try { return window.caches ? await caches.open(PHOTO_CACHE) : null; } catch (e) { return null; } }
+async function photoFromCache(path) {
+  if (photoObjUrl[path]) return photoObjUrl[path];
+  const c = await photoCacheOpen(); if (!c) return "";
+  const r = await c.match(PHOTO_KEY + encodeURI(path)); if (!r) return "";
+  return (photoObjUrl[path] = URL.createObjectURL(await r.blob()));
+}
+// временные ссылки запрашиваем пачкой: всё, что попросили в течение 40 мс, — одним запросом
+let photoSignQ = null;
+function photoSignedUrl(client, path) {
+  const hit = partPhotoUrls[path]; if (hit && hit.until > Date.now()) return Promise.resolve(hit.url);
+  if (!photoSignQ) {
+    const q = photoSignQ = { paths: new Set(), done: [] };
+    setTimeout(async () => { photoSignQ = null; try { await partPhotoUrlsFor(client, [...q.paths]); } catch (e) {} q.done.forEach((f) => f()); }, 40);
+  }
+  photoSignQ.paths.add(path);
+  return new Promise((res) => photoSignQ.done.push(() => res((partPhotoUrls[path] || {}).url || "")));
+}
+let photoSlots = 0; const photoWait = [];   // не больше 4 скачиваний одновременно
+const photoSlot = () => new Promise((res) => { const go = () => { photoSlots++; res(); }; photoSlots < 4 ? go() : photoWait.push(go); });
+const photoFree = () => { photoSlots--; const n = photoWait.shift(); if (n) n(); };
+async function photoDownload(path, client) {
+  const u = await photoSignedUrl(client, path); if (!u) return "";
+  await photoSlot();
+  try {
+    const resp = await fetch(u); if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const blob = await resp.blob(), c = await photoCacheOpen();
+    if (c) { try { await c.put(PHOTO_KEY + encodeURI(path), new Response(blob, { headers: { "Content-Type": blob.type || "image/jpeg" } })); } catch (e) {} }
+    return (photoObjUrl[path] = URL.createObjectURL(blob));
+  } finally { photoFree(); }
+}
+function photoLoad(path, client) {   // путь → blob:-ссылка: из кэша устройства, иначе скачиваем и кладём в кэш
+  return photoInflight[path] || (photoInflight[path] = (async () => { try { return (await photoFromCache(path)) || (await photoDownload(path, client)); } finally { delete photoInflight[path]; } })());
+}
+let photoClient = null;
+function photoApply(img) {
+  const path = img.dataset.partPhoto; if (!path) return;
+  photoLoad(path, photoClient).then((u) => { if (u && img.dataset.partPhoto === path && img.getAttribute("src") !== u) img.src = u; }).catch(() => {});   // нет связи — без картинки, строка остаётся
+}
+const photoObserver = "IntersectionObserver" in window
+  ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { photoObserver.unobserve(e.target); photoApply(e.target); } }), { rootMargin: "900px 0px" })
+  : null;
 function fillPartPhotos(root, client) {
-  const imgs = Array.from((root || document).querySelectorAll("img[data-part-photo]"));
-  if (!imgs.length) return;
-  partPhotoUrlsFor(client, imgs.map((i) => i.dataset.partPhoto)).then((urls) => {
-    imgs.forEach((img, k) => { if (urls[k] && img.getAttribute("src") !== urls[k]) img.src = urls[k]; });
-  }).catch(() => {});   // нет связи — без картинок, строка остаётся
+  photoClient = client || photoClient;
+  Array.from((root || document).querySelectorAll("img[data-part-photo]")).forEach((img) => {
+    const have = photoObjUrl[img.dataset.partPhoto];
+    if (have) { if (img.getAttribute("src") !== have) img.src = have; return; }   // уже есть в этой сессии — сразу
+    if (photoObserver) photoObserver.observe(img); else photoApply(img);
+  });
+  photoWarmUp();
+}
+// После первой отрисовки тихо докачиваем фото, которых ещё нет на устройстве (по 2 штуки; не на «экономии трафика» и не на медленной сети),
+// и убираем из кэша фото, которых больше нет ни у одной детали.
+let photoWarmed = false;
+function photoWarmUp() {
+  if (photoWarmed || !window.caches || typeof warehouse === "undefined" || !warehouse.parts || !warehouse.parts.length) return;
+  const conn = navigator.connection; if (conn && (conn.saveData || /(^|-)(2g|3g)$/.test(conn.effectiveType || ""))) return;
+  photoWarmed = true;
+  setTimeout(async () => {
+    try {
+      const c = await photoCacheOpen(); if (!c) return;
+      const want = new Set(warehouse.parts.flatMap((p) => [p.photo, p.photo2]).filter(Boolean));
+      const have = new Set();
+      for (const rq of await c.keys()) {
+        const path = decodeURI(rq.url.slice(PHOTO_KEY.length));
+        if (want.has(path)) have.add(path); else await c.delete(rq);   // фото больше нигде не нужно
+      }
+      const todo = [...want].filter((p) => !have.has(p));
+      let next = 0;
+      const worker = async () => {
+        while (next < todo.length) {
+          if (document.hidden) { await new Promise((r) => setTimeout(r, 2000)); continue; }
+          const path = todo[next++];
+          try { await photoLoad(path, photoClient); } catch (e) {}
+        }
+      };
+      await Promise.all([worker(), worker()]);
+    } catch (e) {}
+  }, window.PHOTO_WARM_DELAY ?? 4000);
 }
 // код в карточке «Склада»: несколько кодов («A / B») — в строку через «/», каждый копируется своим нажатием
 function cardCodeHtml(code) {
@@ -152,7 +233,7 @@ function cardCodeHtml(code) {
 // фото на весь экран (#photoView — общий с фото заказов)
 async function openPartPhoto(path, client) {
   const img = photoViewOpen();
-  try { const [u] = await partPhotoUrlsFor(client, [path]); if (!u) throw new Error("нет ссылки"); img.src = u; }
+  try { const u = await photoLoad(path, client); if (!u) throw new Error("нет ссылки"); img.src = u; }
   catch (e) { photoViewClose(); alert("Фото не загрузилось (нет связи?): " + ((e && e.message) || e)); }
 }
 // Просмотр фото: фон не прокручивается (тот же замок, что у окон), колесо мыши — масштаб к курсору,
