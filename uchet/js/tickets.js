@@ -42,11 +42,11 @@ function ticketCheckState(k, e) {
   const ch = localChecks[k] || {};
   return { done: items.filter((it) => ch[countKey("parts", it)]).length, total: items.length };
 }
-// Кольцо «учтено» (только hleb): пустое — ничего не отмечено, заполняется по мере отметок; всё — зелёная ✓
+// Кольцо «учтено» (только hleb): пустое — ничего не отмечено, жёлтое заполняется по мере отметок; всё отмечено — зелёная ✓
 function checkRing(st) {
   if (!st || MY_LOGIN !== "hleb") return "";
   if (st.done === st.total) return `<span class="t-ok" title="Все позиции отмечены">✓</span>`;
-  // зелёная дуга — доля отмеченных; внутри — «отмечено/всего» (длинное число — мельче)
+  // жёлтая дуга — доля отмеченных; внутри — «отмечено/всего» (длинное число — мельче)
   const L = 2 * Math.PI * 18, f = (L * st.done / st.total).toFixed(1), txt = st.done + "/" + st.total;
   return `<span class="t-ring${txt.length > 5 ? " long" : ""}" title="Отмечено ${st.done} из ${st.total}"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" class="t-ring-bg"/>`
     + (st.done ? `<circle cx="20" cy="20" r="18" class="t-ring-fg" stroke-dasharray="${f} ${L.toFixed(1)}" transform="rotate(-90 20 20)"/>` : "")

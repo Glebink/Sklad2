@@ -2182,7 +2182,7 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 .t-ring svg { position: absolute; inset: 0; }
 .t-ring circle { fill: none; stroke-width: 3.2; }
 .t-ring-bg { stroke: var(--line-strong); }
-.t-ring-fg { stroke: var(--ok); stroke-linecap: round; }
+.t-ring-fg { stroke: var(--warn); stroke-linecap: round; }
 .t-ok { flex: none; width: 36px; height: 36px; margin: 0 7px; border-radius: 50%; background: var(--ok); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
 /* «⋯» — при наведении (ПК); на телефоне его нет: действия — долгим нажатием */
 #ticketCards .t-menu-wrap { flex: none; }
