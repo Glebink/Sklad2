@@ -2624,3 +2624,11 @@ span.ord-step { cursor: default; }
 .wh-ph-grid { content-visibility: auto; contain-intrinsic-size: auto 132px; }   /* высоты измерены: с фото 132 / без фото ~91 (телефон), 154 / 122 (ПК) — иначе страница «подпрыгивает», когда строки получают настоящий размер */
 .wh-ph-grid.no-ph { contain-intrinsic-size: auto 91px; }
 @media (min-width: 900px) { .wh-ph-grid { contain-intrinsic-size: auto 154px; } .wh-ph-grid.no-ph { contain-intrinsic-size: auto 122px; } }
+
+/* «Лист A4»: одна этикетка на весь лист — название крупно по центру сверху, версия, QR 10 × 10 см по центру ближе к низу */
+#printArea .lbl-sheet { display: block; position: relative; border: 0; margin: 0; padding: 0; text-align: center; overflow: hidden; }
+#printArea .lbl-sh-top { position: absolute; }
+#printArea .lbl-sh-name { font-weight: 700; line-height: 1.08; overflow-wrap: anywhere; }
+#printArea .lbl-sh-model { margin-top: 6mm; font-size: 40pt; font-weight: 700; line-height: 1; }
+#printArea .lbl-sh-qr { position: absolute; left: 50%; }
+#printArea .lbl-sh-qr svg { display: block; width: 100%; height: 100%; }

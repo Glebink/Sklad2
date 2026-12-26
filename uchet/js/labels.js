@@ -16,8 +16,22 @@ const LABEL_FORMATS = [
   { id: "w85",  title: "Контейнер сред.",   name: "8,5×3,2",  w: 85,  h: 32,  frame: [2, 3, 3],     qr: 20, qx: 4,   qy: 4.5, tx: 27,   tr: 5 },
   { id: "w97",  title: "Контейнер сред.2",  name: "9,7×4",    w: 97,  h: 40,  frame: [3, 4, 4],     qr: 25, qx: 5,   qy: 5.5, tx: 34,   tr: 6 },
   { id: "w120", title: "Ящик серый",        name: "12×6",     w: 120, h: 60,  frame: null,          qr: 40, qx: 10,  qy: 10,  tx: 58,   tr: 8, stack: true },
-  { id: "w143", title: "Контейнер большой", name: "14,3×6,4", w: 143, h: 64,  frame: [5, 6.5, 5.3], qr: 40, qx: 12.8, qy: 5.6, tx: 71.8, tr: 8, stack: true }
+  { id: "w143", title: "Контейнер большой", name: "14,3×6,4", w: 143, h: 64,  frame: [5, 6.5, 5.3], qr: 40, qx: 12.8, qy: 5.6, tx: 71.8, tr: 8, stack: true },
+  /* sheet — «Лист A4»: одна этикетка на весь лист (размер — рабочее поле выбранной бумаги, SHEET_W × SHEET_H): крупное название по центру сверху
+     (шрифт подбирается, чтобы любое название влезло), под ним версия самоката (4.0 | 5.0 | 9Bot), QR 10 × 10 см по центру ближе к низу. Эскиз пользователя 26.12. */
+  { id: "wA4", title: "Лист A4", name: "весь лист", sheet: true, get w() { return SHEET_W; }, get h() { return SHEET_H; }, frame: null }
 ];
+const SHEET_QR = 100, SHEET_TOP = 14, SHEET_SIDE = 12, SHEET_BOTTOM = 16;   // мм: QR, отступ названия сверху, от боков, отступ QR от низа
+/* Крупное название на листе: наибольший шрифт (пт), при котором название точно умещается в отведённое место (wMm × hMm).
+   Меряем настоящей версткой браузера (скрытый блок с теми же стилями, ширина с запасом 2 %); слишком длинные слова переносятся по буквам. */
+function labelFitTitle(text, wMm, hMm, maxPt, minPt) {
+  const probe = document.createElement("div");
+  probe.style.cssText = `position:fixed;left:-99999px;top:0;visibility:hidden;width:${(wMm * 0.98).toFixed(1)}mm;font:700 ${maxPt}pt/1.08 "IBM Plex Sans", Arial, sans-serif;overflow-wrap:anywhere;text-align:center`;
+  probe.textContent = text; document.body.appendChild(probe);
+  const maxPx = hMm * 96 / 25.4; let pt = maxPt;
+  for (; pt > minPt; pt--) { probe.style.fontSize = pt + "pt"; if (probe.offsetHeight <= maxPx) break; }
+  probe.remove(); return pt;
+}
 const LABELS_KEY = "sklad2_labels_v1";
 let labelList = [];   // [{ code, name, w55, w85, w97, w120, w143 }] — число этикеток каждого размера
 try { labelList = JSON.parse(localStorage.getItem(LABELS_KEY) || "[]") || []; } catch (e) { labelList = []; }
@@ -109,6 +123,7 @@ function labelTotals(items, pages) {
 
 /* ---------- окно набора ---------- */
 function openLabels() {
+  if (document.fonts && document.fonts.load) document.fonts.load('700 20px "IBM Plex Sans"', "Аб");   // шрифт заранее — для точного подбора размера названия на листе
   renderLabels();
   document.getElementById("lblSearch").value = "";
   document.getElementById("lblSuggest").innerHTML = "";
@@ -127,7 +142,7 @@ function renderLabels() {
     return `<div class="lbl-row" data-i="${i}"><div class="lbl-who"><b>${escapeHtml(x.name)}</b>`
       + `<span class="mono">${escapeHtml(x.code || "—")}</span>${qr ? `<span class="lbl-qr" title="На этикетке будет QR">QR</span>` : ""}`
       + `<button type="button" class="lbl-del" data-act="del" title="Убрать из набора" aria-label="Убрать">✕</button></div>`
-      + `<div class="lbl-cnts">` + LABEL_FORMATS.map((f) => `<div class="lbl-cnt"><span>${f.title}<br>${f.name} см</span>`
+      + `<div class="lbl-cnts">` + LABEL_FORMATS.map((f) => `<div class="lbl-cnt"><span>${f.title}<br>${f.name}${f.sheet ? "" : " см"}</span>`
         + `<button type="button" data-act="dec" data-f="${f.id}" aria-label="Меньше">−</button><b>${x[f.id] || 0}</b>`
         + `<button type="button" data-act="inc" data-f="${f.id}" aria-label="Больше">+</button></div>`).join("") + `</div></div>`;
   }).join("") : `<div class="t-empty">Набор пуст. Найдите деталь выше или отметьте детали на «Складе».</div>`;
@@ -185,7 +200,7 @@ function renderLabelPreview(pages) {
   box.innerHTML = (pages || []).map((pg, n) => {
     let y = 0; const cells = [];
     pg.rows.forEach((row) => { let x = 0; row.items.forEach((it) => {
-      cells.push(`<i title="${escapeHtml(it.x.name)} · ${it.f.title} ${it.f.name} см" style="left:${pc(x, SHEET_W)}%;top:${pc(y, SHEET_H)}%;width:${pc(it.f.w, SHEET_W)}%;height:${pc(it.f.h, SHEET_H)}%"></i>`); x += it.f.w; }); y += row.h; });
+      cells.push(`<i title="${escapeHtml(it.x.name)} · ${it.f.title} ${it.f.name}${it.f.sheet ? "" : " см"}" style="left:${pc(x, SHEET_W)}%;top:${pc(y, SHEET_H)}%;width:${pc(it.f.w, SHEET_W)}%;height:${pc(it.f.h, SHEET_H)}%"></i>`); x += it.f.w; }); y += row.h; });
     return `<div class="lbl-pv" style="aspect-ratio:${SHEET_W} / ${SHEET_H}" aria-label="Лист ${n + 1}">${cells.join("")}<b>${n + 1}</b></div>`;
   }).join("");
 }
@@ -204,8 +219,17 @@ function labelFrame(f) {   // рамка-трапеция: левая линия
   const [a, b, c] = f.frame, y = f.h - c;
   return `<svg class="lbl-frame" viewBox="0 0 ${f.w} ${f.h}" preserveAspectRatio="none"><polyline points="${a},0 ${b},${y} ${f.w - b},${y} ${f.w - a},0"/></svg>`;
 }
+function labelSheetHtml(f, w, qr) {
+  const models = modelsOf(w).map((m) => m.replace(/^YGW\s*/i, "")).join(" | ");
+  const free = f.h - SHEET_TOP - (qr ? SHEET_QR + SHEET_BOTTOM + 8 : 8) - (models ? 26 : 0);   // место под название, мм
+  const pt = labelFitTitle(w.name || "", f.w - SHEET_SIDE * 2, free, 80, 24);
+  return `<div class="lbl lbl-sheet" style="width:${f.w}mm;height:${f.h}mm"><div class="lbl-sh-top" style="top:${SHEET_TOP}mm;left:${SHEET_SIDE}mm;right:${SHEET_SIDE}mm">`
+    + `<div class="lbl-sh-name" style="font-size:${pt}pt">${escapeHtml(w.name || "")}</div>${models ? `<div class="lbl-sh-model">${escapeHtml(models)}</div>` : ""}</div>`
+    + (qr ? `<div class="lbl-sh-qr" style="width:${SHEET_QR}mm;height:${SHEET_QR}mm;margin-left:-${SHEET_QR / 2}mm;bottom:${SHEET_BOTTOM}mm">${qr}</div>` : "") + `</div>`;
+}
 function labelHtml(f, x) {
   const w = labelWh(x) || x, qr = labelQrEligible(w) ? qrSvg(qrText(w)) : "";
+  if (f.sheet) return labelSheetHtml(f, w, qr);
   const models = modelsOf(w), box = f.box && w.box ? `В коробке: ${escapeHtml(String(w.box))} шт` : "";
   const vars = `--qr:${f.qr}mm;--qx:${f.qx}mm;--qy:${f.qy}mm;--tx:${f.tx}mm;--tr:${f.tr}mm;--base:${f.frame ? f.frame[2] : 0}mm`;
   return `<div class="lbl lbl-${f.id}${f.stack ? " lbl-stack" : ""}${qr ? "" : " no-qr"}" style="width:${f.w}mm;height:${f.h}mm;${vars}">`

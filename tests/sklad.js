@@ -106,9 +106,9 @@ module.exports = {
     await p.evaluate(() => { document.querySelector('#lblPaper [data-p="margin"]').click(); });
     eq(await p.evaluate(() => [labelPaper, SHEET_W, SHEET_H, localStorage.getItem("sklad2_labels_paper_v1")]), ["margin", 176, 240, "margin"], "«С полями»: поле 176×240, выбор сохранён");
     assert(/176×240/.test(await p.textContent("#lblPaperHint")), "подсказка про поле");
-    eq(await p.evaluate(() => LABEL_FORMATS.map((f) => { const g = labelGrid(f); return g.cols + "x" + g.rows; })), ["3x12", "2x7", "1x6", "1x4", "1x3"], "сетка «один размер на лист» из поля 176×240");
+    eq(await p.evaluate(() => LABEL_FORMATS.map((f) => { const g = labelGrid(f); return g.cols + "x" + g.rows; })), ["3x12", "2x7", "1x6", "1x4", "1x3", "1x1"], "сетка «один размер на лист» из поля 176×240 (последний — «Лист A4»: один на лист)");
     await p.evaluate(() => { document.querySelector('#lblPaper [data-p="nomargin"]').click(); });
-    eq(await p.evaluate(() => LABEL_FORMATS.map((f) => { const g = labelGrid(f); return g.cols + "x" + g.rows; })), ["3x14", "2x8", "2x7", "1x4", "1x4"], "сетка из поля 200×281");
+    eq(await p.evaluate(() => LABEL_FORMATS.map((f) => { const g = labelGrid(f); return g.cols + "x" + g.rows; })), ["3x14", "2x8", "2x7", "1x4", "1x4", "1x1"], "сетка из поля 200×281");
     eq(d.errors, [], "ошибки страницы"); await d.close();
     const t = await device(s, { width: 390, height: 800, touch: true }), q = await t.open("/uchet/#warehouse"); await sync(q);
     eq(await q.evaluate(() => labelPaper), "margin", "на телефоне по умолчанию — с полями");
@@ -139,6 +139,41 @@ module.exports = {
     eq(r.placed, r.total, "ничего не потеряно и не задвоено: " + r.total);
     eq(r.fewer, true, "вперемешку листов меньше, чем по одному размеру");
     eq(await p.evaluate(() => { labelList = []; return packLabels(labelItems()).length; }), 0, "пустой набор — ни одного листа");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
+  async "этикетка «Лист A4»: одна на лист, название сверху по центру (любое влезает), версия под ним, QR 10×10 см по центру ближе к низу"() {
+    const s = seededServer(), wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value;
+    const parts = [
+      { code: "484RX40-01-0", name: "Крышка деки", cat: "scooter", model: "YGW 4.0" },
+      { code: "456JY50-01-0", name: "Подшипник рулевой нижний усиленный универсальный для самоката с увеличенным ресурсом", cat: "scooter", model: "YGW 4.0", model2: "YGW 5.0" },
+      { code: "999ZZ50-01-0", name: "Электромагнитоотключающийсяпереключательсверхдлинныйслитно Электромагнитоотключающийсяпереключательсверхдлинныйслитно", cat: "scooter", model: "9Bot" }];
+    wh.parts.unshift(...parts);
+    const d = await device(s, { width: 1100, height: 900 }), p = await d.open("/uchet/"); await sync(p); await quiet(p, 300);
+    for (const paper of ["nomargin", "margin"]) {
+      await p.emulateMedia({ media: "screen" });   // листы собираются на экране, как при нажатии «Печать»
+      const pk = await p.evaluate(({ paper, codes }) => {
+        labelSetPaper(paper); labelList = [];
+        codes.forEach((c) => { labelAdd(warehouse.parts.find((x) => x.code === c)); labelList[labelList.length - 1].wA4 = 1; });
+        labelContext = buildLabelContext(); const pages = packLabels(labelItems());
+        document.getElementById("printArea").innerHTML = buildLabelPages(pages);
+        return { sheets: pages.length, per: pages.map((pg) => pg.rows.reduce((n, r) => n + r.items.length, 0)), field: [SHEET_W, SHEET_H] };
+      }, { paper, codes: parts.map((x) => x.code) });
+      await p.emulateMedia({ media: "print" });   // измеряем так, как увидит принтер
+      const r = await p.evaluate((pk) => {
+        const mm = 96 / 25.4;
+        return { ...pk, labels: [...document.querySelectorAll("#printArea .lbl-sheet")].map((l) => {
+          const lr = l.getBoundingClientRect(), top = l.querySelector(".lbl-sh-top").getBoundingClientRect(), q = l.querySelector(".lbl-sh-qr").getBoundingClientRect(), n = l.querySelector(".lbl-sh-name");
+          return { size: [Math.round(lr.width / mm), Math.round(lr.height / mm)], qr: [Math.round(q.width / mm), Math.round(q.height / mm)], qrCentered: Math.abs((q.left + q.right) / 2 - (lr.left + lr.right) / 2) < 1, qrLow: q.top - lr.top > lr.height / 2,
+            fits: top.bottom <= q.top + 1 && n.scrollWidth <= n.clientWidth + 1, titleHigh: top.top - lr.top < 20 * mm, version: l.querySelector(".lbl-sh-model").textContent };
+        }) };
+      }, pk);
+      eq([r.sheets, r.per], [3, [1, 1, 1]], paper + ": одна этикетка — один лист");
+      eq(r.labels.map((l) => l.size), [r.field, r.field, r.field], paper + ": этикетка на всё рабочее поле листа");
+      eq(r.labels.every((l) => l.qr[0] === 100 && l.qr[1] === 100 && l.qrCentered && l.qrLow), true, paper + ": QR 100×100 мм по центру, в нижней половине");
+      eq(r.labels.every((l) => l.fits && l.titleHigh), true, paper + ": название (в том числе очень длинное) не заходит на QR и не вылезает по ширине, оно сверху");
+      eq(r.labels.map((l) => l.version), ["4.0", "4.0 | 5.0", "9Bot"], paper + ": версия самоката под названием");
+    }
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
