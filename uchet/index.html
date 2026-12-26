@@ -14,8 +14,8 @@
 <!-- тема, выбранная вручную в профиле (иначе — как в системе), — до отрисовки, без вспышки -->
 <script>try{var t=localStorage.getItem("sklad2_theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="../lib/fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2612260821">
-<link rel="stylesheet" href="../auth.css?v=2612260821">
+<link rel="stylesheet" href="style.css?v=2612260839">
+<link rel="stylesheet" href="../auth.css?v=2612260839">
 </head>
 <body class="app-uchet sheets">
 
@@ -112,9 +112,12 @@
 
 <!-- Левый столбец: заявки на учёт (на телефоне — отдельный экран, как в заявках) -->
 <section class="u-list" id="ticketList">
-  <!-- поиск сразу полем; «История сохранений»; «+» — новая заявка -->
+  <!-- поиск спрятан за лупой и раскрывается в поле по нажатию; «История сохранений»; «+» — новая заявка -->
   <div class="t-tools t-tools-line">
-    <label class="t-search-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <button type="button" class="tool-btn t-search-btn" id="ticketSearchBtn" aria-label="Поиск по заявкам" title="Поиск по заявкам" aria-expanded="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </button>
+    <label class="t-search-field" id="ticketSearchField" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" id="ticketSearchInput" placeholder="Поиск по заявкам" title="Название или код детали, №, дата" autocomplete="off"></label>
     <button class="tool-btn history-btn" id="syncHistoryBtn" aria-label="История сохранений" title="История сохранений">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
@@ -942,29 +945,29 @@
 </div>
 
 <script src="../lib/supabase-2.45.4.js"></script>
-<script src="../theme.js?v=2612260821"></script>
-<script src="../auth.js?v=2612260821"></script>
-<script src="../push.js?v=2612260821"></script>
+<script src="../theme.js?v=2612260839"></script>
+<script src="../auth.js?v=2612260839"></script>
+<script src="../push.js?v=2612260839"></script>
 <!-- Учёт: обычные скрипты с общей областью видимости, порядок важен -->
-<script src="js/core.js?v=2612260821"></script>
-<script src="js/search.js?v=2612260821"></script>
-<script src="js/consumption.js?v=2612260821"></script>
-<script src="js/tickets.js?v=2612260821"></script>
-<script src="js/warehouse.js?v=2612260821"></script>
-<script src="js/tabs.js?v=2612260821"></script>
-<script src="js/stock-import.js?v=2612260821"></script>
-<script src="js/onec.js?v=2612260821"></script>
-<script src="js/ui.js?v=2612260821"></script>
-<script src="js/sync.js?v=2612260821"></script>
-<script src="js/inventory.js?v=2612260821"></script>
-<script src="js/orders.js?v=2612260821"></script>
-<script src="js/map.js?v=2612260821"></script>
+<script src="js/core.js?v=2612260839"></script>
+<script src="js/search.js?v=2612260839"></script>
+<script src="js/consumption.js?v=2612260839"></script>
+<script src="js/tickets.js?v=2612260839"></script>
+<script src="js/warehouse.js?v=2612260839"></script>
+<script src="js/tabs.js?v=2612260839"></script>
+<script src="js/stock-import.js?v=2612260839"></script>
+<script src="js/onec.js?v=2612260839"></script>
+<script src="js/ui.js?v=2612260839"></script>
+<script src="js/sync.js?v=2612260839"></script>
+<script src="js/inventory.js?v=2612260839"></script>
+<script src="js/orders.js?v=2612260839"></script>
+<script src="js/map.js?v=2612260839"></script>
 <script src="../lib/qrcode-generator-1.4.4.js"></script>
 <script src="../lib/jsQR-1.4.0.js"></script>
-<script src="js/labels.js?v=2612260821"></script>
-<script src="js/qr.js?v=2612260821"></script>
-<script src="js/accounts.js?v=2612260821"></script>
-<script src="js/start.js?v=2612260821"></script>
+<script src="js/labels.js?v=2612260839"></script>
+<script src="js/qr.js?v=2612260839"></script>
+<script src="js/accounts.js?v=2612260839"></script>
+<script src="js/start.js?v=2612260839"></script>
 
 </body>
 </html>

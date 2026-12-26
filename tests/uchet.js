@@ -80,6 +80,27 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "список заявок: поиск спрятан за лупой, нажатие раскрывает поле, пустое поле сворачивается обратно"() {
+    const s = seededServer(), day = (n) => new Date(Date.now() + 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+    s.db.sklad_kv.find((r) => r.key === "potreblenie_data_by_date_v3").value = {
+      [day(0)]: { sections: { parts: [{ code: "111", name: "Болт М6" }] }, counts: { "code::111": 1 }, by: "hleb" },
+      [day(1)]: { sections: { parts: [{ code: "444", name: "Отвертка" }] }, counts: { "code::444": 1 }, by: "hleb" } };
+    const d = await device(s, { width: 390, height: 760, touch: true }), p = await d.open("/uchet/"); await sync(p); await quiet(p, 200);
+    const st = () => p.evaluate(() => ({ btn: !!document.getElementById("ticketSearchBtn").offsetParent, field: !!document.getElementById("ticketSearchField").offsetParent, focus: document.activeElement.id }));
+    eq(await st(), { btn: true, field: false, focus: "" }, "по умолчанию — только лупа, пустого поля не видно");
+    await p.tap("#ticketSearchBtn"); await quiet(p, 150);
+    eq(await st(), { btn: false, field: true, focus: "ticketSearchInput" }, "нажатие на лупу — поле, курсор в нём");
+    await p.fill("#ticketSearchInput", "отверт"); await quiet(p, 150);
+    eq(await p.$$eval("#ticketCards .t-card", (a) => a.length), 1, "поиск фильтрует заявки");
+    await p.evaluate(() => document.getElementById("ticketSearchInput").blur()); await quiet(p, 100);
+    eq((await st()).field, true, "в поле есть текст — не сворачивается");
+    await p.focus("#ticketSearchInput"); await p.keyboard.press("Escape"); await quiet(p, 150);
+    eq([await st(), await p.$$eval("#ticketCards .t-card", (a) => a.length)], [{ btn: true, field: false, focus: "" }, 2], "Esc — очищает, показывает все заявки и сворачивает в лупу");
+    await p.tap("#ticketSearchBtn"); await quiet(p, 100); await p.evaluate(() => document.getElementById("ticketSearchInput").blur()); await quiet(p, 100);
+    eq((await st()).field, false, "пустое поле без фокуса — снова лупа");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "заявки: копировать / вырезать / вставить неотмеченные позиции"() {
     const s = seededServer(), d = await device(s), p = await d.open("/uchet/"); await sync(p);
     await p.click("#ticketNewBtn"); await p.click("#newTicketYes"); await quiet(p, 200);

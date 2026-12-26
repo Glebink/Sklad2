@@ -350,3 +350,15 @@ document.getElementById("ticketSearchInput").addEventListener("input", (e) => {
   ticketQuery = e.target.value;
   renderTicketList();
 });
+// Поиск спрятан за лупой: нажатие раскрывает поле; пустое поле при потере фокуса или Esc снова сворачивается в лупу
+function ticketSearchOpen(open) {
+  document.getElementById("ticketSearchField").hidden = !open;
+  const b = document.getElementById("ticketSearchBtn"); b.hidden = open; b.setAttribute("aria-expanded", String(open));
+  if (open) document.getElementById("ticketSearchInput").focus();
+}
+document.getElementById("ticketSearchBtn").addEventListener("click", () => ticketSearchOpen(true));
+document.getElementById("ticketSearchInput").addEventListener("blur", () => { if (!ticketQuery.trim()) ticketSearchOpen(false); });
+document.getElementById("ticketSearchInput").addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  e.target.value = ""; ticketQuery = ""; renderTicketList(); ticketSearchOpen(false);
+});
