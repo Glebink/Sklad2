@@ -138,8 +138,8 @@ function renderLabels() {
   pb.hidden = !picked; pb.textContent = "Добавить отмеченные на складе (" + picked + ")";
   const box = document.getElementById("lblList");
   box.innerHTML = labelList.length ? labelList.map((x, i) => {
-    const w = labelWh(x), qr = w && labelQrEligible(w);
-    return `<div class="lbl-row" data-i="${i}"><div class="lbl-who"><b>${escapeHtml(x.name)}</b>`
+    const w = labelWh(x), qr = w && labelQrEligible(w), mdl = w ? modelsOf(w).map((m) => m.replace(/^YGW\s*/i, "")).join(" | ") : "";
+    return `<div class="lbl-row" data-i="${i}"><div class="lbl-who"><span class="lbl-nm"><b>${escapeHtml(x.name)}</b>${mdl ? `<i class="lbl-mdl" title="Версия самоката">${escapeHtml(mdl)}</i>` : ""}</span>`
       + `<span class="mono">${escapeHtml(x.code || "—")}</span>${qr ? `<span class="lbl-qr" title="На этикетке будет QR">QR</span>` : ""}`
       + `<button type="button" class="lbl-del" data-act="del" title="Убрать из набора" aria-label="Убрать">✕</button></div>`
       + `<div class="lbl-cnts">` + LABEL_FORMATS.map((f) => `<div class="lbl-cnt"><span>${f.title}<br>${f.name}${f.sheet ? "" : " см"}</span>`

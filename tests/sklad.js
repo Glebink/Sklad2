@@ -142,6 +142,16 @@ module.exports = {
     eq(d.errors, [], "ошибки страницы"); await d.close();
   },
 
+  async "печать этикеток: в строке набора рядом с названием — версия самоката (4.0 | 5.0 | 9Bot), без неё — ничего"() {
+    const s = seededServer(), wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value;
+    wh.parts.unshift({ code: "V1", name: "Две версии", cat: "scooter", model: "YGW 4.0", model2: "YGW 5.0" }, { code: "V2", name: "Бот", cat: "scooter", model: "9Bot" }, { code: "V3", name: "Без версии", cat: "other" });
+    const d = await device(s, { width: 1100, height: 900 }), p = await d.open("/uchet/"); await sync(p); await quiet(p, 300);
+    await p.evaluate(() => { labelList = []; ["V1", "V2", "V3"].forEach((c) => labelAdd(warehouse.parts.find((x) => x.code === c))); saveLabelList(); openLabels(); });
+    await quiet(p, 300);
+    eq(await p.$$eval("#lblList .lbl-who", (a) => a.map((w) => { const m = w.querySelector(".lbl-mdl"), n = w.querySelector(".lbl-nm b"); return [m ? m.textContent : "", !!m && m.getBoundingClientRect().left >= n.getBoundingClientRect().right]; })), [["4.0 | 5.0", true], ["9Bot", true], ["", false]], "версия стоит сразу справа от названия");
+    eq(d.errors, [], "ошибки страницы"); await d.close();
+  },
+
   async "этикетка «Лист A4»: одна на лист, название сверху по центру (любое влезает), версия под ним, QR 10×10 см по центру ближе к низу"() {
     const s = seededServer(), wh = s.db.sklad_kv.find((r) => r.key === "potreblenie_warehouse_v1").value;
     const parts = [

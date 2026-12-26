@@ -2234,7 +2234,9 @@ body.ca-pc #viewConsumption .pc-only { display: table-cell; }
 .lbl-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: 50dvh; overflow-y: auto; overflow-x: hidden; }
 .lbl-row { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .lbl-who { display: flex; align-items: baseline; gap: 8px; }
-.lbl-who b { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbl-who .lbl-nm { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.lbl-who b { flex: 0 1 auto; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbl-mdl { flex: none; padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--fg); white-space: nowrap; }
 .lbl-qr { padding: 0 5px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 700; }
 .lbl-del { margin-left: auto; width: 28px; height: 28px; flex: none; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .lbl-cnts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-top: 8px; }
